@@ -67,7 +67,7 @@ val listenTogetherServer: String = (
  * comes. Blanking this line is the one step that turns a beta into a release,
  * so it is the one place to get right.
  */
-val betaSuffix = ""
+val betaSuffix = rootProject.extra["soraeBetaSuffix"] as String
 
 android {
     namespace = "com.music.sorae"
@@ -90,8 +90,8 @@ android {
         // Haze falls back to a translucent scrim below that.
         minSdk = 26
         targetSdk = 36
-        versionCode = 48
-        versionName = "1.12"
+        versionCode = rootProject.extra["soraeVersionCode"] as Int
+        versionName = rootProject.extra["soraeVersionName"] as String
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

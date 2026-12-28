@@ -16,6 +16,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Verify release rules
+        run: python3 -m unittest discover -s tools -p test_prepare_sorae_release.py
+
       - name: Verify approved icon assets
         run: |
           python3 tools/verify_sorae_icons.py

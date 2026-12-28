@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish a verified signed stable update to GitHub Releases'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -16,6 +21,7 @@ jobs:
   build-prod-release:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    if: github.ref == 'refs/heads/main'
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
@@ -27,6 +33,9 @@ jobs:
           distribution: temurin
 
       - uses: gradle/actions/setup-gradle@v4
+
+      - name: Verify release version and packaging rules
+        run: python3 -m unittest discover -s tools -p test_prepare_sorae_release.py
 
       - name: Validate release signing credentials
         id: signing
@@ -64,8 +73,24 @@ jobs:
 
       - run: chmod +x gradlew
 
+      - name: Verify Android unit tests
+        if: github.event_name == 'workflow_dispatch' && inputs.publish
+        run: ./gradlew :app:testDevDebugUnitTest -Psorae.bundleWear=false --stacktrace
+
       - name: Build production variants (phone, watch and TV)
         run: ./gradlew :app:assembleProdRelease :wearos:assembleProdRelease :tv:assembleProdRelease --stacktrace
+
+      - name: Stage signed, versioned update assets
+        if: steps.signing.outputs.signed == 'true'
+        run: python3 tools/prepare_sorae_release.py stage release-staging
+
+      - name: Upload verified release package
+        if: steps.signing.outputs.signed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sorae-verified-release
+          path: release-staging/
+          if-no-files-found: error
 
       - name: Upload signed phone APK
         if: steps.signing.outputs.signed == 'true'
@@ -105,3 +130,22 @@ jobs:
       - name: Clean temporary credentials
         if: always()
         run: rm -f sorae-release.jks keystore.properties local.properties
+
+  publish:
+    needs: build-prod-release
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: sorae-verified-release
+          path: release-staging
+      - name: Publish verified update (draft first)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/prepare_sorae_release.py publish release-staging

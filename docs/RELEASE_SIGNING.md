@@ -14,3 +14,5 @@ Never put keys or passwords in a commit, issue or chat. Back up the release key 
 On a main push, if all four secrets are absent, the release workflow builds the production variants without publishing any artifact labelled signed. A partial or invalid configuration fails early. Manual workflow dispatch requires valid signing credentials. The validator opens the keystore and reads its private key with the provided passwords before creating Gradle's temporary signing properties. Secrets are not printed. A successful compilation without credentials is not a signed release.
 
 The previous failure occurred while packaging the watch APK because its release key could not be read. Kotlin metadata/R8 diagnostics were also present; they are a separate toolchain issue and should be investigated without disabling compatibility or shrinking checks.
+
+See [UPDATES.md](UPDATES.md) for versioned release publication and update compatibility.

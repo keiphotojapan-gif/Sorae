@@ -83,4 +83,32 @@ class UpdateAssetSelectionTest {
     fun `TV has nothing to offer when no release has a TV APK`() {
         assertNull(AppUpdateChecker.findTvUpdate(releases(listOf("Sorae-v1.12.apk")), emptyList(), "SoraeTV-"))
     }
+    @Test
+    fun releaseAssetMustMatchThePublishedVersion() {
+        assertNull(AppUpdateChecker.selectUpdateApk(release, listOf("arm64-v8a"), "Sorae-", expectedVersion = "1.12.1"))
+        assertEquals("Sorae-v1.9.1_arm64-v8a.apk", AppUpdateChecker.selectUpdateApk(
+            release, listOf("arm64-v8a"), "Sorae-", expectedVersion = "1.9.1")?.name)
+    }
+
+    @Test
+    fun updateRequiresNewerCodeAndIdenticalSignerSet() {
+        val cert = setOf("certificate-a")
+        assertEquals(true, AppUpdateChecker.compatibleUpdate(49, 48, cert, cert))
+        assertEquals(false, AppUpdateChecker.compatibleUpdate(48, 48, cert, cert))
+        assertEquals(false, AppUpdateChecker.compatibleUpdate(47, 48, cert, cert))
+        assertEquals(false, AppUpdateChecker.compatibleUpdate(49, 48, setOf("certificate-b"), cert))
+        assertEquals(false, AppUpdateChecker.compatibleUpdate(49, 48, emptySet(), emptySet()))
+    }
+
+    @Test
+    fun releaseDownloadRequiresSoraeHttpsUrlAndDigest() {
+        val asset = AppUpdateChecker.UpdateAsset("Sorae-v1.12.1.apk",
+            "https://github.com/keiphotojapan-gif/Sorae/releases/download/v1.12.1/Sorae-v1.12.1.apk",
+            "a".repeat(64), 100L)
+        assertEquals(true, AppUpdateChecker.isTrustedReleaseAsset(asset))
+        assertEquals(false, AppUpdateChecker.isTrustedReleaseAsset(asset.copy(sha256 = null)))
+        assertEquals(false, AppUpdateChecker.isTrustedReleaseAsset(asset.copy(size = 0)))
+        assertEquals(false, AppUpdateChecker.isTrustedReleaseAsset(asset.copy(url = "https://example.com/Sorae.apk")))
+        assertEquals(false, AppUpdateChecker.validStableVersion("../x"))
+    }
 }
