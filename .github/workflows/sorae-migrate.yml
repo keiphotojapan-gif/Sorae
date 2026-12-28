@@ -1,0 +1,77 @@
+name: Sorae namespace migration
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - tools/sorae-migrate.py
+      - .github/workflows/sorae-migrate.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sorae-namespace-migration
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    if: github.repository == 'keiphotojapan-gif/Sorae' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Check and apply namespace migration
+        run: |
+          python3 tools/sorae-migrate.py --plan
+          python3 tools/sorae-migrate.py --apply
+          git diff --cached --stat
+          git diff --cached --binary > "$RUNNER_TEMP/sorae-migration.patch"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Android unit tests and debug APK
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:testDevDebugUnitTest :app:assembleDevDebug -Psorae.bundleWear=false --stacktrace
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Backend build and tests (no deployment)
+        working-directory: backend
+        run: |
+          go build -o "$RUNNER_TEMP/sorae-backend" .
+          go vet ./...
+          go test ./...
+      - name: Publish validated migration to main
+        run: |
+          if git diff --cached --quiet; then
+            echo 'No migration changes remain.'
+            exit 0
+          fi
+          git diff --cached --check
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'refactor: migrate Sorae packages, classes, paths and native bindings'
+          git push origin HEAD:main
+      - name: Upload Sorae debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: sorae-dev-debug
+          path: app/build/outputs/apk/dev/debug/*.apk
+          if-no-files-found: error
+      - name: Preserve migration diff and test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sorae-migration-validation
+          path: |
+            ${{ runner.temp }}/sorae-migration.patch
+            app/build/reports/tests/
+          if-no-files-found: warn
