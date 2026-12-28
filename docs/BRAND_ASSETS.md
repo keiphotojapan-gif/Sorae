@@ -1,6 +1,6 @@
 # Sorae brand asset handoff
 
-The visible product temporarily uses a neutral generic music-note glyph and a graphite background, not a final Sorae logo. Replace the temporary artwork when the maintainer supplies approved assets. Do not copy the upstream mark into active resources.
+The maintainer's approved Sorae Android icon pack is installed. Nine original Android-relevant files are preserved in `branding/assets/` with SHA-256 checksums. The normal foreground/background, monochrome layer and Play Store PNG are byte-for-byte copies. Night-qualified adaptive backgrounds are derived from the supplied dark icon; launcher-specific masking and night-resource support can differ. Home's text heading, the TV banner and the wider UI palette are still interim. Do not copy the upstream mark into active resources.
 
 ## Assets to supply
 
@@ -14,12 +14,12 @@ The visible product temporarily uses a neutral generic music-note glyph and a gr
 
 | Surface | Resource |
 | --- | --- |
-| Phone launcher and themed icon | app/src/main/res/drawable/ic_launcher_foreground.xml, ic_launcher_background.xml; mipmap-anydpi/ic_launcher.xml and ic_launcher_round.xml |
+| Phone launcher and themed icon | app/src/main/res/drawable-nodpi/ic_launcher_foreground.png, ic_launcher_background.png, ic_launcher_monochrome.png; drawable-night-nodpi/ic_launcher_background.png; mipmap-anydpi/ic_launcher.xml and ic_launcher_round.xml |
 | Notifications | app/src/main/res/drawable/ic_notification_logo.xml |
 | Shared in-app mark | sharedUi/src/commonMain/composeResources/drawable/ic_logo.xml |
 | Android in-app mark | app/src/main/res/drawable/ic_logo.xml |
 | Legacy asset consumers | app/src/main/assets/Logo.svg, LogoTransparent.svg |
-| Wear launcher and notifications | wearos/src/main/res/drawable/ic_launcher_foreground.xml, ic_launcher_background.xml, ic_logo.xml, ic_notification.xml |
+| Wear launcher and notifications | wearos/src/main/res/drawable-nodpi/ic_launcher_foreground.png, ic_launcher_background.png, ic_launcher_monochrome.png; drawable-night-nodpi/ic_launcher_background.png; drawable/ic_logo.xml and ic_notification.xml |
 | TV banner | tv/src/main/res/drawable/tv_banner.xml |
 
 ## Preservation

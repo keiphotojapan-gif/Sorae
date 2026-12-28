@@ -16,6 +16,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Verify approved icon assets
+        run: |
+          (cd branding/assets && sha256sum --strict --check SHA256SUMS)
+          for module in app wearos; do
+            res="$module/src/main/res"
+            cmp branding/assets/icon_background.png "$res/drawable-nodpi/ic_launcher_background.png"
+            cmp branding/assets/icon_foreground.png "$res/drawable-nodpi/ic_launcher_foreground.png"
+            cmp branding/assets/icon_monochrome.png "$res/drawable-nodpi/ic_launcher_monochrome.png"
+          done
+          cmp branding/assets/logo.svg app/src/main/assets/Logo.svg
+          cmp branding/assets/logo.svg app/src/main/assets/LogoTransparent.svg
+          cmp branding/assets/icon_google_play.png app/src/main/ic_launcher-playstore.png
+          cmp app/src/main/res/drawable-night-nodpi/ic_launcher_background.png wearos/src/main/res/drawable-night-nodpi/ic_launcher_background.png
+          cmp app/src/main/res/drawable/ic_logo.xml sharedUi/src/commonMain/composeResources/drawable/ic_logo.xml
+          cmp app/src/main/res/drawable/ic_logo.xml wearos/src/main/res/drawable/ic_logo.xml
+          cmp app/src/main/res/drawable/ic_notification_logo.xml wearos/src/main/res/drawable/ic_notification.xml
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -52,7 +69,7 @@ jobs:
       - name: Upload the dev APK
         uses: actions/upload-artifact@v4
         with:
-          name: bitchord-dev-debug
+          name: sorae-dev-debug
           path: app/build/outputs/apk/dev/debug/*.apk
 
       - name: Upload test reports
