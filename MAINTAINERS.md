@@ -1,18 +1,10 @@
-# Maintainers
+# Sorae maintainers
 
-This document lists the maintainers responsible for BitChord.
+Sorae is maintained independently in this repository by [@keiphotojapan-gif](https://github.com/keiphotojapan-gif).
 
-| Maintainer | GitHub | Responsibilities |
-|---|---|---|
-| Kushagra Singh | [@kushagrasinghx](https://github.com/kushagrasinghx) | Project creator, core architecture, release management, and PR reviews |
-
-## Responsibilities
-
-Maintainers oversee project direction, repository maintenance, review and merging of contributions, and release management.
+The original software's maintainers, contributors and historical acknowledgements are preserved in [UPSTREAM_NOTICE.md](licenses/UPSTREAM_NOTICE.md). Their inclusion does not imply that they maintain or endorse Sorae.
 
 ## Contributors
-
-This list is automatically generated from GitHub repository contributor data.
 
 <!-- BEGIN CONTRIBUTORS -->
 - [@kushagrasinghx](https://github.com/kushagrasinghx)
