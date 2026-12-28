@@ -180,7 +180,7 @@
     <string name="widget_previous">이전</string>
     <string name="widget_artwork">앨범 아트</string>
     <string name="widget_nothing_played">아직 재생 안 함</string>
-    <string name="widget_open_bitchord">Sorae 열기</string>
+    <string name="widget_open_sorae">Sorae 열기</string>
     <string name="widget_preview_title">곡 제목</string>
     <string name="widget_preview_artist">아티스트</string>
     <string name="widget_pill_label">지금 재생 4×1</string>
@@ -965,7 +965,7 @@
     </plurals>
     <string name="no_local_albums">여기에 앨범이나 재생목록으로 표시할 항목이 없습니다. 앨범이나 재생목록 전체를 다운로드하면 여기에 나타납니다.</string>
     <string name="play_your_replay">내 Replay 재생</string>
-    <string name="counted_on_device_with_bitchord">Sorae가 이 기기에서 집계</string>
+    <string name="counted_on_device_with_sorae">Sorae가 이 기기에서 집계</string>
     <string name="this_month">이번 달</string>
     <string name="replay_this_week">이번 주</string>
     <string name="this_year">올해</string>
@@ -1279,7 +1279,7 @@
     <string name="onboarding_sign_in_google">Google로 로그인</string>
     <string name="onboarding_skip_sign_in">로그인 건너뛰기</string>
     <string name="onboarding_back">뒤로</string>
-    <!-- Settings: BitChord for Wear OS -->
+    <!-- Settings: Sorae for Wear OS -->
     <string name="wear_os_section">Wear OS용 Sorae</string>
     <string name="wear_os_page_title">Wear OS</string>
     <string name="wear_os_your_watches">내 워치</string>
@@ -1614,4 +1614,12 @@
     <string name="connect_addon_failed">%1$s을(를) 추가할 수 없습니다</string>
     <string name="connect_footer">같은 Wi-Fi 또는 이더넷 네트워크, 이 휴대전화의 핫스팟, USB 테더링에서 작동합니다. 페어링한 PC는 다시 시작하거나 IP 주소가 바뀌어도 자동으로 다시 연결됩니다.</string>
     <string name="connect_download_pc_subtitle">데스크톱 앱, GitHub에서 무료</string>
+
+    <string name="saved_to_sorae_folder">음악 폴더에 저장됨</string>
+    <string name="listen_together_official_server_dialog_message">이 그룹은 설정된 기본 서버를 사용합니다. 해당 서버로 전환하고 그룹 %1$s에 참여하시겠습니까?</string>
+    <string name="onboarding_title">나의 음악, Sorae에서</string>
+    <string name="connect_subtitle">Wi-Fi, 핫스팟 또는 USB로 호환 데스크톱 앱에서 재생</string>
+    <string name="connect_visible_subtitle">이 네트워크에서 페어링한 PC만 휴대전화를 제어할 수 있습니다.</string>
+    <string name="connect_how_to_pair">PC에서 Devices → Pair a phone을 열고 여기에서 코드를 승인하세요.</string>
+    <string name="connect_download_pc">데스크톱 앱 정보</string>
 </resources>

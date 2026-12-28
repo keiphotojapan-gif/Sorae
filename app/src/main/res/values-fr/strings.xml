@@ -140,7 +140,7 @@
     <string name="widget_previous">Précédent</string>
     <string name="widget_artwork">Pochette d\'album</string>
     <string name="widget_nothing_played">Rien n\'a encore été joué</string>
-    <string name="widget_open_bitchord">Ouvrir Sorae</string>
+    <string name="widget_open_sorae">Ouvrir Sorae</string>
     <string name="widget_preview_title">Titre de la chanson</string>
     <string name="widget_preview_artist">Artiste</string>
     <string name="widget_pill_label">Lecture en cours 4×1</string>
@@ -742,7 +742,7 @@
     </plurals>
     <string name="no_local_albums">Rien ici n\'appartient encore à un album ou à une playlist. Téléchargez un album complet ou une playlist et il apparaîtra ici.</string>
     <string name="play_your_replay">Lire votre Replay</string>
-    <string name="counted_on_device_with_bitchord">Calculé sur cet appareil avec Sorae</string>
+    <string name="counted_on_device_with_sorae">Calculé sur cet appareil avec Sorae</string>
     <string name="this_month">Ce mois-ci</string>
     <string name="this_year">Cette année</string>
     <string name="all_time">Depuis toujours</string>
@@ -1773,4 +1773,12 @@
     <string name="connect_addon_failed">Impossible d’ajouter %1$s</string>
     <string name="connect_footer">Fonctionne sur le même réseau Wi-Fi ou Ethernet, sur le point d’accès de ce téléphone et en partage de connexion USB. Un PC associé se reconnecte tout seul, même après un redémarrage ou un changement d’adresse IP.</string>
     <string name="connect_download_pc_subtitle">L’app de bureau, gratuite sur GitHub</string>
+
+    <string name="saved_to_sorae_folder">Enregistré dans le dossier Musique</string>
+    <string name="listen_together_official_server_dialog_message">Ce groupe utilise le serveur par défaut configuré. Passer à ce serveur et rejoindre le groupe %1$s ?</string>
+    <string name="onboarding_title">Votre musique dans Sorae</string>
+    <string name="connect_subtitle">Lecture sur une application de bureau compatible via Wi-Fi, partage de connexion ou USB</string>
+    <string name="connect_visible_subtitle">Seuls les ordinateurs associés sur ce réseau peuvent contrôler ce téléphone.</string>
+    <string name="connect_how_to_pair">Sur le PC, ouvrez Devices → Pair a phone puis confirmez le code ici.</string>
+    <string name="connect_download_pc">Informations sur l’application de bureau</string>
 </resources>

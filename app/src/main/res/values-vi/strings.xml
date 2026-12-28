@@ -148,7 +148,7 @@
     <string name="widget_previous">Trước</string>
     <string name="widget_artwork">Ảnh bìa album</string>
     <string name="widget_nothing_played">Chưa phát bài nào</string>
-    <string name="widget_open_bitchord">Mở Sorae</string>
+    <string name="widget_open_sorae">Mở Sorae</string>
     <string name="widget_preview_title">Tên bài hát</string>
     <string name="widget_preview_artist">Nghệ sĩ</string>
     <string name="widget_pill_label">Đang phát 4×1</string>
@@ -773,7 +773,7 @@
     </plurals>
     <string name="no_local_albums">Chưa có mục nào ở đây thuộc về một album hoặc danh sách phát. Tải xuống toàn bộ album hoặc danh sách phát và nội dung sẽ xuất hiện ở đây.</string>
     <string name="play_your_replay">Phát Replay của bạn</string>
-    <string name="counted_on_device_with_bitchord">Được thống kê trên thiết bị này bằng Sorae</string>
+    <string name="counted_on_device_with_sorae">Được thống kê trên thiết bị này bằng Sorae</string>
     <string name="this_month">Tháng này</string>
     <string name="this_year">Năm nay</string>
     <string name="all_time">Tất cả thời gian</string>
@@ -1678,4 +1678,12 @@
     <string name="connect_addon_failed">Không thể thêm %1$s</string>
     <string name="connect_footer">Hoạt động trên cùng mạng Wi-Fi hoặc Ethernet, qua điểm phát sóng của điện thoại này và chia sẻ kết nối qua USB. Máy tính đã ghép đôi sẽ tự kết nối lại, kể cả sau khi khởi động lại hoặc đổi địa chỉ IP.</string>
     <string name="connect_download_pc_subtitle">Ứng dụng máy tính, miễn phí trên GitHub</string>
+
+    <string name="saved_to_sorae_folder">Đã lưu vào thư mục nhạc</string>
+    <string name="listen_together_official_server_dialog_message">Nhóm này sử dụng máy chủ mặc định đã cấu hình. Chuyển sang máy chủ đó và tham gia nhóm %1$s?</string>
+    <string name="onboarding_title">Âm nhạc của bạn trong Sorae</string>
+    <string name="connect_subtitle">Phát trên ứng dụng máy tính tương thích qua Wi-Fi, điểm phát sóng hoặc USB</string>
+    <string name="connect_visible_subtitle">Chỉ máy tính đã ghép đôi trên mạng này mới có thể điều khiển điện thoại.</string>
+    <string name="connect_how_to_pair">Trên máy tính, mở Devices → Pair a phone và xác nhận mã tại đây.</string>
+    <string name="connect_download_pc">Thông tin ứng dụng máy tính</string>
 </resources>

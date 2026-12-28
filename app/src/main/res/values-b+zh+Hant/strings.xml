@@ -134,7 +134,7 @@
     <string name="widget_previous">上一首</string>
     <string name="widget_artwork">專輯封面</string>
     <string name="widget_nothing_played">尚未播放任何內容</string>
-    <string name="widget_open_bitchord">開啟 Sorae</string>
+    <string name="widget_open_sorae">開啟 Sorae</string>
     <string name="widget_preview_title">歌曲標題</string>
     <string name="widget_preview_artist">藝人</string>
     <string name="widget_pill_label">正在播放 4×1</string>
@@ -719,7 +719,7 @@
     </plurals>
     <string name="no_local_albums">這裡還沒有任何屬於專輯或播放列表的內容。下載完整的專輯或播放列表後，它們會顯示在這裡。</string>
     <string name="play_your_replay">播放你的 Replay</string>
-    <string name="counted_on_device_with_bitchord">由 Sorae 在此裝置上統計</string>
+    <string name="counted_on_device_with_sorae">由 Sorae 在此裝置上統計</string>
     <string name="this_month">本月</string>
     <string name="this_year">今年</string>
     <string name="all_time">全部時間</string>
@@ -1711,4 +1711,12 @@
     <string name="disable_artist_video_subtitle">在藝人頁面和首頁精選推薦中顯示靜態照片，而非循環影片</string>
     <string name="keep_screen_on">保持螢幕開啟</string>
     <string name="keep_screen_on_subtitle">開啟「正在播放」時保持螢幕開啟；裝置的螢幕逾時設定不變</string>
+
+    <string name="saved_to_sorae_folder">已儲存至音樂資料夾</string>
+    <string name="listen_together_official_server_dialog_message">此群組使用已設定的預設伺服器。切換至該伺服器並加入群組 %1$s？</string>
+    <string name="onboarding_title">你的音樂，盡在 Sorae</string>
+    <string name="connect_subtitle">透過 Wi-Fi、熱點或 USB 在相容的桌面應用程式中播放</string>
+    <string name="connect_visible_subtitle">只有此網路中已配對的電腦可以控制手機。</string>
+    <string name="connect_how_to_pair">在電腦上開啟 Devices → Pair a phone，然後在此確認代碼。</string>
+    <string name="connect_download_pc">桌面應用程式資訊</string>
 </resources>

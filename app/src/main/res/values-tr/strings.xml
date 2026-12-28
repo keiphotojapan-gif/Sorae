@@ -148,7 +148,7 @@
     <string name="widget_previous">Önceki</string>
     <string name="widget_artwork">Albüm kapağı</string>
     <string name="widget_nothing_played">Henüz bir şey çalınmadı</string>
-    <string name="widget_open_bitchord">Sorae\'u Aç</string>
+    <string name="widget_open_sorae">Sorae\'u Aç</string>
     <string name="widget_preview_title">Şarkı adı</string>
     <string name="widget_preview_artist">Sanatçı</string>
     <string name="widget_pill_label">Şu an çalıyor 4×1</string>
@@ -773,7 +773,7 @@
     </plurals>
     <string name="no_local_albums">Burada henüz bir albüme veya çalma listesine ait bir şey yok. Tam bir albüm veya çalma listesi indir, burada görünecek.</string>
     <string name="play_your_replay">Replay\'ini çal</string>
-    <string name="counted_on_device_with_bitchord">Bu cihazda Sorae ile sayıldı</string>
+    <string name="counted_on_device_with_sorae">Bu cihazda Sorae ile sayıldı</string>
     <string name="this_month">Bu ay</string>
     <string name="this_year">Bu yıl</string>
     <string name="all_time">Tüm zamanlar</string>
@@ -1724,4 +1724,12 @@
     <string name="connect_addon_failed">%1$s eklenemedi</string>
     <string name="connect_footer">Aynı Wi-Fi veya Ethernet ağında, bu telefonun erişim noktasında ve USB üzerinden internet paylaşımında çalışır. Eşleştirilen bilgisayar, yeniden başlatma veya IP adresi değişikliğinden sonra bile kendiliğinden yeniden bağlanır.</string>
     <string name="connect_download_pc_subtitle">Masaüstü uygulaması, GitHub\'da ücretsiz</string>
+
+    <string name="saved_to_sorae_folder">Müzik klasörüne kaydedildi</string>
+    <string name="listen_together_official_server_dialog_message">Bu grup yapılandırılmış varsayılan sunucuyu kullanıyor. Bu sunucuya geçip %1$s grubuna katılmak ister misiniz?</string>
+    <string name="onboarding_title">Müziğiniz Sorae içinde</string>
+    <string name="connect_subtitle">Wi-Fi, erişim noktası veya USB üzerinden uyumlu masaüstü uygulamasında oynatın</string>
+    <string name="connect_visible_subtitle">Bu ağda yalnızca eşleştirilmiş bilgisayarlar telefonu kontrol edebilir.</string>
+    <string name="connect_how_to_pair">Bilgisayarda Devices → Pair a phone bölümünü açın ve kodu burada onaylayın.</string>
+    <string name="connect_download_pc">Masaüstü uygulaması bilgileri</string>
 </resources>

@@ -184,7 +184,7 @@
     <string name="widget_previous">Föregående</string>
     <string name="widget_artwork">Albumomslag</string>
     <string name="widget_nothing_played">Inget spelat ännu</string>
-    <string name="widget_open_bitchord">Öppna Sorae</string>
+    <string name="widget_open_sorae">Öppna Sorae</string>
     <string name="widget_preview_title">Låttitel</string>
     <string name="widget_preview_artist">Artist</string>
     <string name="widget_pill_label">Spelar nu 4×1</string>
@@ -918,7 +918,7 @@
     </plurals>
     <string name="no_local_albums">Inget här tillhör ett album eller en spellista ännu. Ladda ner ett komplett album eller en spellista så visas det här.</string>
     <string name="play_your_replay">Spela din Replay</string>
-    <string name="counted_on_device_with_bitchord">Räknat på den här enheten med Sorae</string>
+    <string name="counted_on_device_with_sorae">Räknat på den här enheten med Sorae</string>
     <string name="this_month">Den här månaden</string>
     <string name="replay_this_week">Den här veckan</string>
     <string name="replay_period_weekly">Veckovis</string>
@@ -1277,7 +1277,7 @@
     <string name="song_info_unavailable">Inte tillgängligt</string>
     <string name="song_info_error">En del information kunde inte laddas.</string>
     <string name="song_info_retry">Försök igen</string>
-    <!-- Settings: BitChord for Wear OS -->
+    <!-- Settings: Sorae for Wear OS -->
     <string name="wear_os_section">Sorae för Wear OS</string>
     <string name="wear_os_page_title">Wear OS</string>
     <string name="wear_os_your_watches">Dina klockor</string>
@@ -1632,4 +1632,12 @@
     <string name="connect_addon_failed">Det gick inte att lägga till %1$s</string>
     <string name="connect_footer">Fungerar i samma Wi-Fi- eller Ethernet-nätverk, via telefonens surfzon och via USB-internetdelning. En parkopplad dator återansluter själv, även efter omstart eller byte av IP-adress.</string>
     <string name="connect_download_pc_subtitle">Datorappen, gratis på GitHub</string>
+
+    <string name="saved_to_sorae_folder">Sparat i musikmappen</string>
+    <string name="listen_together_official_server_dialog_message">Gruppen använder den konfigurerade standardservern. Byta till den servern och gå med i grupp %1$s?</string>
+    <string name="onboarding_title">Din musik i Sorae</string>
+    <string name="connect_subtitle">Spela upp i en kompatibel datorapp via Wi-Fi, hotspot eller USB</string>
+    <string name="connect_visible_subtitle">Endast parkopplade datorer i nätverket kan styra telefonen.</string>
+    <string name="connect_how_to_pair">Öppna Devices → Pair a phone på datorn och godkänn koden här.</string>
+    <string name="connect_download_pc">Information om datorappen</string>
 </resources>

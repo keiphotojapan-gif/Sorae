@@ -139,7 +139,7 @@
     <string name="widget_previous">पिछला</string>
     <string name="widget_artwork">एल्बम आर्ट</string>
     <string name="widget_nothing_played">अभी तक कुछ नहीं चलाया गया</string>
-    <string name="widget_open_bitchord">Sorae खोलें</string>
+    <string name="widget_open_sorae">Sorae खोलें</string>
     <string name="widget_preview_title">गाने का शीर्षक</string>
     <string name="widget_preview_artist">कलाकार</string>
     <string name="widget_pill_label">अभी चल रहा है 4×1</string>
@@ -741,7 +741,7 @@
     </plurals>
     <string name="no_local_albums">यहां अभी तक कुछ भी किसी एल्बम या प्लेलिस्ट का हिस्सा नहीं है। पूरा एल्बम या प्लेलिस्ट डाउनलोड करें और यह यहां दिखेगा।</string>
     <string name="play_your_replay">अपना Replay चलाएं</string>
-    <string name="counted_on_device_with_bitchord">इस डिवाइस पर Sorae के साथ गिना गया</string>
+    <string name="counted_on_device_with_sorae">इस डिवाइस पर Sorae के साथ गिना गया</string>
     <string name="this_month">इस महीने</string>
     <string name="this_year">इस साल</string>
     <string name="all_time">अब तक</string>
@@ -1767,4 +1767,12 @@
     <string name="connect_addon_failed">%1$s नहीं जोड़ा जा सका</string>
     <string name="connect_footer">यह उसी Wi-Fi या Ethernet नेटवर्क पर, इस फ़ोन के हॉटस्पॉट पर और USB टेदरिंग से काम करता है। पेयर किया गया PC रीस्टार्ट या IP पता बदलने के बाद भी अपने-आप दोबारा कनेक्ट हो जाता है।</string>
     <string name="connect_download_pc_subtitle">डेस्कटॉप ऐप, GitHub पर मुफ़्त</string>
+
+    <string name="saved_to_sorae_folder">संगीत फ़ोल्डर में सहेजा गया</string>
+    <string name="listen_together_official_server_dialog_message">यह समूह कॉन्फ़िगर किए गए डिफ़ॉल्ट सर्वर का उपयोग करता है। उस सर्वर पर जाकर समूह %1$s में शामिल हों?</string>
+    <string name="onboarding_title">आपका संगीत Sorae में</string>
+    <string name="connect_subtitle">Wi-Fi, हॉटस्पॉट या USB से संगत डेस्कटॉप ऐप पर चलाएँ</string>
+    <string name="connect_visible_subtitle">इस नेटवर्क पर केवल पेयर किए गए PC फ़ोन को नियंत्रित कर सकते हैं।</string>
+    <string name="connect_how_to_pair">PC पर Devices → Pair a phone खोलें और यहाँ कोड स्वीकार करें।</string>
+    <string name="connect_download_pc">डेस्कटॉप ऐप की जानकारी</string>
 </resources>

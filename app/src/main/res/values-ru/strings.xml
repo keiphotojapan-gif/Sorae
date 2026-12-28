@@ -149,7 +149,7 @@
     <string name="widget_previous">Назад</string>
     <string name="widget_artwork">Обложка альбома</string>
     <string name="widget_nothing_played">Пока ничего не воспроизводилось</string>
-    <string name="widget_open_bitchord">Открыть Sorae</string>
+    <string name="widget_open_sorae">Открыть Sorae</string>
     <string name="widget_preview_title">Название песни</string>
     <string name="widget_preview_artist">Исполнитель</string>
     <string name="widget_pill_label">Сейчас играет 4×1</string>
@@ -767,7 +767,7 @@
     </plurals>
     <string name="no_local_albums">Здесь пока ничего нет из альбома или плейлиста. Загрузите полный альбом или плейлист, и он появится здесь.</string>
     <string name="play_your_replay">Воспроизвести ваш Replay</string>
-    <string name="counted_on_device_with_bitchord">Подсчитано на этом устройстве с помощью Sorae</string>
+    <string name="counted_on_device_with_sorae">Подсчитано на этом устройстве с помощью Sorae</string>
     <string name="this_month">Этот месяц</string>
     <string name="this_year">Этот год</string>
     <string name="all_time">За всё время</string>
@@ -1811,4 +1811,12 @@
     <string name="connect_addon_failed">Не удалось добавить %1$s</string>
     <string name="connect_footer">Работает в одной сети Wi-Fi или Ethernet, через точку доступа этого телефона и через USB-модем. Сопряжённый ПК переподключается сам, даже после перезагрузки или смены IP-адреса.</string>
     <string name="connect_download_pc_subtitle">Приложение для компьютера, бесплатно на GitHub</string>
+
+    <string name="saved_to_sorae_folder">Сохранено в папке музыки</string>
+    <string name="listen_together_official_server_dialog_message">Эта группа использует настроенный сервер по умолчанию. Переключиться на него и присоединиться к группе %1$s?</string>
+    <string name="onboarding_title">Ваша музыка в Sorae</string>
+    <string name="connect_subtitle">Воспроизводите в совместимом приложении для ПК по Wi-Fi, через точку доступа или USB</string>
+    <string name="connect_visible_subtitle">Только сопряжённые компьютеры в этой сети могут управлять телефоном.</string>
+    <string name="connect_how_to_pair">На ПК откройте Devices → Pair a phone и подтвердите код здесь.</string>
+    <string name="connect_download_pc">Информация о приложении для ПК</string>
 </resources>

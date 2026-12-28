@@ -1,4 +1,4 @@
-module github.com/KabirSinghBhatia/BitChord/backend
+module github.com/keiphotojapan-gif/Sorae/backend
 
 go 1.27.0
 

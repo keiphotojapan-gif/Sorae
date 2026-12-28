@@ -134,7 +134,7 @@
     <string name="widget_previous">上一首</string>
     <string name="widget_artwork">专辑封面</string>
     <string name="widget_nothing_played">尚未播放任何内容</string>
-    <string name="widget_open_bitchord">打开 Sorae</string>
+    <string name="widget_open_sorae">打开 Sorae</string>
     <string name="widget_preview_title">歌曲标题</string>
     <string name="widget_preview_artist">艺人</string>
     <string name="widget_pill_label">正在播放 4×1</string>
@@ -721,7 +721,7 @@
     </plurals>
     <string name="no_local_albums">这里还没有任何属于专辑或播放列表的内容。下载完整的专辑或播放列表后，它们会显示在这里。</string>
     <string name="play_your_replay">播放你的 Replay</string>
-    <string name="counted_on_device_with_bitchord">由 Sorae 在此设备上统计</string>
+    <string name="counted_on_device_with_sorae">由 Sorae 在此设备上统计</string>
     <string name="this_month">本月</string>
     <string name="this_year">今年</string>
     <string name="all_time">全部时间</string>
@@ -1738,4 +1738,12 @@
     <string name="connect_addon_failed">无法添加%1$s</string>
     <string name="connect_footer">适用于同一 Wi-Fi 或以太网、本手机的热点以及 USB 网络共享。已配对的电脑会自动重新连接，即使重启或 IP 地址变更后也一样。</string>
     <string name="connect_download_pc_subtitle">桌面应用，在 GitHub 上免费获取</string>
+
+    <string name="saved_to_sorae_folder">已保存到音乐文件夹</string>
+    <string name="listen_together_official_server_dialog_message">此群组使用已配置的默认服务器。切换到该服务器并加入群组 %1$s？</string>
+    <string name="onboarding_title">你的音乐，尽在 Sorae</string>
+    <string name="connect_subtitle">通过 Wi-Fi、热点或 USB 在兼容的桌面应用中播放</string>
+    <string name="connect_visible_subtitle">仅此网络中已配对的电脑可以控制手机。</string>
+    <string name="connect_how_to_pair">在电脑上打开 Devices → Pair a phone，然后在此确认代码。</string>
+    <string name="connect_download_pc">桌面应用信息</string>
 </resources>

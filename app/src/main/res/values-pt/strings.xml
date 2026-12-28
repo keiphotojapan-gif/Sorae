@@ -141,7 +141,7 @@
     <string name="widget_previous">Anterior</string>
     <string name="widget_artwork">Capa do álbum</string>
     <string name="widget_nothing_played">Nada foi tocado ainda</string>
-    <string name="widget_open_bitchord">Abrir Sorae</string>
+    <string name="widget_open_sorae">Abrir Sorae</string>
     <string name="widget_preview_title">Título da música</string>
     <string name="widget_preview_artist">Artista</string>
     <string name="widget_pill_label">Tocando agora 4×1</string>
@@ -690,7 +690,7 @@
     <string name="no_listening_history">sem histórico</string>
     <string name="no_local_albums">Nenhum álbum ou playlist ainda. Baixe um álbum e ele aparecerá aqui.</string>
     <string name="play_your_replay">Tocar seu Replay</string>
-    <string name="counted_on_device_with_bitchord">Contabilizado neste dispositivo com Sorae</string>
+    <string name="counted_on_device_with_sorae">Contabilizado neste dispositivo com Sorae</string>
     <string name="this_month">Este mês</string>
     <string name="this_year">Este ano</string>
     <string name="all_time">Todo o tempo</string>
@@ -1777,4 +1777,12 @@
     <string name="connect_addon_failed">Não foi possível adicionar %1$s</string>
     <string name="connect_footer">Funciona na mesma rede Wi-Fi ou Ethernet, no hotspot deste celular e por ancoragem USB. Um PC pareado se reconecta sozinho, mesmo após reiniciar ou mudar de endereço IP.</string>
     <string name="connect_download_pc_subtitle">O app para computador, grátis no GitHub</string>
+
+    <string name="saved_to_sorae_folder">Guardado na pasta de música</string>
+    <string name="listen_together_official_server_dialog_message">Este grupo utiliza o servidor padrão configurado. Mudar para esse servidor e entrar no grupo %1$s?</string>
+    <string name="onboarding_title">A sua música no Sorae</string>
+    <string name="connect_subtitle">Reproduza numa aplicação de computador compatível por Wi-Fi, hotspot ou USB</string>
+    <string name="connect_visible_subtitle">Apenas os computadores emparelhados nesta rede podem controlar o telefone.</string>
+    <string name="connect_how_to_pair">No PC, abra Devices → Pair a phone e confirme o código aqui.</string>
+    <string name="connect_download_pc">Informações sobre a aplicação de computador</string>
 </resources>

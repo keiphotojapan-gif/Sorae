@@ -142,7 +142,7 @@
     <string name="widget_previous">Poprzedni</string>
     <string name="widget_artwork">Okładka albumu</string>
     <string name="widget_nothing_played">Nic nie zostało odtworzone</string>
-    <string name="widget_open_bitchord">Open Sorae</string>
+    <string name="widget_open_sorae">Open Sorae</string>
     <string name="widget_preview_title">Tytuł utworu</string>
     <string name="widget_preview_artist">Artysta</string>
     <string name="widget_pill_label">Now playing 4×1</string>
@@ -688,7 +688,7 @@
     <string name="no_listening_history">brak historii odtwarzania</string>
     <string name="no_local_albums">Nic stąd jeszcze nie należy do albumu ani playlisty. Pobierz cały album lub playlistę, a pojawi się tutaj.</string>
     <string name="play_your_replay">Odtwórz swój Replay</string>
-    <string name="counted_on_device_with_bitchord">Obliczono na tym urządzeniu z Sorae</string>
+    <string name="counted_on_device_with_sorae">Obliczono na tym urządzeniu z Sorae</string>
     <string name="this_month">Ten miesiąc</string>
     <string name="this_year">Ten rok</string>
     <string name="all_time">Cały czas</string>
@@ -1819,4 +1819,12 @@
     <string name="connect_addon_failed">Nie udało się dodać %1$s</string>
     <string name="connect_footer">Działa w tej samej sieci Wi-Fi lub Ethernet, przez hotspot tego telefonu i przez udostępnianie internetu przez USB. Sparowany komputer łączy się ponownie sam, nawet po restarcie lub zmianie adresu IP.</string>
     <string name="connect_download_pc_subtitle">Aplikacja na komputer, za darmo na GitHubie</string>
+
+    <string name="saved_to_sorae_folder">Zapisano w folderze muzyki</string>
+    <string name="listen_together_official_server_dialog_message">Ta grupa korzysta ze skonfigurowanego serwera domyślnego. Przełączyć na ten serwer i dołączyć do grupy %1$s?</string>
+    <string name="onboarding_title">Twoja muzyka w Sorae</string>
+    <string name="connect_subtitle">Odtwarzaj w zgodnej aplikacji komputerowej przez Wi-Fi, hotspot lub USB</string>
+    <string name="connect_visible_subtitle">Tylko sparowane komputery w tej sieci mogą sterować telefonem.</string>
+    <string name="connect_how_to_pair">Na komputerze otwórz Devices → Pair a phone i zatwierdź kod tutaj.</string>
+    <string name="connect_download_pc">Informacje o aplikacji komputerowej</string>
 </resources>

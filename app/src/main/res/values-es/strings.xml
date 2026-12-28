@@ -140,7 +140,7 @@
     <string name="widget_previous">Anterior</string>
     <string name="widget_artwork">Portada del álbum</string>
     <string name="widget_nothing_played">Aún no se ha reproducido nada</string>
-    <string name="widget_open_bitchord">Abrir Sorae</string>
+    <string name="widget_open_sorae">Abrir Sorae</string>
     <string name="widget_preview_title">Título de la canción</string>
     <string name="widget_preview_artist">Artista</string>
     <string name="widget_pill_label">Reproduciendo 4×1</string>
@@ -756,7 +756,7 @@
     </plurals>
     <string name="no_local_albums">Todavía no hay archivos asociados a un álbum o playlist. Descarga un álbum o una playlist completa para que aparezca aquí.</string>
     <string name="play_your_replay">Reproducir tu Replay</string>
-    <string name="counted_on_device_with_bitchord">Calculado en este dispositivo con Sorae</string>
+    <string name="counted_on_device_with_sorae">Calculado en este dispositivo con Sorae</string>
     <string name="this_month">Este mes</string>
     <string name="this_year">Este año</string>
     <string name="all_time">Todo el tiempo</string>
@@ -1744,4 +1744,12 @@
     <string name="connect_addon_failed">No se pudo añadir %1$s</string>
     <string name="connect_footer">Funciona en la misma red Wi-Fi o Ethernet, en el punto de acceso de este teléfono y mediante anclaje por USB. Un PC vinculado se vuelve a conectar solo, incluso tras reiniciarse o cambiar de dirección IP.</string>
     <string name="connect_download_pc_subtitle">La app de escritorio, gratis en GitHub</string>
+
+    <string name="saved_to_sorae_folder">Guardado en la carpeta de música</string>
+    <string name="listen_together_official_server_dialog_message">Este grupo usa el servidor predeterminado configurado. ¿Cambiar a ese servidor y unirse al grupo %1$s?</string>
+    <string name="onboarding_title">Tu música en Sorae</string>
+    <string name="connect_subtitle">Reproduce en una aplicación de escritorio compatible por Wi-Fi, punto de acceso o USB</string>
+    <string name="connect_visible_subtitle">Solo los PC emparejados de esta red pueden controlar este teléfono.</string>
+    <string name="connect_how_to_pair">En el PC, abre Devices → Pair a phone y acepta el código aquí.</string>
+    <string name="connect_download_pc">Información de la aplicación de escritorio</string>
 </resources>
