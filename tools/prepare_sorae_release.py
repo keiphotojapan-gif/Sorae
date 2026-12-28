@@ -60,19 +60,39 @@ def verify_progress(previous, current):
 def build_tools():
     sdk = Path(os.environ.get("ANDROID_HOME") or os.environ["ANDROID_SDK_ROOT"])
     candidates = [p for p in (sdk / "build-tools").iterdir()
-                  if (p / "apksigner").is_file() and (p / "aapt").is_file()]
+                  if (p / "apksigner").is_file() and (p / "aapt").is_file()
+                  and (p / "lib/apksigner.jar").is_file()]
     require(candidates, "Android build-tools not found")
     def order(p):
         return tuple(int(x) for x in re.findall(r"\d+", p.name))
     return max(candidates, key=order)
 
+def verify_apk_signer(tools, apk):
+    jar = tools / "lib/apksigner.jar"
+    helper = ROOT / "tools/VerifyApkSigner.java"
+    result = subprocess.run(["java", "-cp", str(jar), str(helper), str(apk)],
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            text=True, timeout=180)
+    if result.returncode:
+        reasons = {10: "invalid APK signature", 11: "not exactly one verified signer",
+                   12: "unsupported certificate rotation"}
+        raise ValueError(f"{apk.name}: {reasons.get(result.returncode, 'SDK signature verifier failed')} (exit {result.returncode})")
+    matches = re.findall(r"^SoraeSignerSHA256=([0-9a-f]{64})$", result.stdout, re.MULTILINE)
+    require(len(matches) == 1, f"{apk.name}: no unique certificate fingerprint from SDK verifier")
+    return matches[0]
+
+def require_signer(actual, expected, filename):
+    require(HEX.fullmatch(expected), "Missing or invalid validated keystore certificate fingerprint")
+    require(actual == expected, f"{filename}: APK certificate does not match the validated signing key")
+
 def stage(dest):
     version, code = source_version()
+    cert = os.environ.get("EXPECTED_SIGNER_SHA256", "")
+    require(HEX.fullmatch(cert), "Missing validated keystore certificate fingerprint")
     require(not dest.exists(), "Release staging directory must be new")
     dest.mkdir(parents=True)
     tools = build_tools()
     files = []
-    cert = None
     for module, (prefix, package) in TARGETS.items():
         folder = ROOT / module / "build/outputs/apk/prod/release"
         metadata = json.loads((folder / "output-metadata.json").read_text())
@@ -93,13 +113,9 @@ def stage(dest):
             badging = run(str(tools / "aapt"), "dump", "badging", str(source))
             expected = f"package: name='{package}' versionCode='{code}' versionName='{version}'"
             require(expected in badging, f"APK package/version mismatch: {module}")
-            signed = run(str(tools / "apksigner"), "verify", "--verbose", "--print-certs", str(source))
-            fingerprints = re.findall(r"Signer #\d+ certificate SHA-256 digest: ([0-9a-fA-F]{64})", signed)
-            require(len(fingerprints) == 1, "Exactly one verified APK signer required")
-            fingerprint = fingerprints[0].lower()
-            if cert is None:
-                cert = fingerprint
-            require(cert == fingerprint, "Phone, watch and TV signatures must match")
+            fingerprint = verify_apk_signer(tools, source)
+            require_signer(fingerprint, cert, f"{module}/{filename}")
+            print(f"Verified APK: {module}/{filename} (package, version, signing certificate)", flush=True)
             name = f"{prefix}-v{version}" + (f"_{abi}" if abi else "") + ".apk"
             target = dest / name
             shutil.copyfile(source, target)

@@ -53,3 +53,13 @@ class SigningTests(unittest.TestCase):
 
     def test_properties_escape(self):
         self.assertEqual(property_value(" a:b\\c"), r"\ a\:b\\c")
+
+    def test_verified_certificate_fingerprint(self):
+        data, values = self.keys["JKS"]
+        kind, fingerprint = check_key(data, values, include_fingerprint=True)
+        self.assertEqual(kind, "JKS")
+        der = subprocess.check_output(["keytool", "-exportcert",
+            "-keystore", str(Path(self.temp.name) / "JKS.jks"),
+            "-alias", values["KEY_ALIAS"], "-storepass", values["KEYSTORE_PASSWORD"]])
+        import hashlib
+        self.assertEqual(fingerprint, hashlib.sha256(der).hexdigest())

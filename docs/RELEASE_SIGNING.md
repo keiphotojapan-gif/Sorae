@@ -26,3 +26,5 @@ python3 tools/prepare_release_signing.py --check-local ~/.sorae-signing/sorae-re
 ```
 
 Type the original store password and press Enter for the key password if it was set equal to the store password. This command never uploads the key or writes signing properties. If local validation succeeds, correct only the secret identified by CI in the repository's Actions secret settings. If the exact Base64 file or store password is uncertain, recopy the original file and check the password rather than generate a new key. Do not share the Base64 string or passwords in logs or chat.
+
+APK staging uses Android SDK apksig verification directly rather than parsing human-readable command output. Every APK must verify with exactly one signer and match the SHA-256 fingerprint extracted from the validated keystore. Temporary signed and unsigned APK fixtures test the same SDK verifier before a production build. No signing checks are bypassed.

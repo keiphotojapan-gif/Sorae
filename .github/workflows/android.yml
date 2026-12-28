@@ -38,6 +38,7 @@ jobs:
         run: |
           python3 -m unittest discover -s tools -p test_prepare_sorae_release.py
           python3 -m unittest discover -s tools -p test_prepare_release_signing.py
+          python3 -m unittest discover -s tools -p test_apk_signature_verifier.py
 
       - name: Validate release signing credentials
         id: signing
@@ -84,6 +85,8 @@ jobs:
 
       - name: Stage signed, versioned update assets
         if: steps.signing.outputs.signed == 'true'
+        env:
+          EXPECTED_SIGNER_SHA256: ${{ steps.signing.outputs.certificate_sha256 }}
         run: python3 tools/prepare_sorae_release.py stage release-staging
 
       - name: Upload verified release package

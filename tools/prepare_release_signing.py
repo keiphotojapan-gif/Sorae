@@ -4,6 +4,7 @@ import argparse
 import base64
 import binascii
 import getpass
+import re
 import os
 from pathlib import Path
 import subprocess
@@ -47,6 +48,8 @@ class ReleaseSigningCheck {
             var key = store.getKey(alias, System.getenv("KEY_PASSWORD").toCharArray());
             var chain = store.getCertificateChain(alias);
             if (!(key instanceof PrivateKey) || chain == null || chain.length == 0) return 14;
+            var digest = java.security.MessageDigest.getInstance("SHA-256").digest(chain[0].getEncoded());
+            System.out.println(java.util.HexFormat.of().formatHex(digest));
             return 0;
         } catch (UnrecoverableKeyException e) {
             return 13;
@@ -75,7 +78,7 @@ def store_type(decoded):
         return "PKCS12"
     raise ValueError("KEYSTORE_BASE64: decoded bytes are not a JKS/PKCS12 file. Copy only the complete Base64 string, not a command, prompt or double-encoded text.")
 
-def check_key(decoded, values):
+def check_key(decoded, values, *, include_fingerprint=False):
     kind = store_type(decoded)
     with tempfile.TemporaryDirectory(prefix="sorae-signing-") as tmp:
         work = Path(tmp)
@@ -104,7 +107,10 @@ def check_key(decoded, values):
         if result.returncode:
             raise ValueError(DIAGNOSTICS.get(result.returncode,
                              "Release signing validator failed to start. Check the Java runtime."))
-    return kind
+        fingerprint = result.stdout.decode("ascii", errors="replace").strip()
+        if not re.fullmatch(r"[0-9a-f]{64}", fingerprint):
+            raise ValueError("Could not read the validated signing certificate fingerprint.")
+    return (kind, fingerprint) if include_fingerprint else kind
 
 
 def property_value(value):
@@ -121,11 +127,13 @@ def property_value(value):
             result.extend("\\u" + raw[i:i+2].hex() for i in range(0, len(raw), 2))
     return "".join(result)
 
-def output(signed):
+def output(signed, certificate=None):
     path = os.environ.get("GITHUB_OUTPUT")
     if path:
         with open(path, "a", encoding="utf-8") as f:
             f.write("signed=" + ("true" if signed else "false") + "\n")
+            if certificate:
+                f.write("certificate_sha256=" + certificate + "\n")
 
 def main():
     parser = argparse.ArgumentParser()
@@ -164,7 +172,7 @@ def main():
     if not decoded or len(decoded) > 16 * 1024 * 1024:
         raise SystemExit("Decoded keystore is empty or unexpectedly large.")
     try:
-        kind = check_key(decoded, values)
+        kind, fingerprint = check_key(decoded, values, include_fingerprint=True)
     except ValueError as exc:
         raise SystemExit(str(exc))
     # Only write Gradle signing configuration after testing the actual private key.
@@ -177,7 +185,7 @@ def main():
             ("keyAlias", values["KEY_ALIAS"]), ("keyPassword", values["KEY_PASSWORD"]),
         ):
             f.write(name + "=" + property_value(value) + "\n")
-    output(True)
+    output(True, fingerprint)
     print("Release signing credentials validated (" + kind + "). Existing key will be used.")
 
 if __name__ == "__main__":
