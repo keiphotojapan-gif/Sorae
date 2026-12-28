@@ -5075,6 +5075,49 @@ private fun SoraeApp(
             com.music.sorae.ui.screens.SoraeIntelligenceSheet(
                 onDismiss = { showIntelligence = false },
                 canPlay = controller != null && !ListenTogether.state.value.inParty && !CastController.state.value.casting,
+                canAdd = controller != null && player.song != null &&
+                    !ListenTogether.state.value.inParty && !CastController.state.value.casting,
+                canDj = controller != null && !player.isPlaying && !player.isLoading &&
+                    controller.playWhenReady == false && !ListenTogether.state.value.inParty && !CastController.state.value.casting,
+                onDjPlay = { songs ->
+                    if (controller != null && !controller.playWhenReady && !controller.isPlaying &&
+                        !ListenTogether.state.value.inParty && !CastController.state.value.casting) {
+                        showIntelligence = false
+                        playFrom(songs, 0, QueueSource("Sorae Intelligence DJ", PlaybackSourceType.HOME))
+                    }
+                },
+                onAddRecommendations = add@{ songs ->
+                    val c = controller
+                    if (c == null || c.mediaItemCount == 0 || c.currentMediaItemIndex !in 0 until c.mediaItemCount ||
+                        ListenTogether.state.value.inParty || CastController.state.value.casting ||
+                        !c.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS)) {
+                        Toast.makeText(context, R.string.intelligence_queue_unavailable, Toast.LENGTH_SHORT).show()
+                        return@add
+                    }
+                    val timeline = (0 until c.mediaItemCount).map { c.getMediaItemAt(it).toSong() }
+                    val canonical = if (QueueShuffle.isCanonicalContextValid(c))
+                        QueueShuffle.canonicalContext.map { it.toSong() } else emptyList()
+                    val engine = com.music.sorae.data.intelligence.IntelligenceEngine
+                    val recommended = engine.suggestedInsertions(
+                        timeline + canonical, songs.map { com.music.sorae.data.intelligence.IntelligenceEngine.Pick(it, 0.0) }, 5)
+                    if (recommended.isEmpty()) {
+                        Toast.makeText(context, R.string.intelligence_queue_no_new, Toast.LENGTH_SHORT).show()
+                        return@add
+                    }
+                    val at = QueueCoordinator.findUserQueueInsertionIndex(
+                        timeline = timeline, currentIndex = c.currentMediaItemIndex, isNext = false,
+                    )
+                    c.addMediaItems(at, recommended.map {
+                        it.copy(
+                            queueEntryId = null,
+                            radioName = null,
+                            playbackSource = "Sorae Intelligence",
+                            playbackSourceType = PlaybackSourceType.HOME,
+                            playbackSourceId = null,
+                        ).asQueueEntry(QueueTier.USER_QUEUE).toMediaItem()
+                    })
+                    Toast.makeText(context, context.getString(R.string.intelligence_queue_requested, recommended.size), Toast.LENGTH_SHORT).show()
+                },
                 onPlay = { songs, index ->
                     if (controller != null && !ListenTogether.state.value.inParty && !CastController.state.value.casting) {
                         showIntelligence = false

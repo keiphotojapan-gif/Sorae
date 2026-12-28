@@ -37,11 +37,14 @@ object IntelligenceEngine {
         query: String,
         now: LocalDateTime,
         limit: Int = 30,
+        field: IntelligenceCommand.Field = IntelligenceCommand.Field.ANY,
+        favoritesOnly: Boolean = false,
     ): List<Pick> {
         if (limit <= 0 || (!taste.learn && mode == Mode.UNPLAYED)) return emptyList()
         val allowed = catalog.asSequence().filter(::eligible)
             .distinctBy { it.videoId }
             .filterNot { it.videoId in taste.excludedTracks || artistKey(it.artist) in taste.excludedArtists }
+            .filter { !favoritesOnly || it.localUri in liked }
             .toList()
         val allowedById = allowed.associateBy { it.videoId }
         val affinity = mutableMapOf<String, Double>()
@@ -58,7 +61,7 @@ object IntelligenceEngine {
                 affinity[artist] = (affinity[artist] ?: 0.0) + strength
             }
         }
-        val terms = query.trim().lowercase(Locale.ROOT).split(Regex("\\s+"))
+        val terms = IntelligenceCommand.normalize(query).split(Regex("\\s+"))
             .filter { it.isNotBlank() }.take(12)
         val slot = now.toLocalDate().toEpochDay() * 4L + now.hour / 6
         fun rotation(id: String): Double {
@@ -66,8 +69,12 @@ object IntelligenceEngine {
             return value / 4294967296.0
         }
         val ranked = allowed.asSequence().filter { song ->
-            val haystack = listOf(song.title, song.artist, song.albumName.orEmpty())
-                .joinToString(" ").lowercase(Locale.ROOT)
+            val haystack = IntelligenceCommand.normalize(when (field) {
+                IntelligenceCommand.Field.ANY -> listOf(song.title, song.artist, song.albumName.orEmpty()).joinToString(" ")
+                IntelligenceCommand.Field.ARTIST -> song.artist
+                IntelligenceCommand.Field.TITLE -> song.title
+                IntelligenceCommand.Field.ALBUM -> song.albumName.orEmpty()
+            })
             terms.all { it in haystack }
         }.filter { mode != Mode.UNPLAYED || it.videoId !in listened }
             .map { song ->
@@ -101,8 +108,15 @@ object IntelligenceEngine {
 
     /** Explicit insertion only; never mutates or removes the existing queue. */
     fun suggestedInsertions(queue: List<Song>, picks: List<Pick>, limit: Int = 5): List<Song> {
-        val known = queue.mapTo(hashSetOf()) { it.videoId }
+        val known = queue.flatMap { listOfNotNull(it.videoId, it.localUri) }.toHashSet()
         return picks.asSequence().map { it.song }.filter(::eligible)
-            .filter { known.add(it.videoId) }.take(limit.coerceAtLeast(0)).toList()
+            .filter { song ->
+                if (song.videoId in known || song.localUri in known) false
+                else {
+                    known.add(song.videoId)
+                    song.localUri?.let(known::add)
+                    true
+                }
+            }.take(limit.coerceAtLeast(0)).toList()
     }
 }

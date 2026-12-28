@@ -72,6 +72,10 @@
 
     <!-- Android Auto's car-connection provider: whether the phone is in a car. See PlaybackService.inCar. -->
     <queries>
+        <!-- Android 11+ package visibility for installed speech engines. -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
         <provider android:authorities="androidx.car.app.connection" />
     </queries>
 
