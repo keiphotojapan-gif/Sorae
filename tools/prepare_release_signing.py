@@ -71,7 +71,7 @@ def store_type(decoded):
         if len(decoded) < 32:
             raise ValueError("KEYSTORE_BASE64: incomplete JKS file.")
         return "JKS"
-    if decoded.startswith(b"\\x30"):
+    if decoded.startswith(bytes.fromhex("30")):
         return "PKCS12"
     raise ValueError("KEYSTORE_BASE64: decoded bytes are not a JKS/PKCS12 file. Copy only the complete Base64 string, not a command, prompt or double-encoded text.")
 
