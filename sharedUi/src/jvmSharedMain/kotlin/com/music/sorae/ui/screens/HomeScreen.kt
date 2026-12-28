@@ -210,6 +210,7 @@ fun HomeScreen(
      * Null for no cap, whatever the date.
      */
     onSantaCapTap: (() -> Unit)? = null,
+    intelligenceEntry: (@Composable () -> Unit)? = null,
 ) {
     // Read once: the season does not turn over while Home is on screen.
     val holiday = remember { isHolidaySeason() }
@@ -262,6 +263,9 @@ fun HomeScreen(
         ) {
             if (title != null) {
                 item { HomeTitle(title, replayYear, onSantaCapTap = capTap) }
+            }
+            if (!chipFeed && intelligenceEntry != null) {
+                item(key = "sorae-intelligence") { intelligenceEntry() }
             }
             if (!signedIn && onSignIn != null) {
                 item {

@@ -622,6 +622,7 @@ private fun SoraeApp(
      * permanent pane.
      */
     var showNowPlaying by remember { mutableStateOf(false) }
+    var showIntelligence by rememberSaveable { mutableStateOf(false) }
     // The DAC's own volume while direct USB output owns it; the full player
     // has its own bar for that, so the HUD stays out of its way.
     androidx.compose.runtime.SideEffect { VolumeHud.suppressed = showNowPlaying }
@@ -3759,6 +3760,7 @@ private fun SoraeApp(
                                     replayYear = replayYearBadge,
                                     homeLayout = homeLayout,
                                     onSantaCapTap = playChristmas,
+                                    intelligenceEntry = { com.music.sorae.ui.screens.SoraeIntelligenceEntry { showIntelligence = true } },
                                     onTopPickLongPress = { pick ->
                                         pick.browseId?.let { browseId ->
                                             onShelfLongPress(
@@ -5066,6 +5068,22 @@ private fun SoraeApp(
                     }
                 } else {
                     null
+                },
+            )
+        }
+        if (showIntelligence) {
+            com.music.sorae.ui.screens.SoraeIntelligenceSheet(
+                onDismiss = { showIntelligence = false },
+                canPlay = controller != null && !ListenTogether.state.value.inParty && !CastController.state.value.casting,
+                onPlay = { songs, index ->
+                    if (controller != null && !ListenTogether.state.value.inParty && !CastController.state.value.casting) {
+                        showIntelligence = false
+                        playFrom(songs, index, QueueSource("Sorae Intelligence", PlaybackSourceType.HOME))
+                    }
+                },
+                onSaved = { id, title ->
+                    showIntelligence = false
+                    viewModel.openDetail(id, title = title)
                 },
             )
         }

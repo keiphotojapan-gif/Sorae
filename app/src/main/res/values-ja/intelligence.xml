@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="intelligence_entry">端末内の音楽からおすすめやプレイリストを作成</string>
+    <string name="intelligence_privacy">端末内のルールベース推薦です。生成AIではありません。この機能は取り込んだローカル音源だけを使用し、再生履歴を外部送信しません。</string>
+    <string name="intelligence_permission">端末内の音楽へのアクセスを許可</string>
+    <string name="intelligence_learn">再生履歴を推薦に使用する</string>
+    <string name="intelligence_personal">あなたへのおすすめ</string>
+    <string name="intelligence_time_mix">時間帯ミックス</string>
+    <string name="intelligence_unplayed">再生履歴にない曲</string>
+    <string name="intelligence_recent">最近追加した曲</string>
+    <string name="intelligence_time_hint">日付と6時間ごとに選曲が変わります。時間帯別の嗜好学習は未実装です。</string>
+    <string name="intelligence_query">曲名・アーティスト・アルバムで絞り込み</string>
+    <string name="intelligence_playlist_name">Intelligence Mix</string>
+    <string name="intelligence_playlist_label">プレイリスト名（任意）</string>
+    <string name="intelligence_play">再生</string>
+    <string name="intelligence_save">プレイリスト保存</string>
+    <string name="intelligence_saved">ローカルプレイリストに保存しました</string>
+    <string name="intelligence_refresh">更新</string>
+    <string name="intelligence_reset">嗜好設定をリセット</string>
+    <string name="intelligence_preferences">優先アーティスト：%1$d・除外：%2$d</string>
+    <string name="intelligence_play_unavailable">接続していない場合や共有再生中は、ローカル再生を利用できません。</string>
+    <string name="intelligence_empty">条件に合う端末内の音楽がありません。利用可能な音源を追加するか、絞り込みを変更してください。</string>
+    <string name="intelligence_load_error">音楽または再生履歴の読み込みに失敗しました。</string>
+    <string name="intelligence_prefer">優先する</string>
+    <string name="intelligence_unprefer">優先を解除</string>
+    <string name="intelligence_exclude_track">曲を除外</string>
+    <string name="intelligence_exclude_artist">アーティストを除外</string>
+</resources>

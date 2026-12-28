@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="intelligence_entry">Personal mixes and playlist creation from music on your device</string>
+    <string name="intelligence_privacy">Offline recommendations, not generative AI. Uses your imported local music only. No listening history is sent by this feature.</string>
+    <string name="intelligence_permission">Allow access to local music</string>
+    <string name="intelligence_learn">Use listening history for recommendations</string>
+    <string name="intelligence_personal">For you</string>
+    <string name="intelligence_time_mix">Time mix</string>
+    <string name="intelligence_unplayed">Not in listening history</string>
+    <string name="intelligence_recent">Recently added</string>
+    <string name="intelligence_time_hint">Rotates by date and six-hour period; not a learned time-of-day profile.</string>
+    <string name="intelligence_query">Filter by title, artist or album</string>
+    <string name="intelligence_playlist_name">Intelligence Mix</string>
+    <string name="intelligence_playlist_label">Playlist name (optional)</string>
+    <string name="intelligence_play">Play</string>
+    <string name="intelligence_save">Save playlist</string>
+    <string name="intelligence_saved">Saved to local playlists</string>
+    <string name="intelligence_refresh">Refresh</string>
+    <string name="intelligence_reset">Reset preferences</string>
+    <string name="intelligence_preferences">Preferred artists: %1$d · Exclusions: %2$d</string>
+    <string name="intelligence_play_unavailable">Local playback is unavailable while disconnected or sharing playback.</string>
+    <string name="intelligence_empty">No matching local tracks. Add music you may use, or change your filters.</string>
+    <string name="intelligence_load_error">Could not read music or listening history.</string>
+    <string name="intelligence_prefer">Prefer artist</string>
+    <string name="intelligence_unprefer">Remove preference</string>
+    <string name="intelligence_exclude_track">Exclude track</string>
+    <string name="intelligence_exclude_artist">Exclude artist</string>
+</resources>
