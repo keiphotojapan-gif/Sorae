@@ -35,7 +35,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Verify release version and packaging rules
-        run: python3 -m unittest discover -s tools -p test_prepare_sorae_release.py
+        run: |
+          python3 -m unittest discover -s tools -p test_prepare_sorae_release.py
+          python3 -m unittest discover -s tools -p test_prepare_release_signing.py
 
       - name: Validate release signing credentials
         id: signing

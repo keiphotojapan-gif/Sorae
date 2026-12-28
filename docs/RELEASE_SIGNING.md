@@ -16,3 +16,13 @@ On a main push, if all four secrets are absent, the release workflow builds the 
 The previous failure occurred while packaging the watch APK because its release key could not be read. Kotlin metadata/R8 diagnostics were also present; they are a separate toolchain issue and should be investigated without disabling compatibility or shrinking checks.
 
 See [UPDATES.md](UPDATES.md) for versioned release publication and update compatibility.
+
+## Troubleshooting without replacing the key
+
+A valid Base64 string alone does not prove the file and passwords match. The validator now separates format, store-password/integrity, missing alias, private-key password, and JDK failures without exposing secret values. Check the original key in Codespaces:
+
+```bash
+python3 tools/prepare_release_signing.py --check-local ~/.sorae-signing/sorae-release.jks --alias sorae
+```
+
+Type the original store password and press Enter for the key password if it was set equal to the store password. This command never uploads the key or writes signing properties. If local validation succeeds, correct only the secret identified by CI in the repository's Actions secret settings. If the exact Base64 file or store password is uncertain, recopy the original file and check the password rather than generate a new key. Do not share the Base64 string or passwords in logs or chat.
