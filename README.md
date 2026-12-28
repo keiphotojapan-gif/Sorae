@@ -18,6 +18,6 @@ Android SDK と JDK 17 を用意し、`./gradlew :app:assembleDevDebug` を実�
 
 ## ライセンスとクレジット
 
-Sorae は [BitChord](https://github.com/TeamBitChord/BitChord) を改変した独立プロジェクトです。元の開発者・貢献者への著作権表示と各ライセンスを維持します。Sorae は元プロジェクトや音楽サービスの公式アプリではありません。
+Sorae は既存のオープンソースソフトウェアを基にした独立プロジェクトです。元の開発者・貢献者への著作権表示と各ライセンスは [第三者著作権表示](licenses/UPSTREAM_NOTICE.md) に保持しています。Sorae は元プロジェクトや音楽サービスの公式アプリではありません。
 
 GNU GPL v3.0。詳細は [LICENSE](LICENSE)、[MAINTAINERS.md](MAINTAINERS.md)、`licenses/` を参照してください。
