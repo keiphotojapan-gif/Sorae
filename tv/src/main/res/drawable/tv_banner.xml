@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Temporary generic music glyph, pending the maintainer's approved brand assets. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp"
+    android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#FF17191D" android:pathData="M0,0 H320 V180 H0 Z" />
+    <group android:translateX="106" android:translateY="36" android:scaleX="4.5" android:scaleY="4.5">
+        <path android:fillColor="#FFFFFFFF" android:pathData="M11,3 L20,3 L20,11 L18,11 L18,7 L13,7 L13,17 C13,19.2 11.2,21 9,21 C6.8,21 5,19.2 5,17 C5,14.8 6.8,13 9,13 C9.7,13 10.4,13.2 11,13.6 Z" />
+    </group>
+</vector>

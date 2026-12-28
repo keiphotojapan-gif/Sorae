@@ -910,7 +910,7 @@ private fun SoraeApp(
     }
 
     SystemBarIcons(
-        dark = !darkTheme && !showNowPlaying && route != AppRoute.Replay && replayStory == null && !onboardingVisible,
+        dark = !darkTheme && !showNowPlaying && route != AppRoute.Replay && replayStory == null,
     )
 
     val homeState by viewModel.home.collectAsStateWithLifecycle()
