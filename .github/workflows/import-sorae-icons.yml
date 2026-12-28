@@ -1,0 +1,62 @@
+name: Import approved Sorae icons
+
+on:
+  push:
+    branches: [main]
+    paths: ['branding/incoming/AppIcon_AssetPack*.zip']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sorae-brand-import
+  cancel-in-progress: false
+
+jobs:
+  import:
+    if: github.repository == 'keiphotojapan-gif/Sorae' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate and import supplied artwork
+        shell: bash
+        run: |
+          shopt -s nullglob
+          archives=(branding/incoming/AppIcon_AssetPack*.zip)
+          if [ "${#archives[@]}" -ne 1 ]; then
+            echo "Upload exactly one AppIcon_AssetPack ZIP to branding/incoming/"
+            exit 1
+          fi
+          archive="${archives[0]}"
+          python -m pip install Pillow==11.3.0
+          python tools/import_sorae_icons.py "$archive"
+          git rm -- "$archive"
+          git add branding/assets app/src/main/res app/src/main/assets/Logo.svg app/src/main/assets/LogoTransparent.svg app/src/main/ic_launcher-playstore.png sharedUi/src/commonMain/composeResources/drawable/ic_logo.xml wearos/src/main/res
+          git diff --cached --check
+          git diff --cached --stat
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Verify Android app
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:testDevDebugUnitTest :app:assembleDevDebug -Psorae.bundleWear=false --stacktrace
+      - name: Upload validated APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: sorae-dev-approved-icons
+          path: app/build/outputs/apk/dev/debug/*.apk
+          if-no-files-found: error
+      - name: Commit validated resource changes
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'feat(brand): install approved Sorae app icon assets'
+          git push origin HEAD:main
