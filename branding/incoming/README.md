@@ -8,3 +8,7 @@ Manual local validation (Pillow installed):
 `python tools/import_sorae_icons.py /path/to/AppIcon_AssetPack.zip --check`
 
 Original legal notices remain untouched.
+
+## Mono variant
+
+The approved Mono SVG is already installed. To replace its native vector rendering with the exact raster layers, upload the original `AppIcon_Monochrome_AssetPack(1).zip` to this directory. The separate Mono workflow checks every source file against the approved SHA-256 manifest, validates/builds, and commits the original PNG resources. Default is not modified. No archive is required at runtime.

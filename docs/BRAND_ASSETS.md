@@ -29,3 +29,10 @@ Original legal notices remain unchanged. The historic README's Logo.png and Bann
 ## UI design rules
 
 Use the existing shared controls, semantic theme colors, real content, existing navigation, and artwork-driven Now Playing. Design changes must not change playback, authentication, queue behavior, permissions or user settings. Validate light/dark modes, screen sizes, font scaling, keyboard insets and reduced motion on a physical device. New final accent colors are intentionally deferred until the approved logo and palette are supplied.
+
+## Official launcher choices
+
+- **Default:** existing approved color icon pack, including its normal/night adaptive backgrounds.
+- **Mono:** white background and black/gray ribbon; directly converted from the exact SVG supplied in the Mono asset pack. `branding/mono/logo.svg` is byte-identical to the supplied vector. Its native vector foreground and silhouette preserve the supplied paths and gradients. The raster PNG variant is distinct and can be installed from the original pack if desired.
+
+Only these two choices are visible. The retired glass, neon and earlier monochrome artwork and aliases have been removed from active Android resources. Existing Default/Mono selections retain their aliases. An update receiver and startup check restore Default if a retired alias was previously active. Historical attribution material is not packaged as product icons.

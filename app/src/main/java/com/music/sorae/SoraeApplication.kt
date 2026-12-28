@@ -68,6 +68,7 @@ class SoraeApplication : Application(), SingletonImageLoader.Factory, Configurat
     @kotlin.OptIn(ExperimentalComposeUiApi::class)
     override fun onCreate() {
         super.onCreate()
+        AppIcon.ensureAvailable(this)
         // The player is drawn by the shared UI module; this is what it reads
         // underneath — settings, the Canvas decoder, outputs, the party.
         AndroidStreamHooks.installEarly()

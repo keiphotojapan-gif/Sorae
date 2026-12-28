@@ -1,0 +1,57 @@
+name: Import approved Sorae Mono PNGs
+
+on:
+  push:
+    branches: [main]
+    paths: ['branding/incoming/AppIcon_Monochrome_AssetPack*.zip']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sorae-brand-import
+  cancel-in-progress: false
+
+jobs:
+  import:
+    if: github.repository == 'keiphotojapan-gif/Sorae' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Import exact approved Mono layers
+        shell: bash
+        run: |
+          shopt -s nullglob
+          archives=(branding/incoming/AppIcon_Monochrome_AssetPack*.zip)
+          if [ "${#archives[@]}" -ne 1 ]; then
+            echo "Upload exactly one approved Mono ZIP to branding/incoming/"
+            exit 1
+          fi
+          archive="${archives[0]}"
+          python3 tools/import_sorae_mono.py "$archive"
+          python3 tools/verify_sorae_icons.py
+          git rm -- "$archive"
+          git add branding/mono app/src/main/res
+          git diff --cached --check
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Verify Android app
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:testDevDebugUnitTest :app:assembleDevDebug -Psorae.bundleWear=false --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sorae-dev-default-mono
+          path: app/build/outputs/apk/dev/debug/*.apk
+          if-no-files-found: error
+      - name: Commit validated artwork
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'feat(brand): install approved Mono raster icon assets'
+          git push origin HEAD:main

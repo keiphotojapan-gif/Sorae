@@ -18,6 +18,7 @@ jobs:
 
       - name: Verify approved icon assets
         run: |
+          python3 tools/verify_sorae_icons.py
           (cd branding/assets && sha256sum --strict --check SHA256SUMS)
           for module in app wearos; do
             res="$module/src/main/res"
