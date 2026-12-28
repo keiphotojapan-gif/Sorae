@@ -1,0 +1,58 @@
+name: Auto Unzip and Flatten
+
+on:
+  push:
+    paths:
+      - 'BitChord-main.zip'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Unzip BitChord-main.zip and flatten root directory
+        run: |
+          if [ ! -f "BitChord-main.zip" ]; then
+            echo "BitChord-main.zip が見つかりません。"
+            exit 1
+          fi
+
+          # 一時ディレクトリに展開
+          mkdir -p _unzip_tmp
+          unzip -o "BitChord-main.zip" -d _unzip_tmp
+
+          # BitChord-main/ フォルダの中身をリポジトリ直下へ移動（ドットファイル含む）
+          if [ -d "_unzip_tmp/BitChord-main" ]; then
+            shopt -s dotglob
+            mv _unzip_tmp/BitChord-main/* .
+            shopt -u dotglob
+            rm -rf _unzip_tmp
+          else
+            shopt -s dotglob
+            mv _unzip_tmp/* .
+            shopt -u dotglob
+            rm -rf _unzip_tmp
+          fi
+
+          # 元のZIPファイルを削除（残したい場合は下の1行を削除してください）
+          rm -f "BitChord-main.zip"
+
+      - name: Commit and push extracted files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add -A
+          if git diff --cached --quiet; then
+            echo "変更はありませんでした。"
+            exit 0
+          fi
+
+          git commit -m "chore: extract BitChord-main.zip automatically"
+          git push
