@@ -264,9 +264,6 @@ fun HomeScreen(
             if (title != null) {
                 item { HomeTitle(title, replayYear, onSantaCapTap = capTap) }
             }
-            if (!chipFeed && intelligenceEntry != null) {
-                item(key = "sorae-intelligence") { intelligenceEntry() }
-            }
             if (!signedIn && onSignIn != null) {
                 item {
                     // Read in this item, so a scroll starting or ending
@@ -282,6 +279,9 @@ fun HomeScreen(
                 item(key = "home-chips") {
                     HomeChipRow(chips, selectedChip, onChipSelect)
                 }
+            }
+            if (!chipFeed && intelligenceEntry != null) {
+                item(key = "sorae-intelligence") { intelligenceEntry() }
             }
             // Speed dial leads Home once the feed lands (see
             // [withSpeedDialLeading]), so its grid holds that place meanwhile.
@@ -857,6 +857,25 @@ private const val SHOW_HOME_SECTION_SUBTITLES = false
  */
 private val HEADER_CHEVRON_SIZE = 28.dp
 private val HEADER_CHEVRON_PULL = (-2).dp
+
+/** Shared feed entry for a feature page, using the same title, gutter and chevron as other Home sections. */
+@Composable
+fun HomeFeatureEntry(
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth()) {
+        SectionHeader(title = title, onShowAll = onClick, large = true)
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)
+                .padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 10.dp),
+        )
+    }
+}
 
 @Composable
 internal fun SectionHeader(

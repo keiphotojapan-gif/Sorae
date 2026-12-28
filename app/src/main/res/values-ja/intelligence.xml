@@ -52,4 +52,8 @@
     <string name="intelligence_dj_unavailable">この言語のオフライン音声がありません。Androidの読み上げ設定で音声をインストールしてください。</string>
     <string name="intelligence_dj_pause_first">音楽を一時停止し、端末内再生に切り替えてからDJを開始してください。</string>
     <string name="intelligence_dj_error">音声案内を完了できませんでした。再生は開始していません。</string>
+    <string name="intelligence_title">Sorae Intelligence</string>
+    <string name="intelligence_actions_title">再生と保存</string>
+    <string name="intelligence_preferences_title">推薦設定</string>
+    <string name="intelligence_results">選曲結果</string>
 </resources>

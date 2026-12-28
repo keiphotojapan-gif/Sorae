@@ -622,7 +622,6 @@ private fun SoraeApp(
      * permanent pane.
      */
     var showNowPlaying by remember { mutableStateOf(false) }
-    var showIntelligence by rememberSaveable { mutableStateOf(false) }
     // The DAC's own volume while direct USB output owns it; the full player
     // has its own bar for that, so the HUD stays out of its way.
     androidx.compose.runtime.SideEffect { VolumeHud.suppressed = showNowPlaying }
@@ -3240,7 +3239,66 @@ private fun SoraeApp(
                             detailListStates.getOrPut(key) { LazyListState() }
                         }
                         val pageContent: @Composable () -> Unit = {
-                            if (pageRoute == AppRoute.History) {
+                            if (pageRoute == AppRoute.Intelligence) {
+                                com.music.sorae.ui.screens.SoraeIntelligenceScreen(
+                                    contentPadding = listPadding,
+                                    active = route == AppRoute.Intelligence && appForeground && !showNowPlaying,
+                                    currentSong = player.song,
+                                    isPlaying = player.isPlaying,
+                                    hazeState = hazeState,
+                                    canPlay = controller != null && !ListenTogether.state.value.inParty && !CastController.state.value.casting,
+                                    canAdd = controller != null && player.song != null &&
+                                        !ListenTogether.state.value.inParty && !CastController.state.value.casting,
+                                    canDj = controller != null && !player.isPlaying && !player.isLoading &&
+                                        controller.playWhenReady == false && !ListenTogether.state.value.inParty && !CastController.state.value.casting,
+                                    onDjPlay = { songs ->
+                                        if (navigator.visibleRoute() == AppRoute.Intelligence && !showNowPlaying && controller != null && !controller.playWhenReady && !controller.isPlaying &&
+                                            !ListenTogether.state.value.inParty && !CastController.state.value.casting) {
+                                            playFrom(songs, 0, QueueSource("Sorae Intelligence DJ", PlaybackSourceType.HOME))
+                                        }
+                                    },
+                                    onAddRecommendations = add@{ songs ->
+                                        val c = controller
+                                        if (navigator.visibleRoute() != AppRoute.Intelligence || c == null || c.mediaItemCount == 0 || c.currentMediaItemIndex !in 0 until c.mediaItemCount ||
+                                            ListenTogether.state.value.inParty || CastController.state.value.casting ||
+                                            !c.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS)) {
+                                            Toast.makeText(context, R.string.intelligence_queue_unavailable, Toast.LENGTH_SHORT).show()
+                                            return@add
+                                        }
+                                        val timeline = (0 until c.mediaItemCount).map { c.getMediaItemAt(it).toSong() }
+                                        val canonical = if (QueueShuffle.isCanonicalContextValid(c))
+                                            QueueShuffle.canonicalContext.map { it.toSong() } else emptyList()
+                                        val engine = com.music.sorae.data.intelligence.IntelligenceEngine
+                                        val recommended = engine.suggestedInsertions(
+                                            timeline + canonical, songs.map { com.music.sorae.data.intelligence.IntelligenceEngine.Pick(it, 0.0) }, 5)
+                                        if (recommended.isEmpty()) {
+                                            Toast.makeText(context, R.string.intelligence_queue_no_new, Toast.LENGTH_SHORT).show()
+                                            return@add
+                                        }
+                                        val at = QueueCoordinator.findUserQueueInsertionIndex(
+                                            timeline = timeline, currentIndex = c.currentMediaItemIndex, isNext = false,
+                                        )
+                                        c.addMediaItems(at, recommended.map {
+                                            it.copy(
+                                                queueEntryId = null,
+                                                radioName = null,
+                                                playbackSource = "Sorae Intelligence",
+                                                playbackSourceType = PlaybackSourceType.HOME,
+                                                playbackSourceId = null,
+                                            ).asQueueEntry(QueueTier.USER_QUEUE).toMediaItem()
+                                        })
+                                        Toast.makeText(context, context.getString(R.string.intelligence_queue_requested, recommended.size), Toast.LENGTH_SHORT).show()
+                                    },
+                                    onPlay = { songs, index ->
+                                        if (navigator.visibleRoute() == AppRoute.Intelligence && controller != null && !ListenTogether.state.value.inParty && !CastController.state.value.casting) {
+                                            playFrom(songs, index, QueueSource("Sorae Intelligence", PlaybackSourceType.HOME))
+                                        }
+                                    },
+                                    onSaved = { id, title ->
+                                        if (navigator.visibleRoute() == AppRoute.Intelligence) viewModel.openDetail(id, title = title)
+                                    },
+                                )
+                            } else if (pageRoute == AppRoute.History) {
                                 HistoryScreen(
                                     state = historyState,
                                     listState = historyListState,
@@ -3760,7 +3818,13 @@ private fun SoraeApp(
                                     replayYear = replayYearBadge,
                                     homeLayout = homeLayout,
                                     onSantaCapTap = playChristmas,
-                                    intelligenceEntry = { com.music.sorae.ui.screens.SoraeIntelligenceEntry { showIntelligence = true } },
+                                    intelligenceEntry = {
+                                        com.music.sorae.ui.screens.HomeFeatureEntry(
+                                            title = stringResource(R.string.intelligence_title),
+                                            subtitle = stringResource(R.string.intelligence_entry),
+                                            onClick = { navigator.push(AppRoute.Intelligence) },
+                                        )
+                                    },
                                     onTopPickLongPress = { pick ->
                                         pick.browseId?.let { browseId ->
                                             onShelfLongPress(
@@ -4152,6 +4216,7 @@ private fun SoraeApp(
                             AppRoute.Downloads -> stringResource(R.string.downloads)
                             AppRoute.Discord -> "Discord"
                             AppRoute.History -> stringResource(R.string.history)
+                            AppRoute.Intelligence -> stringResource(R.string.intelligence_title)
                             is AppRoute.LibraryShowAll -> route.shelf.title
                             is AppRoute.ArtistShelf -> route.shelf.title
                             AppRoute.Moods -> stringResource(R.string.find_your_mood)
@@ -5068,65 +5133,6 @@ private fun SoraeApp(
                     }
                 } else {
                     null
-                },
-            )
-        }
-        if (showIntelligence) {
-            com.music.sorae.ui.screens.SoraeIntelligenceSheet(
-                onDismiss = { showIntelligence = false },
-                canPlay = controller != null && !ListenTogether.state.value.inParty && !CastController.state.value.casting,
-                canAdd = controller != null && player.song != null &&
-                    !ListenTogether.state.value.inParty && !CastController.state.value.casting,
-                canDj = controller != null && !player.isPlaying && !player.isLoading &&
-                    controller.playWhenReady == false && !ListenTogether.state.value.inParty && !CastController.state.value.casting,
-                onDjPlay = { songs ->
-                    if (controller != null && !controller.playWhenReady && !controller.isPlaying &&
-                        !ListenTogether.state.value.inParty && !CastController.state.value.casting) {
-                        showIntelligence = false
-                        playFrom(songs, 0, QueueSource("Sorae Intelligence DJ", PlaybackSourceType.HOME))
-                    }
-                },
-                onAddRecommendations = add@{ songs ->
-                    val c = controller
-                    if (c == null || c.mediaItemCount == 0 || c.currentMediaItemIndex !in 0 until c.mediaItemCount ||
-                        ListenTogether.state.value.inParty || CastController.state.value.casting ||
-                        !c.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS)) {
-                        Toast.makeText(context, R.string.intelligence_queue_unavailable, Toast.LENGTH_SHORT).show()
-                        return@add
-                    }
-                    val timeline = (0 until c.mediaItemCount).map { c.getMediaItemAt(it).toSong() }
-                    val canonical = if (QueueShuffle.isCanonicalContextValid(c))
-                        QueueShuffle.canonicalContext.map { it.toSong() } else emptyList()
-                    val engine = com.music.sorae.data.intelligence.IntelligenceEngine
-                    val recommended = engine.suggestedInsertions(
-                        timeline + canonical, songs.map { com.music.sorae.data.intelligence.IntelligenceEngine.Pick(it, 0.0) }, 5)
-                    if (recommended.isEmpty()) {
-                        Toast.makeText(context, R.string.intelligence_queue_no_new, Toast.LENGTH_SHORT).show()
-                        return@add
-                    }
-                    val at = QueueCoordinator.findUserQueueInsertionIndex(
-                        timeline = timeline, currentIndex = c.currentMediaItemIndex, isNext = false,
-                    )
-                    c.addMediaItems(at, recommended.map {
-                        it.copy(
-                            queueEntryId = null,
-                            radioName = null,
-                            playbackSource = "Sorae Intelligence",
-                            playbackSourceType = PlaybackSourceType.HOME,
-                            playbackSourceId = null,
-                        ).asQueueEntry(QueueTier.USER_QUEUE).toMediaItem()
-                    })
-                    Toast.makeText(context, context.getString(R.string.intelligence_queue_requested, recommended.size), Toast.LENGTH_SHORT).show()
-                },
-                onPlay = { songs, index ->
-                    if (controller != null && !ListenTogether.state.value.inParty && !CastController.state.value.casting) {
-                        showIntelligence = false
-                        playFrom(songs, index, QueueSource("Sorae Intelligence", PlaybackSourceType.HOME))
-                    }
-                },
-                onSaved = { id, title ->
-                    showIntelligence = false
-                    viewModel.openDetail(id, title = title)
                 },
             )
         }
