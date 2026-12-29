@@ -246,9 +246,13 @@ fun HomeScreen(
         featureTintProgress(listState, EditorialLayout.chapterKey("top-picks"))
     } }
     val onFeatureArtwork: (String?) -> Unit = { ambientArtwork = it }
-    val activeArt = ambientArtwork.takeIf { leadFeature && feedReady }
-    val rawPalette = rememberArtworkPalette(activeArt)
-    val tint = if (activeArt != null) tintProgress else 0f
+    val focused = LocalFocusedEditorialArtwork.current.takeIf { editorial != null && feedReady }
+    val fallback = topPicks?.getOrNull(topPicksRowState.firstVisibleItemIndex)?.let(::topPickEditorialArtwork)
+        ?: ambientArtwork?.let { EditorialArtwork(url = it) }
+    val artwork = focused?.artwork ?: fallback.takeIf { leadFeature && feedReady }
+    val activeArt = artwork?.url
+    val rawPalette = rememberArtworkPalette(activeArt, keyColors = artwork?.keyColors)
+    val tint = focused?.strength ?: if (artwork != null) tintProgress else 0f
     val pagePalette = rememberClearEditorialPalette(rawPalette, tint, editorial?.reducedMotion == true)
     SideEffect { onPageColorChanged(pagePalette.wash.takeIf { editorial != null }) }
     EditorialArtworkTheme(pagePalette, editorial != null) {

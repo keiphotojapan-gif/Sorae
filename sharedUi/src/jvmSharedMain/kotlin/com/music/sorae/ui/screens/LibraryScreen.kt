@@ -420,7 +420,8 @@ internal fun LibraryGridShelf(
             // Every real playlist and both creation actions share one measured,
             // centered row. The action slots are distinct from real media IDs.
             val keys = shelfCardKeys(visibleItems) + actions.map { "action:" + it.key }
-            CenteredArtworkRow(keys.indices.toList(), keys, editorial.reducedMotion) { index, modifier ->
+            CenteredArtworkRow(keys.indices.toList(), keys, editorial.reducedMotion,
+                artwork = { artworkFor(visibleItems.getOrNull(it)) }) { index, modifier ->
                 val item = visibleItems.getOrNull(index)
                 if (item != null) ShelfCard(item, { onItemClick(item) }, { onItemLongPress(item) },
                     modifier = modifier, isPinned = item.browseId != null && item.browseId in pinnedPlaylists)

@@ -305,6 +305,7 @@ fun <T> CenteredArtworkRow(
     wide: Boolean = false,
     modifier: Modifier = Modifier,
     state: LazyListState = rememberLazyListState(),
+    artwork: (T) -> EditorialArtwork? = { artworkFor(it) },
     card: @Composable (T, Modifier) -> Unit,
 ) {
     if (entries.isEmpty()) return
@@ -314,6 +315,7 @@ fun <T> CenteredArtworkRow(
         val inset = EditorialLayout.flowInset(maxWidth, width)
         ShelfRow(
             state = state,
+            modifier = Modifier.reportEditorialArtwork(state, entries, artwork),
             contentPadding = PaddingValues(horizontal = inset),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             flingBehavior = rememberSnapFlingBehavior(state, snapPosition = SnapPosition.Center),
@@ -425,7 +427,11 @@ internal fun rememberClearEditorialPalette(artwork: ArtworkPalette, fraction: Fl
     val scheme = MaterialTheme.colorScheme
     val mix = fraction.coerceIn(0f, 1f)
     val spec = if (reducedMotion) snap<Color>() else tween<Color>(180)
-    val wash by animateColorAsState(lerp(scheme.background, artwork.wash, mix * .36f), spec, label = "editorial-clean-wash")
+    val dark = scheme.background.luminance() < .5f
+    // A subtle chromatic wash, not a grey veil. In dark mode the vibrant
+    // seed needs a little more lift to remain perceptible on OLED black.
+    val chromatic = lerp(artwork.wash, artwork.accent, if (dark) .10f else .035f)
+    val wash by animateColorAsState(lerp(scheme.background, chromatic, mix * if (dark) .58f else .40f), spec, label = "editorial-clean-wash")
     val elevated by animateColorAsState(lerp(scheme.surfaceVariant, artwork.elevated, mix * .24f), spec, label = "editorial-clean-controls")
     val primary = readableEditorialColor(scheme.onBackground, wash, artwork.onBackground)
     val secondary = readableEditorialColor(lerp(scheme.onSurfaceVariant, artwork.onBackgroundVariant, mix * .22f), wash, primary)

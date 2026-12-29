@@ -1,5 +1,7 @@
 package com.music.sorae
 
+import com.music.sorae.ui.screens.EditorialArtworkFocusHost
+
 import com.music.sorae.ui.components.SearchGlassControls
 
 import android.Manifest
@@ -756,6 +758,9 @@ private fun SoraeApp(
     var homePageColor by remember { mutableStateOf<Color?>(null) }
     var radioPageColor by remember { mutableStateOf<Color?>(null) }
     var searchPageColor by remember { mutableStateOf<Color?>(null) }
+    var libraryPageColor by remember { mutableStateOf<Color?>(null) }
+    var explorePageColor by remember { mutableStateOf<Color?>(null) }
+    var intelligencePageColor by remember { mutableStateOf<Color?>(null) }
     var songShare by remember { mutableStateOf<Song?>(null) }
     var showLyricsOffset by remember { mutableStateOf(false) }
     /**
@@ -4159,11 +4164,27 @@ private fun SoraeApp(
                         // them redraws the page under the glass, for nobody.
                         val barsMotion = artworkMotion && transition.targetState == EnterExitState.Visible
                         CompositionLocalProvider(LocalPlayingBarsMotion provides barsMotion) {
-                            if (destination is AppDestination.Tab) {
-                                pageContent()
-                            } else {
-                                pageKeysSeen += key
-                                pageStates.SaveableStateProvider(key, pageContent)
+                            val collectionTab = (destination as? AppDestination.Tab)?.index
+                            val tintCollection = collectionTab == TAB_LIBRARY || collectionTab == TAB_EXPLORE || pageRoute == AppRoute.Intelligence
+                            EditorialArtworkFocusHost(
+                                applyTheme = tintCollection,
+                                reducedMotion = reducePlayerMotion,
+                                onPageColor = { color ->
+                                    if (tintCollection && transition.targetState == EnterExitState.Visible) {
+                                        when {
+                                            pageRoute == AppRoute.Intelligence -> intelligencePageColor = color
+                                            collectionTab == TAB_LIBRARY -> libraryPageColor = color
+                                            collectionTab == TAB_EXPLORE -> explorePageColor = color
+                                        }
+                                    }
+                                },
+                            ) {
+                                if (destination is AppDestination.Tab) {
+                                    pageContent()
+                                } else {
+                                    pageKeysSeen += key
+                                    pageStates.SaveableStateProvider(key, pageContent)
+                                }
                             }
                         }
                     }
@@ -4178,10 +4199,13 @@ private fun SoraeApp(
                         !isLocalDetail
                     val chromePageColor = when {
                         isDetailVisible -> if (detail?.type == BrowseType.ARTIST) detailPalette.wash else detailPalette.background
-                        route == null && detail == null && selectedMoodGenre == null -> when (selectedTab) {
+                        route == AppRoute.Intelligence -> intelligencePageColor ?: MaterialTheme.colorScheme.background
+                        route == null && detail == null -> when (selectedTab) {
                             TAB_HOME -> homePageColor
                             TAB_RADIO -> radioPageColor
                             TAB_SEARCH -> searchPageColor
+                            TAB_LIBRARY -> libraryPageColor
+                            TAB_EXPLORE -> explorePageColor
                             else -> null
                         } ?: MaterialTheme.colorScheme.background
                         else -> MaterialTheme.colorScheme.background

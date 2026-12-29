@@ -240,7 +240,9 @@ fun SearchScreen(
     val promotedTrack = promotedRows.filterIsInstance<SearchResult.TopTrack>().firstOrNull()
     val promotedBrowse = if (promotedTrack == null) promotedRows.firstOrNull() as? SearchResult.Browse else null
     val ambientArtwork = promotedTrack?.song?.thumbnailUrl ?: promotedBrowse?.item?.thumbnailUrl
-    val rawPalette = rememberArtworkPalette(ambientArtwork, artPx = com.music.sorae.data.model.HEADER_ART_PX)
+    val focused = LocalFocusedEditorialArtwork.current.takeIf { editorial != null && !suggesting }
+    val rawPalette = rememberArtworkPalette(focused?.artwork?.url ?: ambientArtwork,
+        artPx = com.music.sorae.data.model.HEADER_ART_PX, keyColors = focused?.artwork?.keyColors)
     val immersive = editorial != null && (promotedTrack != null || promotedBrowse != null)
     val artistHero = promotedBrowse?.item?.type == BrowseType.ARTIST
     val heroProgress by remember(listState) { derivedStateOf {
@@ -248,11 +250,11 @@ fun SearchScreen(
         else EditorialLayout.tintProgress(listState.firstVisibleItemScrollOffset,
             listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 0 }?.size ?: 1)
     } }
-    val tint = if (immersive) heroProgress else 0f
+    val tint = focused?.strength ?: if (immersive) heroProgress else 0f
     val pagePalette = rememberClearEditorialPalette(rawPalette, tint, editorial?.reducedMotion == true)
-    val resultSurface = if (immersive) pagePalette.wash else MaterialTheme.colorScheme.background
-    SideEffect { onPageColorChanged(resultSurface.takeIf { immersive && tint > 0f }) }
-    EditorialArtworkTheme(pagePalette, immersive) {
+    val resultSurface = if (editorial != null) pagePalette.wash else MaterialTheme.colorScheme.background
+    SideEffect { onPageColorChanged(resultSurface.takeIf { editorial != null && tint > 0f }) }
+    EditorialArtworkTheme(pagePalette, editorial != null) {
     BoxWithConstraints(modifier.fillMaxSize().background(resultSurface)) {
     val heroHeight = minOf(maxWidth / .95f, maxHeight * .48f).coerceAtLeast(1.dp)
     var controlsPx by remember { mutableIntStateOf(0) }

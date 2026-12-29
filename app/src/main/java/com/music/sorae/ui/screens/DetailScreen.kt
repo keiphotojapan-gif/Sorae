@@ -1,5 +1,9 @@
 package com.music.sorae.ui.screens
 
+import com.music.sorae.ui.screens.LocalFocusedEditorialArtwork
+import com.music.sorae.ui.screens.EditorialArtwork
+import androidx.compose.ui.graphics.lerp
+
 import com.music.sorae.ui.screens.LocalCenteredArtworkFlow
 
 import com.music.sorae.ui.screens.CenteredArtworkRow
@@ -442,9 +446,17 @@ fun DetailScreen(
             if (signature != null) return@LaunchedEffect
         }
     }
-    val palette = rememberArtworkPalette(
+    val basePalette = rememberArtworkPalette(
         imageUrl = appleArt?.heroUrl ?: page.thumbnailUrl,
         keyColors = if (disableArtistVideo) appleArt?.stillKeyColors else appleArt?.keyColors(),
+    )
+    val artworkFocus = LocalFocusedEditorialArtwork.current.takeIf { isArtist }
+    val focusPalette = rememberArtworkPalette(artworkFocus?.artwork?.url, keyColors = artworkFocus?.artwork?.keyColors)
+    val focusMix = (artworkFocus?.strength ?: 0f) * .35f
+    val palette = basePalette.copy(
+        wash = lerp(basePalette.wash, focusPalette.wash, focusMix),
+        background = lerp(basePalette.background, focusPalette.background, focusMix),
+        elevated = lerp(basePalette.elevated, focusPalette.elevated, focusMix),
     )
 
     // Narrowing the running order in place — the release equivalent of the
@@ -872,7 +884,8 @@ fun DetailScreen(
                     )
                     val keys = remember(displayItems) { flowStableKeys(displayItems.map { it.browseId ?: it.videoId ?: it.title }) }
                     val reduceMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
-                    CenteredArtworkRow(displayItems, keys, reduceMotion, wide = displayItems.all { it.isVideo }) { item, modifier ->
+                    CenteredArtworkRow(displayItems, keys, reduceMotion, wide = displayItems.all { it.isVideo },
+                        artwork = { it.thumbnailUrl?.let { url -> EditorialArtwork(url = url) } }) { item, modifier ->
                         SectionCard(
                             item = item, palette = palette,
                             onClick = { onSectionItemClick(item) },

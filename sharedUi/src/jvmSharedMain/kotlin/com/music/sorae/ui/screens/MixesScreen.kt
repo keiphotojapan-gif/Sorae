@@ -129,9 +129,11 @@ fun MixesScreen(
     val progress by remember(listState) { derivedStateOf {
         featureTintProgress(listState, EditorialLayout.chapterKey("radio:personal"))
     } }
-    val activeArt = ambient.takeIf { editorial != null && signedIn && state is UiState.Success }
-    val tint = if (activeArt != null) progress else 0f
-    val rawPalette = rememberArtworkPalette(activeArt)
+    val focused = LocalFocusedEditorialArtwork.current.takeIf { editorial != null && signedIn && state is UiState.Success }
+    val artwork = focused?.artwork ?: ambient.takeIf { editorial != null && signedIn && state is UiState.Success }?.let { EditorialArtwork(url = it) }
+    val activeArt = artwork?.url
+    val tint = focused?.strength ?: if (artwork != null) progress else 0f
+    val rawPalette = rememberArtworkPalette(activeArt, keyColors = artwork?.keyColors)
     val pagePalette = rememberClearEditorialPalette(rawPalette, tint, editorial?.reducedMotion == true)
     SideEffect { onPageColorChanged(pagePalette.wash.takeIf { editorial != null }) }
     EditorialArtworkTheme(pagePalette, editorial != null) {
@@ -395,6 +397,7 @@ private fun FeatureCarousel(
                 val width = EditorialLayout.flowCoverSize(maxWidth, height, items.size)
                 ShelfRow(
                     state = rowState,
+                    modifier = Modifier.reportEditorialArtwork(rowState, items) { artworkFor(it) },
                     contentPadding = PaddingValues(horizontal = EditorialLayout.flowInset(maxWidth, width)),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     flingBehavior = rememberSnapFlingBehavior(rowState, snapPosition = SnapPosition.Center),

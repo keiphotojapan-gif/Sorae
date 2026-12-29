@@ -1,5 +1,7 @@
 package com.music.sorae.ui.replay
 
+import com.music.sorae.ui.screens.EditorialArtwork
+
 import com.music.sorae.ui.screens.CenteredArtworkRow
 import com.music.sorae.ui.screens.flowStableKeys
 import com.music.sorae.data.settings.AppSettings
@@ -363,7 +365,8 @@ internal fun ReplayCardRow(
 ) {
     val reducedMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val keys = remember(cards) { flowStableKeys(cards.map { it.page.toString() + ":" + it.label }) }
-    CenteredArtworkRow(cards, keys, reducedMotion, wide = true, modifier = modifier.padding(vertical = 8.dp)) { card, cardModifier ->
+    CenteredArtworkRow(cards, keys, reducedMotion, wide = true, modifier = modifier.padding(vertical = 8.dp),
+        artwork = { card -> card.artworkUrl?.let { EditorialArtwork(url = it) } }) { card, cardModifier ->
         ReplayCreditCard(
             label = card.label, value = card.value, detail = card.detail,
             artworkUrl = card.artworkUrl, holder = holder, memberSince = memberSince,

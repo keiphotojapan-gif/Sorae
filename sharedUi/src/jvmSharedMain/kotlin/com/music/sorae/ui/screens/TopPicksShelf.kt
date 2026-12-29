@@ -216,6 +216,7 @@ internal fun TopPicksShelf(
             if (leadSpace > 0.dp) Spacer(Modifier.height(leadSpace))
             PausedWhileScrolling(rowState) {
                 ShelfRow(
+                    modifier = if (editorial != null) Modifier.reportEditorialArtwork(rowState, picks, ::topPickEditorialArtwork) else Modifier,
                     contentPadding = PaddingValues(horizontal = inset),
                     horizontalArrangement = Arrangement.spacedBy(if (immersive) 6.dp else 14.dp),
                     state = rowState,
@@ -961,6 +962,15 @@ private val DiscoveryInnerArrow = Color(0xFF3C1981).copy(alpha = 0.35f)
  * photographs, which this app can't use, so they get emblems in the same
  * hand instead.
  */
+/** Generated cards have no photo URL; their actual art colors are the source. */
+internal fun topPickEditorialArtwork(pick: TopPick): EditorialArtwork? = when (pick.kind) {
+    TopPickKind.PERSONAL_STATION -> EditorialArtwork(color = Color(0xFFF7334F))
+    TopPickKind.DISCOVERY_STATION -> EditorialArtwork(color = Color(0xFF3477BA))
+    TopPickKind.MOOD -> EditorialArtwork(color = (pick.mood ?: TopPickMood.FEEL_GOOD).style().background)
+    TopPickKind.ARTIST_AND_SIMILAR -> EditorialArtwork(color = collagePalette(pick.artistName.orEmpty()).bottom)
+    else -> pick.images.firstOrNull()?.let { EditorialArtwork(url = it) }
+}
+
 private class MoodStyle(
     val background: Color,
     val stroke: Color,
@@ -1660,7 +1670,8 @@ internal fun FindYourMoodShelf(
     Column(Modifier.padding(bottom = 26.dp)) {
         SectionHeader(stringResource(Res.string.find_your_mood), onShowAll = onShowAll, large = true)
         if (editorial != null) {
-            CenteredArtworkRow(moods, moods.map { it.name }, editorial.reducedMotion, state = rowState) { mood, modifier ->
+            CenteredArtworkRow(moods, moods.map { it.name }, editorial.reducedMotion, state = rowState,
+                artwork = { EditorialArtwork(color = it.style().background) }) { mood, modifier ->
                 MoodTile(mood, onClick, modifier)
             }
         } else ShelfRow(
