@@ -41,8 +41,8 @@ buildscript {
  * Stable names use the Sorae generation scheme 0A-000; the "v" belongs
  * only to release tags. See docs/VERSIONING.md for the rollover policy.
  */
-extra["soraeVersionCode"] = 56
-extra["soraeVersionName"] = "0A-011"
+extra["soraeVersionCode"] = 57
+extra["soraeVersionName"] = "0A-100"
 
 /*
  * Bump this by hand before cutting each sideloaded test build ("beta2",

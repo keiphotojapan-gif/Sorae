@@ -22,6 +22,11 @@ Environment=JAM_CONNECTION_IDLE_MS=900000
 # Browser origins the web player runs on (no wildcards; see config.IsAllowedOrigin).
 Environment=JAM_ALLOWED_ORIGINS=https://bitchord.in,https://bitchord-8bw.pages.dev,http://localhost:5173
 
+StateDirectory=sorae-social
+StateDirectoryMode=0700
+Environment=SORAE_SOCIAL_STORE=/var/lib/sorae-social/social.json
+EnvironmentFile=-/etc/sorae-social.env
+
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
