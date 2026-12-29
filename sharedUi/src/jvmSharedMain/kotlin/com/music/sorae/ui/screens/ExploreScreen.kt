@@ -74,6 +74,7 @@ fun ExploreScreen(
     /** The big "Explore" heading; the desktop's pages carry none. */
     showTitle: Boolean = true,
     editorial: EditorialPresentation? = null,
+    afterHeading: (@Composable () -> Unit)? = null,
 ) {
     PullToRefresh(
         refreshing = refreshing,
@@ -92,6 +93,7 @@ fun ExploreScreen(
                 if (showTitle) {
                     item { PrimaryTabHeading(stringResource(Res.string.explore)) }
                 }
+                afterHeading?.let { header -> item(key = "explore:selector") { header() } }
                 when (state) {
                     UiState.Loading -> item { ExploreSkeletonRows(columns) }
                     is UiState.Error -> item {

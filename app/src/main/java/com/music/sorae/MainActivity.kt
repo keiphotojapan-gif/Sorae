@@ -1,5 +1,12 @@
 package com.music.sorae
 
+import com.music.sorae.data.social.SocialClient
+import com.music.sorae.data.social.socialTrack
+import com.music.sorae.ui.screens.SocialScreen
+import com.music.sorae.ui.screens.SocialExploreSelector
+import org.json.JSONObject
+import kotlinx.coroutines.CancellationException
+
 import com.music.sorae.ui.components.AndroidContentGlass
 import com.music.sorae.ui.components.LocalContentGlassMaterial
 
@@ -622,6 +629,9 @@ private fun SoraeApp(
     // and the page is a sibling of the bar rather than a child.
     val navBarScroll = rememberFloatingTabBarScrollConnection()
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var exploreFriends by rememberSaveable { mutableStateOf(false) }
+    var searchPeople by rememberSaveable { mutableStateOf(false) }
+    var socialQuery by rememberSaveable { mutableStateOf("") }
     // Explore loads the first time it's shown, not at launch beside Home.
     LaunchedEffect(selectedTab) {
         if (selectedTab == TAB_EXPLORE) viewModel.onExploreShown()
@@ -1039,6 +1049,10 @@ private fun SoraeApp(
     val selectedChannelName by viewModel.selectedChannelName.collectAsStateWithLifecycle()
     val googleAccounts by viewModel.googleAccounts.collectAsStateWithLifecycle()
     val activeAccountId by viewModel.activeAccountId.collectAsStateWithLifecycle()
+    val social = remember(context, activeAccountId) { SocialClient(context, activeAccountId) }
+    LaunchedEffect(social, social.token) {
+        if (social.token != null) try { social.restore() } catch (e: CancellationException) { throw e } catch (_: Exception) {}
+    }
     val activeProfileId by viewModel.activeProfileId.collectAsStateWithLifecycle()
     val historyState by viewModel.history.collectAsStateWithLifecycle()
     val lyrics by viewModel.lyrics.collectAsStateWithLifecycle()
@@ -1201,6 +1215,16 @@ private fun SoraeApp(
     }
     val controller = rememberMediaController()
     val player = rememberPlayerState(controller)
+    val socialSharing = social.me?.optBoolean("sharePlaying") == true
+    LaunchedEffect(social, social.token, socialSharing, appForeground, player.song?.videoId, player.isPlaying) {
+        if (social.token == null) return@LaunchedEffect
+        val track = player.song?.socialTrack()?.takeIf { socialSharing && appForeground && player.isPlaying }
+        do {
+            try { social.call("presence", JSONObject().apply { if (track != null) put("track", track) }) }
+            catch (e: CancellationException) { throw e } catch (_: Exception) {}
+            if (track != null) kotlinx.coroutines.delay(25_000)
+        } while (track != null)
+    }
     val queueUndo by QueueScreenUndo.notice.collectAsStateWithLifecycle()
     // A music video's picture follows this controller's clock — see [MusicVideoEngine].
     DisposableEffect(controller) {
@@ -1360,7 +1384,7 @@ private fun SoraeApp(
     val currentFeed = when {
         route != null || detail != null -> null
         selectedTab == TAB_HOME -> MainViewModel.Feed.HOME
-        selectedTab == TAB_EXPLORE -> MainViewModel.Feed.EXPLORE
+        selectedTab == TAB_EXPLORE && !exploreFriends -> MainViewModel.Feed.EXPLORE
         selectedTab == TAB_LIBRARY -> MainViewModel.Feed.LIBRARY
         selectedTab == TAB_RADIO -> MainViewModel.Feed.MIXES
         else -> null
@@ -2684,9 +2708,30 @@ private fun SoraeApp(
     // which includes the Library tab, since the cards live at the top of it.
     // See [rememberReplayState].
     val replayOpen = route == AppRoute.Replay || replayStory != null || showReplayShare ||
-        (selectedTab == TAB_LIBRARY && detail == null && route == null)
+        (selectedTab == TAB_LIBRARY && detail == null && route == null) ||
+        (selectedTab == TAB_EXPLORE && exploreFriends && route == null && detail == null) ||
+        (selectedTab == TAB_SEARCH && searchPeople && route == null && detail == null)
     val replayPageOpen = replayEntryId != null || replayStory != null || showReplayShare
     val (replay, setReplayPeriod) = rememberReplayState(replayOpen, replayPageOpen)
+    val socialReplay = replay.summary?.takeUnless { it.isEmpty }?.let { summary ->
+        "Replay · " + (summary.totalMs / 60_000).toString() + " 分" +
+            (summary.songs.firstOrNull()?.song?.title?.let { " · Top: " + it } ?: "")
+    }
+    val socialJamCode = partyState.code?.takeIf { ListenTogether.activePartyServerBase() == ListenTogether.defaultServer }
+    val openSocialJam: () -> Unit = { navigator.pushAll(AppRoute.Settings, AppRoute.ListenTogether) }
+    val joinSocialJam: (String) -> Unit = { code ->
+        activeJamInviteCode = code
+        activeJamInviteServer = ListenTogether.defaultServer
+        navigator.pushAll(AppRoute.Settings, AppRoute.ListenTogether)
+    }
+    val openPeopleSearch: () -> Unit = {
+        navigator.clear()
+        viewModel.closeMoodGenre()
+        searchPeople = true
+        socialQuery = ""
+        selectedTab = TAB_SEARCH
+        searchFocusRequested = true
+    }
     // The year the Home button offers. Read only while Home or the story is up.
     val replayYear = com.music.sorae.ui.replay.year.rememberReplayYear(
         active = selectedTab == TAB_HOME || yearStoryOpen,
@@ -3923,7 +3968,15 @@ private fun SoraeApp(
                                         onRetry = { viewModel.openMoodGenre(category) },
                                         contentPadding = listPadding,
                                     )
-                                } ?: ExploreScreen(
+                                } ?: if (exploreFriends) SocialScreen(
+                                    client = social, contentPadding = listPadding, currentSong = player.song,
+                                    replaySummary = socialReplay, jamCode = socialJamCode,
+                                    active = appForeground && !showNowPlaying && selectedTab == TAB_EXPLORE && route == null,
+                                    reducedMotion = reducePlayerMotion,
+                                    onSearch = openPeopleSearch, onMusic = { exploreFriends = false },
+                                    onPlay = play, onJoin = joinSocialJam, onOpenJam = openSocialJam,
+                                ) else ExploreScreen(
+                                    afterHeading = { SocialExploreSelector(false) { exploreFriends = it } },
                                     editorial = editorialUi,
                                     state = exploreState,
                                     listState = exploreListState,
@@ -3934,7 +3987,17 @@ private fun SoraeApp(
                                     pullState = explorePull,
                                     contentPadding = listPadding,
                                 )
-                                TAB_SEARCH -> SearchScreen(
+                                TAB_SEARCH -> if (searchPeople) SocialScreen(
+                                    client = social,
+                                    contentPadding = PaddingValues(top = topBarHeight() + 4.dp + searchControlsHeight,
+                                        bottom = listPadding.calculateBottomPadding()),
+                                    currentSong = player.song, replaySummary = socialReplay, jamCode = socialJamCode,
+                                    searchQuery = socialQuery,
+                                    active = appForeground && !showNowPlaying && selectedTab == TAB_SEARCH && route == null,
+                                    reducedMotion = reducePlayerMotion,
+                                    onSearch = openPeopleSearch, onMusic = { searchPeople = false },
+                                    onPlay = play, onJoin = joinSocialJam, onOpenJam = openSocialJam,
+                                ) else SearchScreen(
                                     editorial = editorialUi,
                                     onPageColorChanged = { searchPageColor = it },
                                     externalControlsHeight = searchControlsHeight,
@@ -4379,9 +4442,9 @@ private fun SoraeApp(
                                     }
                                 }
                                 SearchField(
-                                    query = query,
-                                    onQueryChange = viewModel::onQueryChange,
-                                    onSubmit = viewModel::submitSearch,
+                                    query = if (searchPeople) socialQuery else query,
+                                    onQueryChange = { if (searchPeople) socialQuery = it else viewModel.onQueryChange(it) },
+                                    onSubmit = { if (!searchPeople) viewModel.submitSearch() },
                                     focusRequester = searchFieldFocus,
                                     placeholder = org.jetbrains.compose.resources.stringResource(
                                         if (searchSource == SearchSource.LIBRARY) {
@@ -4649,16 +4712,24 @@ private fun SoraeApp(
                     // inside layerBackdrop. SearchScreen reserves matching heights.
                     if (selectedTab == TAB_SEARCH && route == null && detail == null && selectedMoodGenre == null) {
                         SearchGlassControls(
-                            showSources = query.isEmpty(),
-                            showFilters = results != null && searchSuggestions.isEmpty() &&
-                                searchSource != SearchSource.LIBRARY && searchSource != SearchSource.ADDONS,
+                            showSources = (if (searchPeople) socialQuery else query).isEmpty(),
+                            showFilters = searchPeople || (query.isNotBlank() &&
+                                searchSource != SearchSource.LIBRARY && searchSource != SearchSource.ADDONS),
                             sourceOptions = listOf(stringResource(R.string.search_source_youtube),
-                                stringResource(R.string.library), stringResource(R.string.search_source_addons)),
-                            selectedSource = searchSource.ordinal,
-                            onSourceSelect = { onSearchSourceChange(SearchSource.entries[it]) },
-                            filterOptions = SearchFilter.entries.map { it.label },
-                            selectedFilter = filter.ordinal,
-                            onFilterSelect = { viewModel.onFilterChange(SearchFilter.entries[it]) },
+                                stringResource(R.string.library), stringResource(R.string.search_source_addons), "ユーザー"),
+                            selectedSource = if (searchPeople) SearchSource.entries.size else searchSource.ordinal,
+                            onSourceSelect = { index ->
+                                if (index == SearchSource.entries.size) { socialQuery = query; searchPeople = true }
+                                else { searchPeople = false; onSearchSourceChange(SearchSource.entries[index]) }
+                            },
+                            filterOptions = SearchFilter.entries.map { it.label } + "ユーザー",
+                            selectedFilter = if (searchPeople) SearchFilter.entries.size else filter.ordinal,
+                            onFilterSelect = { index ->
+                                if (index == SearchFilter.entries.size) {
+                                    if (!searchPeople) socialQuery = query
+                                    searchPeople = true
+                                } else { searchPeople = false; viewModel.onFilterChange(SearchFilter.entries[index]) }
+                            },
                             hazeState = hazeState,
                             onHeight = { searchControlsHeight = it },
                             modifier = Modifier.align(Alignment.TopCenter).padding(top = topBarHeight() + 4.dp,
@@ -4695,6 +4766,8 @@ private fun SoraeApp(
                         // Every search tab tap resets the field, focuses it, and opens
                         // the keyboard through SearchScreen's focus request.
                         if (index == TAB_SEARCH) {
+                            searchPeople = false
+                            socialQuery = ""
                             viewModel.onQueryChange("")
                             searchFocusRequested = true
                         }
