@@ -1,5 +1,7 @@
 package com.music.sorae
 
+import com.music.sorae.ui.components.SearchGlassFilters
+
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -1320,6 +1322,7 @@ private fun SoraeApp(
 
     val homeListState = rememberLazyListState()
     val homeTopPicksState = rememberLazyListState()
+    var searchFiltersHeight by remember { mutableStateOf(40.dp) }
     val exploreListState = rememberLazyListState()
     val moodGenreListState = rememberLazyListState()
     val libraryListState = rememberLazyListState()
@@ -3904,6 +3907,10 @@ private fun SoraeApp(
                                 TAB_SEARCH -> SearchScreen(
                                     editorial = editorialUi,
                                     onPageColorChanged = { searchPageColor = it },
+                                    externalFilterHeight = searchFiltersHeight.takeIf {
+                                        query.isNotBlank() && results != null && searchSuggestions.isEmpty() &&
+                                            searchSource != SearchSource.LIBRARY && searchSource != SearchSource.ADDONS
+                                    },
                                     query = query,
                                     onQueryChange = viewModel::onQueryChange,
                                     filter = filter,
@@ -4584,6 +4591,22 @@ private fun SoraeApp(
                             }
                         },
                     )
+
+                    // Outside layerBackdrop: the glass must not sample itself.
+                    // SearchScreen reserves the measured height of this pill.
+                    if (selectedTab == TAB_SEARCH && route == null && detail == null && selectedMoodGenre == null &&
+                        query.isNotBlank() && results != null && searchSuggestions.isEmpty() &&
+                        searchSource != SearchSource.LIBRARY && searchSource != SearchSource.ADDONS) {
+                        val density = LocalDensity.current
+                        SearchGlassFilters(
+                            options = SearchFilter.entries.map { it.label },
+                            selectedIndex = filter.ordinal, onSelect = { viewModel.onFilterChange(SearchFilter.entries[it]) },
+                            hazeState = hazeState,
+                            modifier = Modifier.align(Alignment.TopCenter).padding(top = topBarHeight() + 4.dp,
+                                start = 16.dp, end = 16.dp)
+                                .onSizeChanged { size -> searchFiltersHeight = with(density) { size.height.toDp() } },
+                        )
+                    }
 
                     // Drawn before the bars so their own glass reads on top of it.
                     BottomFadeScrim(

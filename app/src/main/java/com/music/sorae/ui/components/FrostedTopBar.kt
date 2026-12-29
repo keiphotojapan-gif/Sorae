@@ -329,7 +329,7 @@ fun FrostedTopBar(
             ) {
                 if (accessory != null) {
                     Box(Modifier.weight(1f)) {
-                        AccessoryPill(content = accessory)
+                        AccessoryPill(hazeState = backButtonHazeState, content = accessory)
                     }
                     Spacer(Modifier.width(ACCESSORY_GAP))
                 }
@@ -443,23 +443,37 @@ private fun ActionsRow(modifier: Modifier, content: @Composable () -> Unit) {
  * The bar's accessory — the Search tab's field — as a squircle pill at the
  * height of the controls beside it, in the field's own solid fill.
  *
- * Deliberately the same with Liquid Glass on as off: the field is somewhere
- * to type, and on glass its hint and text took the glass's content colour
- * over whatever page was scrolling under it. The controls beside it still
- * follow the glass setting.
+ * Uses the same material and foreground contrast policy as adjacent controls.
  */
 @Composable
-private fun AccessoryPill(content: @Composable () -> Unit) {
+private fun AccessoryPill(hazeState: HazeState?, content: @Composable () -> Unit) {
     val shape = remember { SquirclePillShape() }
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(TOP_CONTROL_SIZE)
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceVariant),
-    ) {
-        CompositionLocalProvider(LocalSearchFieldOnSurface provides true, content = content)
+    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val glass = LocalLiquidGlassEnabled.current && isGlassSupported() && !reduceDynamicBlur
+    val scheme = MaterialTheme.colorScheme
+    val ink = if (glass) glassContentColor() else scheme.onSurface
+    Box(Modifier.fillMaxWidth().height(TOP_CONTROL_SIZE).then(artworkPageSurface(shape, hazeState))) {
+        MaterialTheme(colorScheme = scheme.copy(onBackground = ink, onSurfaceVariant = ink.copy(alpha = .84f), primary = ink)) {
+            CompositionLocalProvider(LocalSearchFieldOnSurface provides true, content = content)
+        }
     }
+}
+
+/** Real backdrop sampling outside the recorded page, matching navigation pills. */
+@Composable
+fun SearchGlassFilters(
+    options: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit,
+    hazeState: HazeState?, modifier: Modifier = Modifier,
+) {
+    val shape = remember { SquirclePillShape() }
+    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val glass = LocalLiquidGlassEnabled.current && isGlassSupported() && !reduceDynamicBlur
+    PillSegmentedControl(
+        options = options, selectedIndex = selectedIndex, onSelect = onSelect, modifier = modifier,
+        trackSurface = artworkPageSurface(shape, hazeState), floating = true,
+        floatingLabelColor = if (glass) glassContentColor() else MaterialTheme.colorScheme.onSurface,
+        floatingIndicatorColor = if (glass) glassIndicatorColor() else MaterialTheme.colorScheme.surfaceVariant,
+    )
 }
 
 /**

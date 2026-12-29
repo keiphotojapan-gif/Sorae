@@ -66,6 +66,10 @@ fun PillSegmentedControl(
     enabled: Boolean = true,
     /** Segments shown but not offered: their labels dimmed, taps ignored. */
     disabled: Set<Int> = emptySet(),
+    trackSurface: Modifier = Modifier,
+    floating: Boolean = false,
+    floatingLabelColor: Color? = null,
+    floatingIndicatorColor: Color? = null,
 ) {
     if (options.isEmpty()) return
     val haptics = LocalHapticFeedback.current
@@ -74,16 +78,17 @@ fun PillSegmentedControl(
     val measurer = rememberTextMeasurer()
     val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
     val trackColor = TRACK_FILL.copy(alpha = if (light) LIGHT_TRACK_ALPHA else DARK_TRACK_ALPHA)
-    val pillColor = if (light) Color.White else DARK_PILL
-    val labelColor = if (light) Color.Black else Color.White
+    val pillColor = floatingIndicatorColor ?: if (light) Color.White else DARK_PILL
+    val labelColor = floatingLabelColor ?: if (light) Color.Black else Color.White
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     val selected = selectedIndex.takeIf { it in options.indices }
 
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
+            .then(trackSurface)
             .clip(TrackShape)
-            .background(trackColor),
+            .then(if (floating) Modifier else Modifier.background(trackColor)),
     ) {
         val inset = with(density) { TRACK_PADDING.toPx() }
         val labelPadding = with(density) { LABEL_PADDING.toPx() }

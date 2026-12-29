@@ -192,6 +192,7 @@ fun SearchScreen(
     sourceSwitcher: (@Composable () -> Unit)? = null,
     editorial: EditorialPresentation? = null,
     onPageColorChanged: (Color?) -> Unit = {},
+    externalFilterHeight: Dp? = null,
 ) {
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -251,13 +252,16 @@ fun SearchScreen(
     SideEffect { onPageColorChanged(resultSurface.takeIf { immersive && tint > 0f }) }
     EditorialArtworkTheme(pagePalette, immersive) {
     BoxWithConstraints(modifier.fillMaxSize().background(resultSurface)) {
-    val heroHeight = minOf(maxWidth / .95f, maxHeight * .60f).coerceAtLeast(1.dp)
+    val heroHeight = minOf(maxWidth / .95f, maxHeight * .48f).coerceAtLeast(1.dp)
     var controlsPx by remember { mutableIntStateOf(0) }
     val controlsHeight = with(LocalDensity.current) { if (controlsPx > 0) controlsPx.toDp() else topPadding + 48.dp }
-    val heroSpace = (heroHeight - controlsHeight).coerceAtLeast(0.dp)
+    val heroSpace = heroHeight
     // The artwork starts at the window's first pixel, behind the fixed
     // search controls and floating account pill. No second image in the list.
     if (artistHero && ambientArtwork != null) {
+        // Full-width photography is clipped to the body below the measured
+        // controls; the edge-to-edge palette still reaches the status bar.
+        Box(Modifier.fillMaxSize().padding(top = controlsHeight).clipToBounds()) {
         Box(Modifier.fillMaxWidth().height(heroHeight).graphicsLayer {
             translationY = if (listState.firstVisibleItemIndex == 0)
                 -listState.firstVisibleItemScrollOffset.toFloat() else -size.height
@@ -268,14 +272,16 @@ fun SearchScreen(
                 modifier = Modifier.fillMaxSize().background(pagePalette.elevated),
             )
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                0f to resultSurface.copy(alpha = .10f),
-                .26f to resultSurface.copy(alpha = .04f),
+                0f to resultSurface,
+                .12f to resultSurface.copy(alpha = .06f),
+                .26f to Color.Transparent,
                 .45f to Color.Transparent,
                 .65f to resultSurface.copy(alpha = .30f),
                 .82f to resultSurface.copy(alpha = .72f),
                 .94f to resultSurface.copy(alpha = .95f),
                 1f to resultSurface,
             )))
+        }
         }
     }
     Column(modifier = Modifier.fillMaxSize()) {
@@ -320,7 +326,9 @@ fun SearchScreen(
             // The same selector as the sources above it and a folder's tabs, so
             // the app has one look for "pick one of these".
             if (results != null && !suggesting && !searchingLibrary && !searchingAddons) {
-                PillSegmentedControl(
+                if (externalFilterHeight != null) {
+                    Spacer(Modifier.height(externalFilterHeight + PrimaryTabLayout.controlGap))
+                } else PillSegmentedControl(
                     options = SearchFilter.entries.map { it.label },
                     selectedIndex = filter.ordinal,
                     onSelect = { onFilterChange(SearchFilter.entries[it]) },
