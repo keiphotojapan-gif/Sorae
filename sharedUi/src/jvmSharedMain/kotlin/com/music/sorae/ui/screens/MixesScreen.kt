@@ -1,5 +1,9 @@
 package com.music.sorae.ui.screens
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -165,7 +169,7 @@ fun MixesScreen(
                 return@LazyColumn
             }
             when (state) {
-                is UiState.Loading -> feedSkeleton()
+                is UiState.Loading -> feedSkeleton(centered = editorial != null)
                 is UiState.Error -> item(key = "error") {
                     MessageState(state.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
                 }
@@ -404,8 +408,12 @@ private fun FeatureCarousel(
                     }
                 }
             }
-            items.getOrNull(centered)?.let { item ->
-                EditorialFlowCaption(item.title, localizeCardSubtitle(item.subtitle))
+            Crossfade(
+                targetState = items.getOrNull(centered),
+                animationSpec = if (editorial.reducedMotion) snap() else tween(180),
+                label = "radio-cover-caption",
+            ) { item ->
+                item?.let { EditorialFlowCaption(it.title, localizeCardSubtitle(it.subtitle)) }
             }
         } else if (editorial != null) {
             EditorialCardRow(items, editorial, preferredWidth = EditorialLayout.maxMixWidth) { item, cardModifier ->

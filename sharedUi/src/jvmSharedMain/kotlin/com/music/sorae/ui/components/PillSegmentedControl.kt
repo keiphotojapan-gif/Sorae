@@ -179,6 +179,7 @@ fun PillSegmentedControl(
                         modifier = Modifier
                             .atX(starts[index])
                             .width(with(density) { widths[index].toDp() })
+                            .semantics { this.selected = index == selected }
                             .clickable(
                                 enabled = enabled && index !in disabled,
                                 interactionSource = null,

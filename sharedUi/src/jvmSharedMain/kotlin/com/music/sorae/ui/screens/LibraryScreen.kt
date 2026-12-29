@@ -207,7 +207,7 @@ fun LibraryScreen(
                 return@LazyColumn
             }
             when (state) {
-                is UiState.Loading -> librarySkeleton()
+                is UiState.Loading -> librarySkeleton(centered = editorial != null)
                 is UiState.Error -> item {
                     MessageState(state.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
                 }

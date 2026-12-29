@@ -325,7 +325,7 @@ fun HomeScreen(
             // Speed dial leads Home once the feed lands (see
             // [withSpeedDialLeading]), so its grid holds that place meanwhile.
             if (state is UiState.Loading && speedDialOn && !chipFeed) {
-                speedDialSkeleton()
+                speedDialSkeleton(centered = editorial != null)
             }
             // Top Picks can paint before the feed lands. Once it has, every
             // row — Top Picks, moods and shelves alike — is drawn in the
@@ -352,7 +352,7 @@ fun HomeScreen(
                     if (recentlyPlayedLoading && !chipFeed) {
                         recentlyPlayedSkeleton()
                     }
-                    feedSkeleton()
+                    feedSkeleton(centered = editorial != null)
                 }
                 is UiState.Error -> item {
                     MessageState(state.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
@@ -387,7 +387,7 @@ fun HomeScreen(
                         editorial = editorial,
                         onFeatureArtwork = onFeatureArtwork,
                     )
-                    if (loadingMore) feedMoreSkeleton()
+                    if (loadingMore) feedMoreSkeleton(centered = editorial != null)
                 }
             }
         }

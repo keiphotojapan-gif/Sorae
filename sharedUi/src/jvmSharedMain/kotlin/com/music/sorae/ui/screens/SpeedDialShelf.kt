@@ -1,5 +1,7 @@
 package com.music.sorae.ui.screens
 
+import com.music.sorae.ui.components.ShelfSkeleton
+
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -160,9 +162,11 @@ internal fun SpeedDialShelf(
  * own metrics so the covers land where the tiles stood. Four columns: the
  * three in view and the sliver of the next.
  */
-fun LazyListScope.speedDialSkeleton() {
+fun LazyListScope.speedDialSkeleton(centered: Boolean = false) {
     item(key = "skeleton:speed-dial") {
-        Column(Modifier.padding(bottom = 26.dp)) {
+        if (centered) {
+            ShelfSkeleton(centered = true)
+        } else Column(Modifier.padding(bottom = 26.dp)) {
             SectionHeaderSkeleton()
             BoxWithConstraints {
                 val tile = speedDialTileSize(maxWidth)

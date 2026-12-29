@@ -1,5 +1,8 @@
 package com.music.sorae.ui.components
 
+import com.music.sorae.ui.screens.EditorialLayout
+import androidx.compose.foundation.layout.heightIn
+
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -190,24 +193,28 @@ private fun RecentsHeaderSkeleton() {
  * shelf's is — which is the whole point of a skeleton.
  */
 @Composable
-fun ShelfSkeleton(index: Int = 0, cardWidth: Dp = SHELF_CARD_WIDTH, cardCorner: Dp = 12.dp) {
+fun ShelfSkeleton(index: Int = 0, cardWidth: Dp = SHELF_CARD_WIDTH, cardCorner: Dp = 12.dp, centered: Boolean = false) {
     Column(Modifier.padding(bottom = 26.dp)) {
         SectionHeaderSkeleton(index = index)
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            userScrollEnabled = false,
-        ) {
-            items(3) { card ->
-                Column(Modifier.width(cardWidth)) {
-                    ShimmerBox(
-                        modifier = Modifier.width(cardWidth).aspectRatio(1f),
-                        shape = RoundedCornerShape(cardCorner),
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    SkeletonLine(fraction = TitleWidths[card % TitleWidths.size], height = 13.dp)
-                    Spacer(Modifier.height(6.dp))
-                    SkeletonLine(fraction = SubtitleWidths[card % SubtitleWidths.size], height = 11.dp)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val width = if (centered) EditorialLayout.shelfFlowWidth(maxWidth, 3, false) else cardWidth
+            val inset = if (centered) EditorialLayout.flowInset(maxWidth, width) else PAGE_GUTTER
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = inset),
+                horizontalArrangement = Arrangement.spacedBy(if (centered) 6.dp else 14.dp),
+                userScrollEnabled = false,
+            ) {
+                items(3) { card ->
+                    Column(Modifier.width(width), horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start) {
+                        ShimmerBox(Modifier.width(width).aspectRatio(1f), RoundedCornerShape(cardCorner))
+                        Spacer(Modifier.height(12.dp))
+                        Column(Modifier.fillMaxWidth().heightIn(min = if (centered) 84.dp else 0.dp),
+                            horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start) {
+                            SkeletonLine(fraction = TitleWidths[card % TitleWidths.size], height = 13.dp)
+                            Spacer(Modifier.height(6.dp))
+                            SkeletonLine(fraction = SubtitleWidths[card % SubtitleWidths.size], height = 11.dp)
+                        }
+                    }
                 }
             }
         }
@@ -215,15 +222,15 @@ fun ShelfSkeleton(index: Int = 0, cardWidth: Dp = SHELF_CARD_WIDTH, cardCorner: 
 }
 
 /** Home and Explore while the first page of shelves is still loading. */
-fun LazyListScope.feedSkeleton(shelves: Int = 3) {
+fun LazyListScope.feedSkeleton(shelves: Int = 3, centered: Boolean = false) {
     items(shelves, key = { "skeleton:shelf:$it" }) { index ->
-        ShelfSkeleton(index = index)
+        ShelfSkeleton(index = index, centered = centered)
     }
 }
 
 /** Appended to the feed while a further page of shelves is on its way. */
-fun LazyListScope.feedMoreSkeleton() {
-    item(key = "skeleton:more") { ShelfSkeleton() }
+fun LazyListScope.feedMoreSkeleton(centered: Boolean = false) {
+    item(key = "skeleton:more") { ShelfSkeleton(centered = centered) }
 }
 
 /**
@@ -233,24 +240,23 @@ fun LazyListScope.feedMoreSkeleton() {
  */
 @Composable
 fun ReplayCardRowSkeleton(modifier: Modifier = Modifier) {
-    LazyRow(
-        modifier = modifier.padding(vertical = 6.dp),
-        contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        userScrollEnabled = false,
-    ) {
-        items(2) {
-            ShimmerBox(
-                modifier = Modifier.width(300.dp).aspectRatio(1.586f),
-                shape = RoundedCornerShape(20.dp),
-            )
+    BoxWithConstraints(modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        val width = EditorialLayout.shelfFlowWidth(maxWidth, 2, true)
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = EditorialLayout.flowInset(maxWidth, width)),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            userScrollEnabled = false,
+        ) {
+            items(2) {
+                ShimmerBox(Modifier.width(width).aspectRatio(1.586f), RoundedCornerShape(20.dp))
+            }
         }
     }
 }
 
 /** The signed-in library: saved collections, then the run of liked tracks. */
-fun LazyListScope.librarySkeleton() {
-    item(key = "skeleton:library:shelf") { ShelfSkeleton() }
+fun LazyListScope.librarySkeleton(centered: Boolean = false) {
+    item(key = "skeleton:library:shelf") { ShelfSkeleton(centered = centered) }
     item(key = "skeleton:library:header") { SectionHeaderSkeleton(index = 1) }
     songListSkeleton(count = 7, keyPrefix = "skeleton:library:song")
 }

@@ -1,5 +1,7 @@
 package com.music.sorae.ui.screens
 
+import androidx.compose.foundation.layout.heightIn
+
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 
@@ -370,9 +372,13 @@ internal fun EditorialFlowCaption(
     eyebrow: String = "",
     modifier: Modifier = Modifier,
 ) {
+    // Reserve the whole caption, rather than inserting empty lines between
+    // the title and artist/year. Single-line content stays tightly grouped.
+    val reserve = (if (eyebrow.isEmpty()) 96.dp else 112.dp) * LocalDensity.current.fontScale
     Column(
-        modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER, vertical = 12.dp),
+        modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER, vertical = 12.dp).heightIn(min = reserve),
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         if (eyebrow.isNotEmpty()) Text(
             eyebrow, style = MaterialTheme.typography.labelMedium,
@@ -381,12 +387,12 @@ internal fun EditorialFlowCaption(
         )
         Text(
             title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onBackground, minLines = 2, maxLines = 2,
+            color = MaterialTheme.colorScheme.onBackground, maxLines = 2,
             overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
         )
         Text(
             subtitle, style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, minLines = 2, maxLines = 2,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2,
             overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
         )
     }
