@@ -548,7 +548,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeRows(
                 topPicks == null && topPicksLoading -> topPicksSkeleton(editorial)
             }
             HomeLayout.FIND_YOUR_MOOD -> item(key = "find-your-mood") {
-                FindYourMoodShelf(onMoodClick!!, onMoodsShowAll, moodSeed)
+                FindYourMoodShelf(onMoodClick!!, onMoodsShowAll, moodSeed, editorial)
             }
             else -> shelfByKey[section.key]?.let { shelf ->
                 val magazine = editorial != null && section.key != speedDialKey &&
@@ -586,7 +586,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeRows(
                             currentSong = currentSong,
                             isPlaying = isPlaying,
                             largeHeader = true,
-                            editorial = editorial.takeIf { magazine },
+                            editorial = editorial,
                         )
                     }
                 }
@@ -1130,9 +1130,12 @@ internal fun Shelf(
         else if (primaryLayout) PrimaryTabLayout.sectionBottom else 26.dp)) {
         SectionHeader(shelf.title, shelf.subtitle, large = largeHeader, consistentSize = consistentLayout)
         val isCurrentItem = shelf.items.playingItemMatcher(currentSong)
-        if (editorial != null && leadingCard == null && shelf.layout == ShelfLayout.CARDS) {
-            // Ordinary shelves keep a fixed tile geometry and the upstream
-            // recommendation order, source labels and custom section order.
+        if (editorial != null && leadingCard == null && shelf.layout == ShelfLayout.VIDEO) {
+            CenteredArtworkRow(shelf.items, remember(shelf.items) { shelfCardKeys(shelf.items) }, editorial.reducedMotion, wide = true) { item, modifier ->
+                VideoShelfCard(item, { onItemClick(item) }, onItemLongPress?.let { { it(item) } },
+                    modifier = modifier, isCurrent = isCurrentItem(item), isPlaying = isCurrentItem(item) && isPlaying)
+            }
+        } else if (editorial != null && leadingCard == null && shelf.layout == ShelfLayout.CARDS) {
             EditorialCardRow(shelf.items, editorial) { item, modifier ->
                 ShelfCard(
                     item = item,

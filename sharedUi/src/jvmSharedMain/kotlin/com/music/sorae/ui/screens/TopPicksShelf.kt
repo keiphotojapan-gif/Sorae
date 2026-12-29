@@ -1642,13 +1642,18 @@ internal fun FindYourMoodShelf(
     onClick: (TopPickMood, String) -> Unit,
     onShowAll: () -> Unit,
     seed: Int = 0,
+    editorial: EditorialPresentation? = null,
 ) {
     val rowState = rememberLazyListState()
     val moods = remember(seed) { TopPickMood.entries.filter { it.isCoreMood }.shuffled(Random(seed)) }
     LaunchedEffect(seed) { rowState.scrollToItem(0) }
     Column(Modifier.padding(bottom = 26.dp)) {
         SectionHeader(stringResource(Res.string.find_your_mood), onShowAll = onShowAll, large = true)
-        ShelfRow(
+        if (editorial != null) {
+            CenteredArtworkRow(moods, moods.map { it.name }, editorial.reducedMotion, state = rowState) { mood, modifier ->
+                MoodTile(mood, onClick, modifier)
+            }
+        } else ShelfRow(
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             state = rowState,

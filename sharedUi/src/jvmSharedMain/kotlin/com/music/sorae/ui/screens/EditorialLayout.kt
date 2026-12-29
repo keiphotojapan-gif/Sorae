@@ -1,5 +1,7 @@
 package com.music.sorae.ui.screens
 
+import androidx.compose.ui.platform.LocalLayoutDirection
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
@@ -163,6 +165,9 @@ internal object EditorialLayout {
     fun flowCoverSize(width: Dp, height: Dp, count: Int): Dp =
         minOf(width * (if (count == 1) .78f else .70f), height * .60f, 420.dp).coerceAtLeast(1.dp)
 
+    fun shelfFlowWidth(width: Dp, count: Int, wide: Boolean): Dp =
+        minOf(width * (if (count == 1) .76f else .64f), if (wide) 360.dp else 280.dp).coerceAtLeast(1.dp)
+
     fun flowInset(width: Dp, cover: Dp): Dp = ((width - cover) / 2).coerceAtLeast(0.dp)
 
     fun flowProgress(center: Float, viewportCenter: Float, stride: Float): Float =
@@ -267,21 +272,38 @@ internal fun EditorialCardRow(
     preferredWidth: Dp = SHELF_CARD_WIDTH,
     card: @Composable (ShelfItem, Modifier) -> Unit,
 ) {
+    CenteredArtworkRow(
+        entries = entries, itemKeys = remember(entries) { shelfCardKeys(entries) },
+        reducedMotion = editorial.reducedMotion, modifier = modifier, card = card,
+    )
+}
+
+/** One centered perspective flow for collection previews, preserving each card's
+ * own artwork aspect, text, pin/play indicator and actions. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun <T> CenteredArtworkRow(
+    entries: List<T>,
+    itemKeys: List<String>,
+    reducedMotion: Boolean = false,
+    wide: Boolean = false,
+    modifier: Modifier = Modifier,
+    state: LazyListState = rememberLazyListState(),
+    card: @Composable (T, Modifier) -> Unit,
+) {
     if (entries.isEmpty()) return
-    val keys = remember(entries) { shelfCardKeys(entries) }
-    val rowState = rememberLazyListState()
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        val width = EditorialLayout.tileWidth(maxWidth, preferredWidth)
-        val fling = if (editorial.reducedMotion) ScrollableDefaults.flingBehavior()
-            else rememberSnapFlingBehavior(rowState, snapPosition = SnapPosition.Start)
+        val width = EditorialLayout.shelfFlowWidth(maxWidth, entries.size, wide)
+        val inset = EditorialLayout.flowInset(maxWidth, width)
         ShelfRow(
-            state = rowState,
-            contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-            horizontalArrangement = Arrangement.spacedBy(EditorialLayout.gap),
-            flingBehavior = fling,
+            state = state,
+            contentPadding = PaddingValues(horizontal = inset),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            flingBehavior = rememberSnapFlingBehavior(state, snapPosition = SnapPosition.Center),
         ) {
-            itemsIndexed(entries, key = { index, _ -> keys[index] }) { _, item ->
-                card(item, Modifier.width(width))
+            itemsIndexed(entries, key = { index, _ -> itemKeys[index] }) { index, item ->
+                card(item, Modifier.width(width).coverFlowTransform(state, index, reducedMotion, rtl))
             }
         }
     }

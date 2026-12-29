@@ -464,7 +464,26 @@ fun SearchScreen(
                                 )
                             }
                         }
-                        itemsIndexed(
+                        val browseItems = section.rows.filterIsInstance<SearchResult.Browse>().map { it.item }
+                        if (editorial != null && filter == SearchFilter.ALL && browseItems.isNotEmpty() && browseItems.size == section.rows.size) {
+                            item(key = "search-flow:" + section.title) {
+                                CenteredArtworkRow(browseItems, remember(browseItems) { flowStableKeys(browseItems.map { it.browseId ?: it.title }) }, editorial.reducedMotion,
+                                    modifier = Modifier.padding(bottom = 12.dp)) { browse, modifier ->
+                                    Column(modifier.longPressMenuClickable(onClick = { onBrowseClick(browse) },
+                                        onLongClick = onBrowseLongPress?.let { { it(browse) } }).contextClick(onBrowseLongPress?.let { { it(browse) } }),
+                                        horizontalAlignment = Alignment.CenterHorizontally) {
+                                        AsyncImage(model = browse.thumbnailUrl.artworkAt(com.music.sorae.data.model.HEADER_ART_PX),
+                                            contentDescription = null, contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(if (browse.type == BrowseType.ARTIST) CircleShape else RoundedCornerShape(12.dp))
+                                                .background(MaterialTheme.colorScheme.surfaceVariant))
+                                        Text(browse.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground,
+                                            modifier = Modifier.padding(top = 8.dp), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                                        Text(browse.subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                                    }
+                                }
+                            }
+                        } else itemsIndexed(
                             items = section.rows,
                             key = { index, row ->
                                 when (row) {

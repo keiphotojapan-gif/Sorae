@@ -104,21 +104,16 @@ fun ExploreScreen(
                         val featured = ranked.firstOrNull()?.takeIf {
                             editorial != null && editorial.taste.score(it) > 0
                         }
-                        if (featured != null) {
-                            item(key = EditorialLayout.chapterKey("discover:${featured.browseId}|${featured.params}")) {
-                                Box(Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER)
-                                    .padding(bottom = EditorialLayout.gap), contentAlignment = Alignment.Center) {
-                                    MoodGenreCard(
-                                        item = featured,
-                                        onClick = { onCategoryClick(featured) },
-                                        modifier = Modifier.widthIn(max = EditorialLayout.maxPageWidth)
-                                            .fillMaxWidth(),
-                                        featured = true,
-                                    )
+                        if (featured != null && editorial != null) {
+                            item(key = EditorialLayout.chapterKey("discover:genres")) {
+                                val preview = ranked.take(6)
+                                CenteredArtworkRow(preview, remember(preview) { flowStableKeys(preview.map { it.browseId.orEmpty() + "|" + it.params.orEmpty() }) },
+                                    editorial.reducedMotion, wide = true, modifier = Modifier.padding(bottom = MOOD_SPACING)) { genre, modifier ->
+                                    MoodGenreCard(genre, { onCategoryClick(genre) }, modifier, featured = true)
                                 }
                             }
                         }
-                        val rows = (if (featured != null) ranked.drop(1) else ranked).chunked(columns)
+                        val rows = (if (featured != null) ranked.drop(6) else ranked).chunked(columns)
                         items(rows, key = { row -> row.first().let { "${it.browseId}|${it.params}" } }) { row ->
                             MoodGenreRow(row = row, columns = columns, onCategoryClick = onCategoryClick)
                         }
@@ -333,7 +328,7 @@ fun MoodGenrePlaylistsScreen(
                 MessageState(state.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
             }
             is UiState.Success -> items(state.data, key = { it.title }) { shelf ->
-                Shelf(shelf = shelf, onItemClick = onItemClick)
+                Shelf(shelf = shelf, onItemClick = onItemClick, editorial = EditorialPresentation())
             }
         }
     }

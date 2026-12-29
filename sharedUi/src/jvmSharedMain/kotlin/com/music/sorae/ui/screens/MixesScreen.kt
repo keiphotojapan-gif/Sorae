@@ -193,7 +193,7 @@ fun MixesScreen(
                             item(key = if (editorial != null) EditorialLayout.chapterKey("radio:stations") else "stations") {
                                 StationGrid(
                                     editorial?.taste?.rankShelf(remainingStations) ?: remainingStations,
-                                    onItemClick, onItemLongPress,
+                                    onItemClick, onItemLongPress, editorial,
                                 )
                             }
                         }
@@ -240,7 +240,16 @@ private fun StationGrid(
     items: List<ShelfItem>,
     onItemClick: (ShelfItem) -> Unit,
     onItemLongPress: ((ShelfItem) -> Unit)?,
+    editorial: EditorialPresentation? = null,
 ) {
+    if (editorial != null) {
+        CenteredArtworkRow(items, remember(items) { shelfCardKeys(items) }, editorial.reducedMotion,
+            modifier = Modifier.padding(bottom = PrimaryTabLayout.sectionBottom)) { item, modifier ->
+            StationTile(item, { onItemClick(item) }, onItemLongPress?.let { { it(item) } },
+                modifier, reducedBlur = editorial.reducedBlur)
+        }
+        return
+    }
     BoxWithConstraints(
         Modifier
             .fillMaxWidth()

@@ -101,6 +101,18 @@ class EditorialLayoutTest {
         assertEquals(0.dp, EditorialLayout.featureHeight(0.dp, 60.dp, 140.dp))
     }
 
+    @Test fun flowKeysSurviveReorderAndDuplicateEntries() {
+        val first = flowStableKeys(listOf("a", "b", "a"))
+        val second = flowStableKeys(listOf("b", "a", "a"))
+        assertEquals(first.toSet(), second.toSet())
+        assertEquals(first[1], second[0])
+        assertEquals(3, first.toSet().size)
+        for (width in listOf(320, 412, 800)) {
+            val cover = EditorialLayout.shelfFlowWidth(width.dp, 4, false)
+            assertEquals(width.toFloat(), (cover + EditorialLayout.flowInset(width.dp, cover) * 2).value, .01f)
+        }
+    }
+
     @Test fun coverFlowCentersEndItemsAndLeavesNeighborRoom() {
         for (width in listOf(320, 360, 412, 600, 1000)) {
             val cover = EditorialLayout.flowCoverSize(width.dp, 500.dp, 5)

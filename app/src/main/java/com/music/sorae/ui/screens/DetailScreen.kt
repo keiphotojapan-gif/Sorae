@@ -1,5 +1,7 @@
 package com.music.sorae.ui.screens
 
+import com.music.sorae.ui.screens.CenteredArtworkRow
+
 import com.music.sorae.ui.components.trackArtSize
 import android.os.Build
 import com.music.sorae.R
@@ -865,22 +867,15 @@ fun DetailScreen(
                         onShowAll = if (canShowAll) { { onActiveShelfChange(shelf) } } else null,
                         horizontalPadding = ARTIST_CONTENT_GUTTER,
                     )
-                    val carouselState = rememberLazyListState()
-                    LazyRow(
-                        state = carouselState,
-                        contentPadding = PaddingValues(horizontal = ARTIST_CONTENT_GUTTER),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        flingBehavior = rememberSnapFlingBehavior(lazyListState = carouselState),
-                    ) {
-                        items(displayItems) { item ->
-                            SectionCard(
-                                item = item,
-                                palette = palette,
-                                onClick = { onSectionItemClick(item) },
-                                onLongPress = onSectionItemLongPress?.let { { it(item) } },
-                                modifier = Modifier.width(if (item.isVideo) VIDEO_CARD_WIDTH else SHELF_CARD_WIDTH),
-                            )
-                        }
+                    val keys = remember(displayItems) { displayItems.mapIndexed { index, item -> (item.browseId ?: item.videoId ?: item.title) + ":" + index } }
+                    val reduceMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+                    CenteredArtworkRow(displayItems, keys, reduceMotion, wide = displayItems.all { it.isVideo }) { item, modifier ->
+                        SectionCard(
+                            item = item, palette = palette,
+                            onClick = { onSectionItemClick(item) },
+                            onLongPress = onSectionItemLongPress?.let { { it(item) } },
+                            modifier = modifier,
+                        )
                     }
                 }
             }

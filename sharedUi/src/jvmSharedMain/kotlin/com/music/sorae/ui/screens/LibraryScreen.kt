@@ -417,12 +417,15 @@ internal fun LibraryGridShelf(
             onShowAll = onShowAll.takeIf { shelf.items.size + extraCount > LIBRARY_ROW_MAX_ITEMS },
             consistentSize = true,
         )
-        if (spotlight != null) {
-            EditorialAlbumSpotlight(spotlight,
-                onClick = { onItemClick(spotlight) },
-                onLongPress = { onItemLongPress(spotlight) })
-        }
-        if (rowItems.isNotEmpty() || leadingCard != null || trailingCard != null) {
+        if (editorial != null) {
+            // Utility/creation cards are controls, not album sleeves.
+            leadingCard?.let { card -> Box(Modifier.padding(horizontal = PAGE_GUTTER)) { card() } }
+            CenteredArtworkRow(visibleItems, remember(visibleItems) { shelfCardKeys(visibleItems) }, editorial.reducedMotion) { item, modifier ->
+                ShelfCard(item, { onItemClick(item) }, { onItemLongPress(item) },
+                    modifier = modifier, isPinned = item.browseId != null && item.browseId in pinnedPlaylists)
+            }
+            trailingCard?.let { card -> Box(Modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp)) { card() } }
+        } else if (rowItems.isNotEmpty() || leadingCard != null || trailingCard != null) {
             ShelfRow(
                 contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
                 horizontalArrangement = Arrangement.spacedBy(LIBRARY_GRID_SPACING),
