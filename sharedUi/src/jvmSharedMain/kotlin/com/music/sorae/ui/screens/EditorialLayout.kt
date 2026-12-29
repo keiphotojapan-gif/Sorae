@@ -50,6 +50,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -108,6 +109,10 @@ data class EditorialPresentation(
     val reducedBlur: Boolean = false,
 )
 
+// Screen-measured geometry, supplied outside the LazyColumn (whose items
+// have unbounded height). Legacy callers can continue using compact covers.
+internal val LocalEditorialFeatureHeight = staticCompositionLocalOf { 0.dp }
+
 internal object EditorialLayout {
     val gap = 12.dp
     val sectionGap = 20.dp
@@ -120,6 +125,17 @@ internal object EditorialLayout {
     // never asks the foreground card to become a full-screen portrait.
     fun coverWidth(available: Dp): Dp =
         ((available - PAGE_GUTTER * 2) * .74f).coerceIn(1.dp, maxCoverWidth)
+
+    /** One usable viewport, with the section heading left above the cover. */
+    fun featureHeight(viewport: Dp, top: Dp, bottom: Dp): Dp =
+        if (viewport <= 0.dp || !viewport.value.isFinite()) 0.dp
+        else (viewport - top - bottom - 48.dp).coerceAtLeast(220.dp)
+
+    fun isSnapFeature(key: Any): Boolean {
+        val value = key as? String ?: return false
+        return value == chapterKey("top-picks") || value == chapterKey("radio:personal") ||
+            value.startsWith("editorial:chapter:discover:")
+    }
 
     fun tileWidth(available: Dp, preferred: Dp = SHELF_CARD_WIDTH): Dp =
         ((available - PAGE_GUTTER * 2 - gap) / 2).coerceIn(1.dp, preferred)
@@ -180,7 +196,7 @@ internal fun editorialFlingBehavior(
                 val info = state.layoutInfo
                 val boundary = info.viewportStartOffset + info.beforeContentPadding
                 val offsets = info.visibleItemsInfo
-                    .filter { (it.key as? String)?.startsWith("editorial:chapter:") == true }
+                    .filter { EditorialLayout.isSnapFeature(it.key) }
                     .map { it.offset - boundary }
                 val delta = EditorialLayout.snapDistance(offsets, tolerance) ?: return remaining
                 var consumed = 0f
@@ -239,6 +255,7 @@ internal fun EditorialAmbientArtwork(
     visible: Boolean,
     presentation: EditorialPresentation,
     modifier: Modifier = Modifier,
+    immersive: Boolean = false,
 ) {
     val background = MaterialTheme.colorScheme.background
     val opacity by animateFloatAsState(
@@ -278,11 +295,11 @@ internal fun EditorialAmbientArtwork(
                     Box(
                         Modifier.fillMaxSize().background(
                             Brush.verticalGradient(
-                                0f to background.copy(alpha = .84f),
-                                .35f to background.copy(alpha = .72f),
-                                .64f to background.copy(alpha = .90f),
-                                .85f to background,
-                                1f to background,
+                                0f to background.copy(alpha = if (immersive) .58f else .84f),
+                                .35f to background.copy(alpha = if (immersive) .48f else .72f),
+                                .64f to background.copy(alpha = if (immersive) .72f else .90f),
+                                .85f to background.copy(alpha = if (immersive) .85f else 1f),
+                                1f to background.copy(alpha = if (immersive) .94f else 1f),
                             ),
                         ),
                     )

@@ -92,6 +92,22 @@ class EditorialLayoutTest {
         assertFalse(EditorialLayout.isFeatureAlbum("On device", 1000))
     }
 
+    @Test fun immersiveHeightUsesMeasuredViewportAndInsets() {
+        assertEquals(552.dp, EditorialLayout.featureHeight(800.dp, 60.dp, 140.dp))
+        assertEquals(482.dp, EditorialLayout.featureHeight(800.dp, 60.dp, 210.dp))
+        assertEquals(220.dp, EditorialLayout.featureHeight(240.dp, 60.dp, 140.dp))
+        assertEquals(0.dp, EditorialLayout.featureHeight(0.dp, 60.dp, 140.dp))
+    }
+
+    @Test fun compactShelvesNeverAcquireFeatureSnap() {
+        assertTrue(EditorialLayout.isSnapFeature(EditorialLayout.chapterKey("top-picks")))
+        assertTrue(EditorialLayout.isSnapFeature(EditorialLayout.chapterKey("radio:personal")))
+        assertTrue(EditorialLayout.isSnapFeature(EditorialLayout.chapterKey("discover:genre")))
+        assertFalse(EditorialLayout.isSnapFeature(EditorialLayout.chapterKey("radio:stations")))
+        assertFalse(EditorialLayout.isSnapFeature(EditorialLayout.chapterKey("library:Albums")))
+        assertFalse(EditorialLayout.isSnapFeature(42))
+    }
+
     @Test fun highVelocityFlingsDoNotTriggerSecondarySnap() {
         assertTrue(EditorialLayout.shouldSnap(0f, 420f))
         assertTrue(EditorialLayout.shouldSnap(-300f, 420f))

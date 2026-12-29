@@ -245,12 +245,17 @@ fun HomeScreen(
     // LocalArtworkScrolling for why that is asked rather than provided.
     PausedWhileScrolling(listState) {
 
-    Box(modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier.fillMaxSize()) {
+    val featureHeight = if (editorial != null) EditorialLayout.featureHeight(
+        maxHeight, contentPadding.calculateTopPadding(), contentPadding.calculateBottomPadding(),
+    ) else 0.dp
+    CompositionLocalProvider(LocalEditorialFeatureHeight provides featureHeight) {
     if (editorial != null) EditorialAmbientArtwork(
         artwork = ambientArtwork.takeIf { feedReady && !chipFeed },
         visible = feedReady && ambientVisible && !chipFeed && onTopPickClick != null &&
             homeLayout.isVisible(HomeLayout.TOP_PICKS),
         presentation = editorial,
+        immersive = true,
     )
     PullToRefresh(
         refreshing = refreshing,
@@ -359,6 +364,7 @@ fun HomeScreen(
     }
     // Over the feed; draws only, so taps and scrolls pass through it.
     Snowfall(snowBurst)
+    }
     }
 
     }

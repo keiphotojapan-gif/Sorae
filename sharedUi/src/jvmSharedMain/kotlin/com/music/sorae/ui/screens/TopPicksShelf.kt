@@ -66,6 +66,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
@@ -187,14 +188,16 @@ internal fun TopPicksShelf(
             if (index != null) artworkCallback(picks.getOrNull(index)?.images?.firstOrNull())
         }
     }
+    val featureHeight = LocalEditorialFeatureHeight.current
+    val immersive = editorial != null && featureHeight > 0.dp
     Column(Modifier.padding(bottom = if (editorial != null) EditorialLayout.sectionGap else 26.dp)) {
         SectionHeader(stringResource(Res.string.top_picks_for_you), large = true)
         BoxWithConstraints {
-            val cardWidth = if (editorial != null) EditorialLayout.coverWidth(maxWidth) else topPickWidth(maxWidth)
+            val cardWidth = if (immersive) maxWidth else if (editorial != null) EditorialLayout.coverWidth(maxWidth) else topPickWidth(maxWidth)
             PausedWhileScrolling(rowState) {
                 ShelfRow(
-                    contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    contentPadding = PaddingValues(horizontal = if (immersive) 0.dp else PAGE_GUTTER),
+                    horizontalArrangement = Arrangement.spacedBy(if (immersive) 0.dp else 14.dp),
                     state = rowState,
                     flingBehavior = if (editorial?.reducedMotion == true) ScrollableDefaults.flingBehavior()
                         else rememberSnapFlingBehavior(rowState, snapPosition = if (editorial != null) SnapPosition.Start else SnapPosition.Center),
@@ -211,7 +214,8 @@ internal fun TopPicksShelf(
                                 listenerName = listenerName,
                                 onClick = onClick,
                                 onLongPress = onLongPress?.takeIf { pick.kind == TopPickKind.LATEST_RELEASE },
-                                modifier = Modifier.width(cardWidth),
+                                modifier = Modifier.width(cardWidth).then(if (immersive) Modifier.height(featureHeight) else Modifier),
+                                immersive = immersive,
                             )
                         }
                     }
@@ -227,16 +231,18 @@ fun LazyListScope.topPicksSkeleton(editorial: EditorialPresentation? = null) {
         Column(Modifier.padding(bottom = if (editorial != null) EditorialLayout.sectionGap else 26.dp)) {
             SectionHeaderSkeleton()
             BoxWithConstraints {
-                val cardWidth = if (editorial != null) EditorialLayout.coverWidth(maxWidth) else topPickWidth(maxWidth)
+                val featureHeight = LocalEditorialFeatureHeight.current
+                val immersive = editorial != null && featureHeight > 0.dp
+                val cardWidth = if (immersive) maxWidth else if (editorial != null) EditorialLayout.coverWidth(maxWidth) else topPickWidth(maxWidth)
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    contentPadding = PaddingValues(horizontal = if (immersive) 0.dp else PAGE_GUTTER),
+                    horizontalArrangement = Arrangement.spacedBy(if (immersive) 0.dp else 14.dp),
                     userScrollEnabled = false,
                 ) {
                     items(2) {
                         ShimmerBox(
-                            modifier = Modifier.width(cardWidth).aspectRatio(TOP_PICK_RATIO),
-                            shape = TopPickShape,
+                            modifier = Modifier.width(cardWidth).then(if (immersive) Modifier.height(featureHeight) else Modifier.aspectRatio(TOP_PICK_RATIO)),
+                            shape = if (immersive) RectangleShape else TopPickShape,
                         )
                     }
                 }
@@ -303,14 +309,13 @@ private fun TopPickCard(
     onClick: (TopPick, String) -> Unit,
     onLongPress: ((TopPick) -> Unit)?,
     modifier: Modifier,
+    immersive: Boolean = false,
 ) {
     val text = cardText(pick, listenerName)
     val longPress = onLongPress?.let { { it(pick) } }
     Box(
         modifier = modifier
-            .aspectRatio(TOP_PICK_RATIO)
-            .clip(TopPickShape)
-            .thumbnailBorder(TopPickShape)
+            .then(if (immersive) Modifier.clip(RectangleShape) else Modifier.aspectRatio(TOP_PICK_RATIO).clip(TopPickShape).thumbnailBorder(TopPickShape))
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .longPressMenuClickable(onClick = { onClick(pick, text.title) }, onLongClick = longPress)
             .contextClick(longPress),
@@ -344,6 +349,7 @@ private fun TopPickCard(
                 ReleaseArt(
                     pick.images.firstOrNull(),
                     Modifier.fillMaxSize(),
+                    immersive = immersive,
                     // A New Release Mix is a playlist; only a real release has a sleeve that moves.
                     motion = pick.takeIf { it.kind == TopPickKind.LATEST_RELEASE }?.let { release ->
                         CardMotionSource(release.browseId ?: release.title) {
@@ -392,16 +398,19 @@ private fun TopPickCard(
                     .aspectRatio(730f / 484f),
             )
         }
-        CardCaption(text, eyebrowColor, Modifier.align(Alignment.BottomStart))
+        if (immersive) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+            .55f to Color.Transparent, 1f to Color.Black.copy(alpha = .74f),
+        )))
+        CardCaption(text, eyebrowColor, Modifier.align(Alignment.BottomStart), immersive)
     }
 }
 
 @Composable
-private fun CardCaption(text: CardText, eyebrowColor: Color, modifier: Modifier) {
+private fun CardCaption(text: CardText, eyebrowColor: Color, modifier: Modifier, immersive: Boolean = false) {
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            .padding(start = if (immersive) 24.dp else 16.dp, end = if (immersive) 24.dp else 16.dp, bottom = if (immersive) 28.dp else 16.dp),
     ) {
         Text(
             text = text.eyebrow,
@@ -413,8 +422,8 @@ private fun CardCaption(text: CardText, eyebrowColor: Color, modifier: Modifier)
         Text(
             text = text.title,
             style = MaterialTheme.typography.titleMedium.copy(
-                fontSize = 17.sp,
-                lineHeight = 21.sp,
+                fontSize = if (immersive) 28.sp else 17.sp,
+                lineHeight = if (immersive) 32.sp else 21.sp,
                 fontWeight = FontWeight.SemiBold,
             ),
             color = Color.White,
@@ -450,12 +459,15 @@ private val PhotoEyebrow = Color.White.copy(alpha = 0.62f)
  * once found, dissolving into the blur the same way the still does.
  */
 @Composable
-private fun ReleaseArt(url: String?, modifier: Modifier, motion: CardMotionSource? = null) {
+private fun ReleaseArt(url: String?, modifier: Modifier, motion: CardMotionSource? = null, immersive: Boolean = false) {
     // How much of the still the clip has covered. Two faded layers stacked
     // would leave the still showing through the clip's own fade, so the still
     // steps out as the clip comes in.
     var covered by remember { mutableFloatStateOf(0f) }
-    Box(modifier.background(Color.Black)) {
+    BoxWithConstraints(modifier.background(Color.Black)) {
+        val sleeveModifier = if (immersive) Modifier.align(Alignment.TopCenter)
+            .width(minOf(maxWidth, maxHeight * .78f)).aspectRatio(1f)
+        else Modifier.fillMaxWidth().aspectRatio(1f)
         AsyncImage(
             model = rememberBlurredBackdrop(url.croppedAt(BACKDROP_SOURCE_PX).whenArtworkReady()),
             contentDescription = null,
@@ -463,7 +475,7 @@ private fun ReleaseArt(url: String?, modifier: Modifier, motion: CardMotionSourc
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .fillMaxHeight(0.42f),
+                .fillMaxHeight(if (immersive) 1f else 0.42f),
         )
         // Toned down toward the caption, as Apple does, so the white text reads
         // on any cover.
@@ -481,9 +493,7 @@ private fun ReleaseArt(url: String?, modifier: Modifier, motion: CardMotionSourc
             model = url.croppedAt(HEADER_ART_PX).whenArtworkReady(),
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f)
+            modifier = sleeveModifier
                 // Faded out over its last stretch, so the cover runs into the
                 // blur under it instead of ending on a hard line. Offscreen so
                 // the mask cuts the cover alone; the cover never animates, so
@@ -502,7 +512,7 @@ private fun ReleaseArt(url: String?, modifier: Modifier, motion: CardMotionSourc
         )
         CardMotion(
             motion,
-            Modifier.fillMaxWidth().aspectRatio(1f),
+            sleeveModifier,
             bottomFade = 0.22f,
             onCover = { covered = it },
         )

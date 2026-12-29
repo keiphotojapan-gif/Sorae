@@ -392,6 +392,7 @@ import com.music.sorae.ui.onboarding.OnboardingScreen
 import com.music.sorae.ui.replay.ReplayScreen
 import com.music.sorae.ui.replay.cards
 import com.music.sorae.ui.replay.ReplayShareSheet
+import com.music.sorae.ui.replay.SongShareSheet
 import com.music.sorae.ui.replay.ReplayStories
 import com.music.sorae.ui.replay.ReplayStoryPage
 import com.music.sorae.ui.replay.rememberReplayState
@@ -748,6 +749,7 @@ private fun SoraeApp(
     var showSpotifyLogin by remember { mutableStateOf(false) }
     var discordDialog by remember { mutableStateOf<DiscordDialog?>(null) }
     var songActions by remember { mutableStateOf<Song?>(null) }
+    var songShare by remember { mutableStateOf<Song?>(null) }
     var showLyricsOffset by remember { mutableStateOf(false) }
     /**
      * Whether the track menu that is up was opened from the player.
@@ -4775,12 +4777,8 @@ private fun SoraeApp(
                 )
             } ?: heldSong
             val share: () -> Unit = {
-                val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${song.videoId}")
-                }
-                context.startActivity(Intent.createChooser(sendIntent, song.title))
                 songActions = null
+                songShare = song
             }
             // Navigating has to take the player down with the sheet, or the
             // page it opens lands behind a still-covering player.
@@ -5099,10 +5097,8 @@ private fun SoraeApp(
                 onToggleAudioVersion = onToggleVersion,
                 isAudioVersion = menuIsAudioVersion,
                 audioVersionMissing = song.videoId in missingVersions,
-                // Hidden outright when there's no real YouTube id behind
-                // this row to build a link from — SongActionsMenu already
-                // drops it for a local file via `isOffline`, this catches
-                // the rest.
+                // Keep existing menu eligibility. Sharing now renders a still
+                // image, never an invented streaming link.
                 onShare = share.takeIf { song.videoId.isNotBlank() },
                 onCopyLog = if (fromPlayer && !fromQueue) {
                     {
@@ -5375,6 +5371,17 @@ private fun SoraeApp(
                         onDismiss = { showReplayShare = false },
                     )
                 }
+            }
+        }
+
+        // ---- Song poster: same full-height sheet and image pipeline as Replay ----
+        songShare?.let { song ->
+            ModalBottomSheet(
+                onDismissRequest = { songShare = null },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                containerColor = MaterialTheme.colorScheme.background,
+            ) {
+                SongShareSheet(song = song, onDismiss = { songShare = null })
             }
         }
 

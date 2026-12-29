@@ -12,11 +12,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.gestures.ScrollableDefaults
+import androidx.compose.foundation.gestures.snapping.SnapPosition
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -25,12 +32,21 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -53,6 +69,7 @@ import com.music.sorae.ui.components.MessageState
 import com.music.sorae.ui.components.PAGE_GUTTER
 import com.music.sorae.ui.components.PullToRefresh
 import com.music.sorae.ui.components.ShelfRow
+import com.music.sorae.ui.components.rememberBlurredBackdrop
 import com.music.sorae.ui.components.SignInBanner
 import com.music.sorae.ui.components.contextClick
 import com.music.sorae.ui.components.feedSkeleton
@@ -93,11 +110,27 @@ fun MixesScreen(
     editorial: EditorialPresentation? = null,
 ) {
     val sections = remember(state) { (state as? UiState.Success)?.data?.let(::groupMixes) }
+    val personal = sections?.yours.orEmpty()
+    val stationHero = if (editorial != null && personal.isEmpty()) sections?.stations?.firstOrNull() else null
+    val moodHero = if (editorial != null && personal.isEmpty() && stationHero == null) sections?.moods?.firstOrNull()?.items?.firstOrNull() else null
+    var ambient by remember(sections, editorial?.taste) { mutableStateOf((editorial?.taste?.rankShelf(personal)?.firstOrNull() ?: stationHero ?: moodHero)?.thumbnailUrl) }
+    BoxWithConstraints(modifier.fillMaxSize()) {
+    val featureHeight = if (editorial != null) EditorialLayout.featureHeight(
+        maxHeight, contentPadding.calculateTopPadding(), contentPadding.calculateBottomPadding(),
+    ) else 0.dp
+    CompositionLocalProvider(LocalEditorialFeatureHeight provides featureHeight) {
+    if (editorial != null) EditorialAmbientArtwork(
+        artwork = ambient,
+        visible = signedIn && state is UiState.Success && (listState.firstVisibleItemIndex == 0 ||
+            listState.layoutInfo.visibleItemsInfo.any { it.key == EditorialLayout.chapterKey("radio:personal") }),
+        presentation = editorial,
+        immersive = true,
+    )
     PullToRefresh(
         refreshing = refreshing,
         onRefresh = onRefresh,
         state = pullState,
-        modifier = modifier,
+        modifier = Modifier.fillMaxSize(),
     ) {
         LazyColumn(
             state = listState,
@@ -125,21 +158,24 @@ fun MixesScreen(
                     } else {
                         // Personal mixes are the cover story, then the remaining
                         // stations and mood chapters. Legacy callers retain their order.
-                        if (editorial != null && sections.yours.isNotEmpty()) {
+                        if (editorial != null && (personal.isNotEmpty() || stationHero != null || moodHero != null)) {
                             item(key = EditorialLayout.chapterKey("radio:personal")) {
                                 FeatureCarousel(
                                     title = stringResource(Res.string.mixes_yours),
-                                    items = editorial.taste.rankShelf(sections.yours),
+                                    items = if (personal.isNotEmpty()) editorial.taste.rankShelf(personal) else listOfNotNull(stationHero ?: moodHero),
                                     onItemClick = onItemClick,
                                     onItemLongPress = onItemLongPress,
                                     editorial = editorial,
+                                    stationFeature = stationHero != null,
+                                    onArtworkChanged = { ambient = it },
                                 )
                             }
                         }
-                        if (sections.stations.isNotEmpty()) {
+                        val remainingStations = if (stationHero != null) sections.stations.drop(1) else sections.stations
+                        if (remainingStations.isNotEmpty()) {
                             item(key = if (editorial != null) EditorialLayout.chapterKey("radio:stations") else "stations") {
                                 StationGrid(
-                                    editorial?.taste?.rankShelf(sections.stations) ?: sections.stations,
+                                    editorial?.taste?.rankShelf(remainingStations) ?: remainingStations,
                                     onItemClick, onItemLongPress,
                                 )
                             }
@@ -156,10 +192,11 @@ fun MixesScreen(
                         }
                         // A shelf per mood, its Supermix first — Home's own shelf,
                         // so these rows read exactly like the feed's.
-                        sections.moods.forEach { mood ->
-                            item(key = if (editorial != null) EditorialLayout.chapterKey("radio:mood:${mood.key}") else "mood:${mood.key}") {
+                        sections.moods.forEachIndexed { index, mood ->
+                            val remaining = if (index == 0 && moodHero != null) mood.items.drop(1) else mood.items
+                            if (remaining.isNotEmpty()) item(key = if (editorial != null) EditorialLayout.chapterKey("radio:mood:${mood.key}") else "mood:${mood.key}") {
                                 Shelf(
-                                    shelf = HomeShelf(title = mood.name, items = mood.items),
+                                    shelf = HomeShelf(title = mood.name, items = remaining),
                                     onItemClick = onItemClick,
                                     onItemLongPress = onItemLongPress,
                                     consistentLayout = true,
@@ -171,6 +208,8 @@ fun MixesScreen(
                 }
             }
         }
+    }
+    }
     }
 }
 
@@ -227,13 +266,13 @@ private fun StationTile(
     onClick: () -> Unit,
     onLongPress: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    immersive: Boolean = false,
+    reducedBlur: Boolean = false,
 ) {
     val shape = RoundedCornerShape(TILE_CORNER)
     Box(
         modifier = modifier
-            .aspectRatio(1f)
-            .clip(shape)
-            .thumbnailBorder(shape)
+            .then(if (immersive) Modifier.clip(RectangleShape) else Modifier.aspectRatio(1f).clip(shape).thumbnailBorder(shape))
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress),
@@ -248,7 +287,7 @@ private fun StationTile(
                     scaleX = TILE_BLUR_OVERSCAN
                     scaleY = TILE_BLUR_OVERSCAN
                 }
-                .blur(TILE_BLUR_RADIUS),
+                .then(if (reducedBlur) Modifier else Modifier.blur(TILE_BLUR_RADIUS)),
         )
         // A light veil, so a pale wash still carries the white mark and name.
         Box(
@@ -270,13 +309,13 @@ private fun StationTile(
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier
-                        .fillMaxWidth(TILE_LOGO_FRACTION)
+                        .then(if (immersive) Modifier.width(96.dp) else Modifier.fillMaxWidth(TILE_LOGO_FRACTION))
                         .aspectRatio(LOGO_ASPECT),
                 )
             }
             Text(
                 text = item.title,
-                style = MaterialTheme.typography.labelMedium,
+                style = if (immersive) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = Color.White,
                 textAlign = TextAlign.Center,
@@ -285,7 +324,7 @@ private fun StationTile(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 8.dp)
-                    .padding(bottom = 9.dp),
+                    .padding(bottom = if (immersive) 28.dp else 9.dp),
             )
         }
     }
@@ -296,6 +335,7 @@ private fun StationTile(
  * own artwork — Apple Music's On Air Now, at a fixed width so a tablet shows
  * more of them rather than the same few blown up.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun FeatureCarousel(
     title: String,
@@ -303,10 +343,40 @@ private fun FeatureCarousel(
     onItemClick: (ShelfItem) -> Unit,
     onItemLongPress: ((ShelfItem) -> Unit)?,
     editorial: EditorialPresentation? = null,
+    stationFeature: Boolean = false,
+    onArtworkChanged: (String?) -> Unit = {},
 ) {
+    val height = LocalEditorialFeatureHeight.current
+    val rowState = rememberLazyListState()
+    val artworkCallback by rememberUpdatedState(onArtworkChanged)
+    val keys = remember(items) { shelfCardKeys(items) }
+    LaunchedEffect(rowState, items, editorial != null) {
+        if (editorial != null) snapshotFlow {
+            if (rowState.isScrollInProgress) null else rowState.firstVisibleItemIndex
+        }.collect { index -> if (index != null) artworkCallback(items.getOrNull(index)?.thumbnailUrl) }
+    }
     Column(Modifier.padding(bottom = if (editorial != null) EditorialLayout.sectionGap else PrimaryTabLayout.sectionBottom)) {
         SectionHeader(title, consistentSize = true)
-        if (editorial != null) {
+        if (editorial != null && height > 0.dp) {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val width = maxWidth
+                ShelfRow(
+                    state = rowState,
+                    contentPadding = PaddingValues(0.dp),
+                    horizontalArrangement = Arrangement.spacedBy(0.dp),
+                    flingBehavior = if (editorial.reducedMotion) ScrollableDefaults.flingBehavior()
+                        else rememberSnapFlingBehavior(rowState, snapPosition = SnapPosition.Start),
+                ) {
+                    itemsIndexed(items, key = { index, _ -> keys[index] }) { _, item ->
+                        val card = Modifier.width(width).height(height)
+                        val click = { onItemClick(item) }
+                        val long = onItemLongPress?.let { { it(item) } }
+                        if (stationFeature) StationTile(item, click, long, card, immersive = true, reducedBlur = editorial.reducedBlur)
+                        else FeatureCard(item, click, long, card, featured = true, reducedBlur = editorial.reducedBlur)
+                    }
+                }
+            }
+        } else if (editorial != null) {
             EditorialCardRow(items, editorial, preferredWidth = EditorialLayout.maxMixWidth) { item, cardModifier ->
                 FeatureCard(
                     item = item,
@@ -339,8 +409,34 @@ private fun FeatureCard(
     onLongPress: (() -> Unit)?,
     modifier: Modifier = Modifier,
     featured: Boolean = false,
+    reducedBlur: Boolean = false,
 ) {
     val palette = rememberArtworkPalette(item.thumbnailUrl, artPx = HEADER_ART_PX)
+    if (featured) {
+        BoxWithConstraints(modifier.clip(RectangleShape).background(palette.wash)
+            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress).contextClick(onLongPress)) {
+            val artSize = minOf(maxWidth * .84f, maxHeight * .65f)
+            AsyncImage(
+                model = if (reducedBlur) item.thumbnailUrl.artworkAt(HEADER_ART_PX) else rememberBlurredBackdrop(item.thumbnailUrl.artworkAt(HEADER_ART_PX)),
+                contentDescription = null, contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                0f to Color.Black.copy(alpha = .20f), .55f to Color.Black.copy(alpha = .30f), 1f to Color.Black.copy(alpha = .88f),
+            )))
+            AsyncImage(
+                model = item.thumbnailUrl.artworkAt(HEADER_ART_PX), contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 16.dp).size(artSize)
+                    .clip(RoundedCornerShape(FEATURE_CORNER)).background(MaterialTheme.colorScheme.surfaceVariant),
+            )
+            Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(24.dp)) {
+                Text(item.title, style = MaterialTheme.typography.headlineMedium, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(localizeCardSubtitle(item.subtitle), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = .86f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        return
+    }
     val shape = RoundedCornerShape(FEATURE_CORNER)
     Column(
         modifier = modifier
