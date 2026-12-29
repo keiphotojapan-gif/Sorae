@@ -128,6 +128,17 @@ data class EditorialPresentation(
 // Screen-measured geometry, supplied outside the LazyColumn (whose items
 // have unbounded height). Legacy callers can continue using compact covers.
 internal val LocalEditorialFeatureHeight = staticCompositionLocalOf { 0.dp }
+internal val LocalTopPicksRowState = staticCompositionLocalOf<LazyListState?> { null }
+
+/** Stable across recommendation reordering; duplicates remain distinct. */
+internal fun flowStableKeys(ids: List<String>): List<String> {
+    val occurrences = mutableMapOf<String, Int>()
+    return ids.map { id ->
+        val n = occurrences.getOrElse(id) { 0 }
+        occurrences[id] = n + 1
+        id.length.toString() + ":" + id + ":" + n
+    }
+}
 
 internal object EditorialLayout {
     val gap = 12.dp
@@ -375,7 +386,9 @@ internal fun rememberClearEditorialPalette(artwork: ArtworkPalette, fraction: Fl
 @Composable
 internal fun EditorialArtworkTheme(palette: ArtworkPalette, enabled: Boolean, content: @Composable () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    if (!enabled || palette.wash == scheme.background) { content(); return }
+    // Keep the provider mounted when a station has no artwork or tint
+    // reaches zero. Switching composition branches discards LazyRow state.
+    if (!enabled) { content(); return }
     MaterialTheme(
         colorScheme = scheme.copy(
             background = palette.wash, onBackground = palette.onBackground,

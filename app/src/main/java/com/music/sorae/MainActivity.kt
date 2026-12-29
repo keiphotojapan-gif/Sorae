@@ -1319,6 +1319,7 @@ private fun SoraeApp(
     }
 
     val homeListState = rememberLazyListState()
+    val homeTopPicksState = rememberLazyListState()
     val exploreListState = rememberLazyListState()
     val moodGenreListState = rememberLazyListState()
     val libraryListState = rememberLazyListState()
@@ -3778,6 +3779,7 @@ private fun SoraeApp(
                                 TAB_HOME -> HomeScreen(
                                     editorial = editorialUi,
                                     onPageColorChanged = { homePageColor = it },
+                                    topPicksRowState = homeTopPicksState,
                                     state = if (selectedHomeChip != null) visibleHomeChipFeed else visibleHomeState,
                                     listState = homeListState,
                                     currentSong = player.song,

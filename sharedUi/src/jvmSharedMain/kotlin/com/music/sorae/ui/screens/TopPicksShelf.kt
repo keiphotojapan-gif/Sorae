@@ -171,7 +171,11 @@ internal fun TopPicksShelf(
     onArtworkChanged: (String?) -> Unit = {},
     leadingFeature: Boolean = false,
 ) {
-    val rowState = rememberLazyListState()
+    val fallbackState = rememberLazyListState()
+    val rowState = LocalTopPicksRowState.current ?: fallbackState
+    val pickKeys = remember(picks) { flowStableKeys(picks.map { pick ->
+        pick.kind.name + ":" + (pick.browseId ?: pick.title) + ":" + pick.mood?.name.orEmpty()
+    }) }
     // Which cards turned out to have a clip, by index, and which one plays.
     val hasClip = remember(picks) { mutableStateMapOf<Int, Boolean>() }
     var owner by remember(picks) { mutableIntStateOf(-1) }
@@ -214,7 +218,7 @@ internal fun TopPicksShelf(
                     flingBehavior = if (editorial?.reducedMotion == true && !immersive) ScrollableDefaults.flingBehavior()
                         else rememberSnapFlingBehavior(rowState, snapPosition = SnapPosition.Center),
                 ) {
-                    itemsIndexed(picks, key = { index, pick -> "$index:${pick.kind}:${pick.title}" }) { index, pick ->
+                    itemsIndexed(picks, key = { index, _ -> pickKeys[index] }) { index, pick ->
                         CompositionLocalProvider(
                             LocalClipSlot provides ClipSlot(
                                 mayPlay = index == owner,

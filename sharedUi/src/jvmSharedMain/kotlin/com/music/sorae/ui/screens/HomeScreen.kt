@@ -1,5 +1,7 @@
 package com.music.sorae.ui.screens
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+
 import com.music.sorae.ui.theme.rememberArtworkPalette
 import androidx.compose.runtime.SideEffect
 
@@ -213,6 +215,7 @@ fun HomeScreen(
     intelligenceEntry: (@Composable () -> Unit)? = null,
     editorial: EditorialPresentation? = null,
     onPageColorChanged: (Color?) -> Unit = {},
+    topPicksRowState: LazyListState = rememberLazyListState(),
 ) {
     // Read once: the season does not turn over while Home is on screen.
     val holiday = remember { isHolidaySeason() }
@@ -250,6 +253,7 @@ fun HomeScreen(
     CompositionLocalProvider(
         LocalArtworkMotion provides (artworkMotion && feedReady),
         LocalArtworkImages provides feedReady,
+        LocalTopPicksRowState provides topPicksRowState,
     ) {
     // The loops also hold still while the feed is being scrolled — see
     // LocalArtworkScrolling for why that is asked rather than provided.
@@ -257,7 +261,7 @@ fun HomeScreen(
 
     BoxWithConstraints(modifier.fillMaxSize().then(if (editorial != null) Modifier.background(pagePalette.wash) else Modifier)) {
     val featureHeight = if (editorial != null) EditorialLayout.featureHeight(
-        maxHeight, contentPadding.calculateTopPadding(), contentPadding.calculateBottomPadding(),
+        maxHeight, contentPadding.calculateTopPadding(), contentPadding.calculateBottomPadding() + (if (leadFeature && title != null) 52.dp else 0.dp),
     ) else 0.dp
     CompositionLocalProvider(LocalEditorialFeatureHeight provides featureHeight) {
     if (editorial != null) EditorialAmbientArtwork(
@@ -282,6 +286,9 @@ fun HomeScreen(
         ) {
             // Top Picks is the first editorial chapter. The listener can still
             // hide it; chip feeds and legacy layouts keep the original order.
+            if (title != null) {
+                item(key = "home-title") { HomeTitle(title, replayYear, onSantaCapTap = capTap, compact = leadFeature) }
+            }
             if (leadFeature) {
                 when {
                     !topPicks.isNullOrEmpty() && onTopPickClick != null -> item(key = EditorialLayout.chapterKey("top-picks")) {
@@ -293,9 +300,6 @@ fun HomeScreen(
                     }
                     topPicksLoading -> topPicksSkeleton(editorial, leadingFeature = true)
                 }
-            }
-            if (title != null) {
-                item(key = "home-title") { HomeTitle(title, replayYear, onSantaCapTap = capTap, compact = leadFeature) }
             }
             if (!signedIn && onSignIn != null) {
                 item {
@@ -777,38 +781,35 @@ private fun HomeTitle(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(PrimaryTabLayout.controlGap),
         ) {
-            Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(PrimaryTabLayout.controlGap),
-            ) {
-                // Keep the seasonal action with the wordmark; only the outer row
-                // reserves space for Replay, instead of splitting title width in two.
-                Text(
-                    text = "Sorae",
-                    style = if (compact) MaterialTheme.typography.titleMedium else primaryTabTitleStyle(),
-                    color = scheme.onBackground,
-                    modifier = Modifier.weight(1f, fill = false).semantics { heading() },
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (onSantaCapTap != null) {
-                    val scope = rememberCoroutineScope()
-                    val haptics = LocalHapticFeedback.current
-                    val wobble = remember { Animatable(0f) }
-                    val label = stringResource(Res.string.santa_cap_play)
-                    SantaCap(
-                        Modifier.size(width = if (compact) 24.dp else 38.dp, height = if (compact) 22.dp else 34.dp)
-                            .graphicsLayer { rotationZ = -12f + wobble.value }
-                            .clickable(onClickLabel = label) {
-                                if (HapticsSettings.enabled) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                onSantaCapTap()
-                                scope.launch {
-                                    wobble.snapTo(0f)
-                                    wobble.animateTo(0f, spring(dampingRatio = 0.28f, stiffness = 260f), initialVelocity = 420f)
-                                }
-                            },
+            Box(Modifier.weight(1f)) {
+                Box(Modifier.wrapContentSize(Alignment.CenterStart)) {
+                    Text(
+                        text = "Sorae", style = primaryTabTitleStyle(),
+                        color = scheme.onBackground,
+                        modifier = Modifier.padding(end = if (onSantaCapTap != null) 16.dp else 0.dp, top = if (onSantaCapTap != null) 5.dp else 0.dp)
+                            .semantics { heading() },
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
+                    if (onSantaCapTap != null) {
+                        val scope = rememberCoroutineScope()
+                        val haptics = LocalHapticFeedback.current
+                        val wobble = remember { Animatable(0f) }
+                        val label = stringResource(Res.string.santa_cap_play)
+                        SantaCap(
+                            Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-8).dp)
+                                .size(width = 36.dp, height = 34.dp)
+                                .graphicsLayer { rotationZ = -16f + wobble.value }
+                                .clickable(interactionSource = remember { MutableInteractionSource() },
+                                    indication = null, onClickLabel = label) {
+                                    if (HapticsSettings.enabled) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    onSantaCapTap()
+                                    scope.launch {
+                                        wobble.snapTo(0f)
+                                        wobble.animateTo(0f, spring(dampingRatio = 0.28f, stiffness = 260f), initialVelocity = 420f)
+                                    }
+                                },
+                        )
+                    }
                 }
             }
             if (replayYear != null) ReplayYearButton(replayYear, height = 26.dp)
