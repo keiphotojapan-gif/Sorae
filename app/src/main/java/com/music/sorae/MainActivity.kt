@@ -1,5 +1,9 @@
 package com.music.sorae
 
+import com.music.sorae.ui.screens.DiscoveryTarget
+import com.music.sorae.ui.screens.DiscoveryMode
+import com.music.sorae.ui.screens.DiscoveryScreen
+
 import com.music.sorae.ui.components.LocalSpatialQuality
 import com.music.sorae.ui.components.SpatialQuality
 
@@ -795,6 +799,7 @@ private fun SoraeApp(
     var intelligencePageColor by remember { mutableStateOf<Color?>(null) }
     var songShare by remember { mutableStateOf<Song?>(null) }
     var socialShare by remember { mutableStateOf<SocialShare?>(null) }
+    var discoveryTarget by remember { mutableStateOf<DiscoveryTarget?>(null) }
     var showLyricsOffset by remember { mutableStateOf(false) }
     /**
      * Whether the track menu that is up was opened from the player.
@@ -3768,6 +3773,7 @@ private fun SoraeApp(
                                 val reordering = reorderTarget?.takeIf { it.browseId == page.browseId }
                                 DetailScreen(
                                     reviewScope = activeAccountId.orEmpty(),
+                                    onOpenDiscovery = { id, name -> discoveryTarget = DiscoveryTarget(id, name, DiscoveryMode.CLIPS) },
                                     page = page,
                                     currentSong = player.song,
                                     isPlaying = player.isPlaying,
@@ -3948,6 +3954,11 @@ private fun SoraeApp(
                                                 )
                                             }
                                             com.music.sorae.ui.screens.HomeFeatureEntry(
+                                                title = "Artist Discovery",
+                                                subtitle = "公式Clips・発売予定・アーティスト特集",
+                                                onClick = { discoveryTarget = DiscoveryTarget(initial = DiscoveryMode.CLIPS) },
+                                            )
+                                            com.music.sorae.ui.screens.HomeFeatureEntry(
                                                 title = stringResource(R.string.intelligence_title),
                                                 subtitle = stringResource(R.string.intelligence_entry),
                                                 onClick = { openDaylist = false; navigator.push(AppRoute.Intelligence) },
@@ -4010,7 +4021,15 @@ private fun SoraeApp(
                                     onSearch = openPeopleSearch, onMusic = { exploreFriends = false },
                                     onPlay = play, onJoin = joinSocialJam, onOpenJam = openSocialJam,
                                 ) else ExploreScreen(
-                                    afterHeading = { SocialExploreSelector(false) { exploreFriends = it } },
+                                    afterHeading = {
+                                        Column {
+                                            SocialExploreSelector(false) { exploreFriends = it }
+                                            com.music.sorae.ui.screens.HomeFeatureEntry(
+                                                title = "Music Discovery", subtitle = "公演・Clips・チャート・公式特集",
+                                                onClick = { discoveryTarget = DiscoveryTarget() },
+                                            )
+                                        }
+                                    },
                                     editorial = editorialUi,
                                     state = exploreState,
                                     listState = exploreListState,
@@ -5601,6 +5620,14 @@ private fun SoraeApp(
                     onShareToFriends = song.socialTrack()?.takeIf { social.token != null }?.let { track ->
                         { socialShare = SocialShare("track", track = track); songShare = null }
                     })
+            }
+        }
+
+        discoveryTarget?.let { target ->
+            ModalBottomSheet(onDismissRequest = { discoveryTarget = null },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                containerColor = MaterialTheme.colorScheme.background) {
+                DiscoveryScreen(target)
             }
         }
 

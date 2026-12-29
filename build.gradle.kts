@@ -41,8 +41,8 @@ buildscript {
  * Stable names use the Sorae generation scheme 0A-000; the "v" belongs
  * only to release tags. See docs/VERSIONING.md for the rollover policy.
  */
-extra["soraeVersionCode"] = 57
-extra["soraeVersionName"] = "0A-100"
+extra["soraeVersionCode"] = 58
+extra["soraeVersionName"] = "0A-200"
 
 /*
  * Bump this by hand before cutting each sideloaded test build ("beta2",
@@ -63,7 +63,7 @@ extra["soraeVersionName"] = "0A-100"
  * the phone compares the watch's installed APK with the one it carries, so a
  * beta watch app shows "Update available" as soon as the phone has the release.
  */
-extra["soraeBetaSuffix"] = ""
+extra["soraeBetaSuffix"] = "beta1"
 
 plugins {
     id("com.android.application") version "8.10.1" apply false

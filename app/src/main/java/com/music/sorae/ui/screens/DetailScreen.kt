@@ -388,6 +388,7 @@ fun DetailScreen(
      */
     reorder: (@Composable (ArtworkPalette) -> Unit)? = null,
     reviewScope: String = "",
+    onOpenDiscovery: ((String, String) -> Unit)? = null,
 ) {
     val rawSongs = (page.songs as? UiState.Success)?.data.orEmpty()
     // A folder keeps its own sort — the one its top bar menu sets — rather
@@ -640,6 +641,13 @@ fun DetailScreen(
                 }
             }
 
+            if (isArtist && !searching && onOpenDiscovery != null) {
+                item(key = "artist-discovery") {
+                    com.music.sorae.ui.screens.HomeFeatureEntry(title = "Artist Discovery",
+                        subtitle = "公式Clips・公演・発売予定・特集",
+                        onClick = { onOpenDiscovery(page.browseId, page.title) })
+                }
+            }
             if (page.type == BrowseType.ALBUM && !searching && folder == null) {
                 item(key = "album-review") { AlbumReviewSection(page.browseId, reviewScope) }
             }

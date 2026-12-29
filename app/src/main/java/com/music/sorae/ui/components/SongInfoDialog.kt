@@ -1,5 +1,7 @@
 package com.music.sorae.ui.components
 
+import com.music.sorae.ui.screens.MusicDnaPanel
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -47,6 +49,7 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 @Composable
 internal fun SongInfoDialog(song: Song, onDismiss: () -> Unit) {
     var retry by remember(song.videoId) { mutableIntStateOf(0) }
+    var explore by remember(song.videoId) { mutableStateOf(false) }
     val info by produceState<SongInfo?>(null, song, retry) {
         value = null
         value = SongInfoRepository.load(song)
@@ -54,8 +57,11 @@ internal fun SongInfoDialog(song: Song, onDismiss: () -> Unit) {
     val creditsScroll = rememberScrollState()
     val onSurface = MaterialTheme.colorScheme.onSurface
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(
+    Dialog(onDismissRequest = { if (explore) explore = false else onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        if (explore) Column(Modifier.width(ALERT_WIDTH).clip(RoundedCornerShape(ALERT_CORNER))
+            .background(MaterialTheme.colorScheme.surface)) {
+            MusicDnaPanel(song, onBack = { explore = false })
+        } else Column(
             Modifier
                 .width(ALERT_WIDTH)
                 .clip(RoundedCornerShape(ALERT_CORNER))
@@ -151,6 +157,8 @@ internal fun SongInfoDialog(song: Song, onDismiss: () -> Unit) {
                 AlertAction(label = stringResource(R.string.song_info_retry), emphasised = false, onClick = { retry++ })
                 AlertRule()
             }
+            AlertAction(label = "Music DNA・制作背景", emphasised = false, onClick = { explore = true })
+            AlertRule()
             AlertAction(label = stringResource(R.string.done), emphasised = true, onClick = onDismiss)
         }
     }
