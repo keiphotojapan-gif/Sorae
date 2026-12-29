@@ -28,7 +28,7 @@ internal fun recordGeometry(width: Float, height: Float, strength: Float, pose: 
     val extent = min(width, height).coerceAtLeast(0f)
     val amount = strength.coerceIn(0f, 1f)
     val depth = extent * .06f * amount
-    val turn = pose.coerceIn(-1f, 1f)
+    val turn = (pose.coerceIn(-1f, 1f) * .8f + .2f).coerceIn(-1f, 1f)
     val left = depth * (.5f + turn * .5f)
     return RecordGeometry(left, depth, if (extent > 0f) 1f - depth / extent else 1f, depth)
 }
@@ -68,7 +68,7 @@ fun Modifier.spatialRecordBox(
             val x = geometry.left.coerceAtMost((size.width - fw).coerceAtLeast(0f))
             val y = geometry.top.coerceAtMost((size.height - fh).coerceAtLeast(0f))
             // Rear plane offset is opposite to the apparent angle. At the
-            // center the box has two small, balanced side faces.
+            // center a small side face remains visible, even at rest.
             val rearLeft = (d - x).coerceIn(0f, (size.width - fw).coerceAtLeast(0f))
             val rearRight = rearLeft + fw
             val topFace = Path().apply {

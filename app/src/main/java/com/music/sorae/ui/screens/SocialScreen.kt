@@ -85,6 +85,9 @@ internal fun SocialScreen(
     val me = client.me
     val listState = rememberLazyListState()
     val ownId = me?.optString("id").orEmpty()
+    // Retry transient read failures only; never replay writes or bypass a revoked grant.
+    fun canRetry(e: Exception) = e is java.io.IOException ||
+        (e is SocialFailure && (e.status == 429 || e.status in 500..599) && e.message != "social_not_configured")
     suspend fun refreshFeed() { feed = client.call("feed") }
     suspend fun refreshPerson(id: String) { person = client.call("profile", JSONObject().put("target", id)) }
     suspend fun refreshMessages(id: String) {
@@ -137,20 +140,33 @@ internal fun SocialScreen(
     LaunchedEffect(client, selected, conversation, client.token, active) {
         val id = selected ?: return@LaunchedEffect
         if (!active || client.token == null) return@LaunchedEffect
+        var backoff = 2_000L
         while (true) {
             try {
                 refreshPerson(id)
                 if (conversation) refreshMessages(id)
+                backoff = 2_000L
             } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { person = null; messages = emptyList(); error = socialErrorText(e); break }
+            catch (e: Exception) {
+                person = null; messages = emptyList(); error = socialErrorText(e)
+                if (!canRetry(e)) break
+                delay(backoff); backoff = (backoff * 2).coerceAtMost(60_000L)
+                continue
+            }
             delay(if (conversation) 5_000 else 15_000)
         }
     }
     LaunchedEffect(client, client.token, selected, searchQuery, active) {
         if (!active || client.token == null || selected != null || searchQuery != null) return@LaunchedEffect
+        var backoff = 2_000L
         while (true) {
-            try { if (!busy) refreshFeed() } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { error = socialErrorText(e); break }
+            try { if (!busy) refreshFeed(); backoff = 2_000L } catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                feed = null; error = socialErrorText(e)
+                if (!canRetry(e)) break
+                delay(backoff); backoff = (backoff * 2).coerceAtMost(60_000L)
+                continue
+            }
             delay(15_000)
         }
     }

@@ -4,6 +4,8 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.CalendarContract
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
@@ -17,11 +19,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.music.sorae.data.discovery.*
+import com.music.sorae.data.discovery.ReleaseReminders
 import com.music.sorae.data.model.Song
 import com.music.sorae.ui.components.PAGE_GUTTER
 import com.music.sorae.ui.components.contentGlassPanel
 import com.music.sorae.ui.components.PillSegmentedControl
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -163,6 +167,7 @@ internal fun DiscoveryScreen(target: DiscoveryTarget) {
                                 catch (_: Exception) { Toast.makeText(context, "カレンダーを開けませんでした。", Toast.LENGTH_SHORT).show() }
                             }
                         }) { Text("カレンダーに発売日を追加") }
+                        if (mode == DiscoveryMode.UPCOMING) ReleaseReminderButton(title, row.optString("date"), row.optString("source"))
                     }
                 }
             }
@@ -184,7 +189,11 @@ internal fun MusicDnaPanel(song: Song, onBack: () -> Unit) {
         if (request == 0) return@LaunchedEffect
         busy = true
         try {
-            val data = if (mode == 1) DiscoveryClient.load("behind", mapOf("track" to song.videoId))
+            val data = if (mode == 1) {
+                // A local file ID can include a device path. Never send it upstream.
+                if (!song.videoId.matches(Regex("[A-Za-z0-9_-]{11}"))) error("invalid_query")
+                DiscoveryClient.load("behind", mapOf("track" to song.videoId))
+            }
             else if (selected != null) DiscoveryClient.load("dna", mapOf("id" to selected!!.optString("id")))
             else DiscoveryClient.load("recordings", mapOf("title" to song.title, "artist" to song.artist))
             rows = data.discoveryItems()
@@ -236,4 +245,38 @@ internal fun MusicDnaPanel(song: Song, onBack: () -> Unit) {
         }
         item { TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("楽曲情報へ戻る") } }
     }
+}
+
+@Composable
+private fun ReleaseReminderButton(title: String, date: String, source: String) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var scheduled by remember(title, date, source) { mutableStateOf(false) }
+    var working by remember(title, date, source) { mutableStateOf(true) }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (!granted) Toast.makeText(context, "通知の許可が必要です。", Toast.LENGTH_SHORT).show()
+    }
+    LaunchedEffect(title, date, source) {
+        try { scheduled = ReleaseReminders.isScheduled(context, title, date, source) }
+        catch (e: CancellationException) { throw e }
+        catch (_: Exception) { }
+        finally { working = false }
+    }
+    if (ReleaseReminders.isFutureDate(date) || scheduled) TextButton(enabled = !working, onClick = {
+        if (!scheduled && android.os.Build.VERSION.SDK_INT >= 33 &&
+            androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            scope.launch {
+                working = true
+                try {
+                    if (scheduled) ReleaseReminders.cancel(context, title, date, source)
+                    else ReleaseReminders.schedule(context, title, date, source)
+                    scheduled = !scheduled
+                } catch (e: CancellationException) { throw e }
+                catch (_: Exception) { Toast.makeText(context, "通知を設定できませんでした。", Toast.LENGTH_SHORT).show() }
+                finally { working = false }
+            }
+        }
+    }) { Text(if (scheduled) "発売日通知を解除" else "発売日に通知（端末内）") }
 }

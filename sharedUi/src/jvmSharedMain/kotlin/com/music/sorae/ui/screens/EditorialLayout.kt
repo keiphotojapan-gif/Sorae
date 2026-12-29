@@ -1,6 +1,8 @@
 package com.music.sorae.ui.screens
 
 import com.music.sorae.ui.components.LocalRecordPose
+import com.music.sorae.ui.components.LocalSpatialQuality
+import com.music.sorae.ui.components.SpatialQuality
 
 import androidx.compose.foundation.layout.heightIn
 
@@ -360,6 +362,7 @@ internal fun recordFlowPose(state: LazyListState, index: Int, rtl: Boolean): Flo
 @Composable
 internal fun Modifier.coverFlowTransform(state: LazyListState, index: Int, reducedMotion: Boolean, rtl: Boolean): Modifier {
     if (reducedMotion) return this
+    val spatialMotion = LocalSpatialQuality.current != SpatialQuality.LIGHT
     val depth by remember(state, index) { derivedStateOf {
         val center = centeredFlowIndex(state.layoutInfo) ?: 0
         1f / (1f + abs(index - center))
@@ -373,6 +376,8 @@ internal fun Modifier.coverFlowTransform(state: LazyListState, index: Int, reduc
             val direction = if (rtl) -signed else signed
             val eased = EditorialLayout.flowEase(direction)
             rotationY = EditorialLayout.flowRotation(direction)
+            rotationX = if (spatialMotion) eased * 2.5f else 0f
+            translationY = if (spatialMotion) eased * item.size * .018f else 0f
             scaleX = 1f - eased * .13f
             scaleY = 1f - eased * .12f
             translationX = -direction * item.size * .13f
@@ -380,7 +385,7 @@ internal fun Modifier.coverFlowTransform(state: LazyListState, index: Int, reduc
             transformOrigin = TransformOrigin.Center
             alpha = 1f - eased * .17f
         } else {
-            rotationY = 0f; scaleX = 1f; scaleY = 1f; translationX = 0f; alpha = 1f
+            rotationY = 0f; rotationX = 0f; translationY = 0f; scaleX = 1f; scaleY = 1f; translationX = 0f; alpha = 1f
         }
     }
 }

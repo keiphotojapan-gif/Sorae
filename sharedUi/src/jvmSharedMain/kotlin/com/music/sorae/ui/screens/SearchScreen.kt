@@ -472,7 +472,7 @@ fun SearchScreen(
                                         horizontalAlignment = Alignment.CenterHorizontally) {
                                         AsyncImage(model = browse.thumbnailUrl.artworkAt(com.music.sorae.data.model.HEADER_ART_PX),
                                             contentDescription = null, contentScale = ContentScale.Crop,
-                                            modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(if (browse.type == BrowseType.ARTIST) CircleShape else RoundedCornerShape(12.dp))
+                                            modifier = Modifier.fillMaxWidth().aspectRatio(1f).spatialRecordBox(enabled = browse.type != BrowseType.ARTIST).clip(if (browse.type == BrowseType.ARTIST) CircleShape else RoundedCornerShape(12.dp))
                                                 .contentGlassRim(if (browse.type == BrowseType.ARTIST) CircleShape else RoundedCornerShape(12.dp))
                                                 .background(MaterialTheme.colorScheme.surfaceVariant))
                                         Text(browse.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground,

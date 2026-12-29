@@ -12,6 +12,9 @@ import com.music.sorae.ui.components.contentGlassPanel
 import androidx.compose.foundation.shape.RoundedCornerShape
 import java.security.MessageDigest
 import org.json.JSONObject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 
 /** Private device-local notes. Never uploads listening history or opinions. */
 @Composable
@@ -26,6 +29,8 @@ internal fun AlbumReviewSection(albumId: String, account: String) {
     var rating by remember(key) { mutableIntStateOf(stored.optInt("rating").coerceIn(0, 5)) }
     var note by remember(key) { mutableStateOf(stored.optString("note")) }
     var saved by remember(key) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    var saving by remember(key) { mutableStateOf(false) }
     var expanded by remember(key) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER, vertical = 8.dp)
         .contentGlassPanel(RoundedCornerShape(20.dp), MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .4f)).padding(14.dp)) {
@@ -45,9 +50,15 @@ internal fun AlbumReviewSection(albumId: String, account: String) {
                 label = { Text("感想") }, minLines = 2)
             Row {
                 TextButton(onClick = {
-                    saved = prefs.edit().putString(key, JSONObject().put("rating", rating).put("note", note).toString()).commit()
-                }, enabled = rating > 0 || note.isNotBlank()) { Text(if (saved) "保存済み" else "保存") }
-                TextButton(onClick = { prefs.edit().remove(key).apply(); rating = 0; note = ""; saved = false }) { Text("削除") }
+                    val payload = JSONObject().put("rating", rating).put("note", note).toString()
+                    saving = true
+                    scope.launch {
+                        try {
+                            saved = withContext(Dispatchers.IO) { prefs.edit().putString(key, payload).commit() }
+                        } finally { saving = false }
+                    }
+                }, enabled = !saving && (rating > 0 || note.isNotBlank())) { Text(if (saved) "保存済み" else "保存") }
+                TextButton(enabled = !saving, onClick = { prefs.edit().remove(key).apply(); rating = 0; note = ""; saved = false }) { Text("削除") }
             }
         }
     }

@@ -327,7 +327,7 @@ private fun GlassNowPlaying(
     )
     val isPressed by pressSource.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
-        targetValue = if (isPressed) 1.04f else 1f,
+        targetValue = if (isPressed && animationsActive && !reduceAnimation) 1.04f else 1f,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "accessoryPressScale",
     )
