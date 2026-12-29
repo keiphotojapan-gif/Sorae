@@ -1,5 +1,10 @@
 package com.music.sorae.ui.components
 
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.onSizeChanged
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -452,7 +457,7 @@ private fun AccessoryPill(hazeState: HazeState?, content: @Composable () -> Unit
     val glass = LocalLiquidGlassEnabled.current && isGlassSupported() && !reduceDynamicBlur
     val scheme = MaterialTheme.colorScheme
     val ink = if (glass) glassContentColor() else scheme.onSurface
-    Box(Modifier.fillMaxWidth().height(TOP_CONTROL_SIZE).then(artworkPageSurface(shape, hazeState))) {
+    Box(Modifier.fillMaxWidth().height(TOP_CONTROL_SIZE).then(searchControlSurface(shape, hazeState))) {
         MaterialTheme(colorScheme = scheme.copy(onBackground = ink, onSurfaceVariant = ink.copy(alpha = .84f), primary = ink)) {
             CompositionLocalProvider(LocalSearchFieldOnSurface provides true, content = content)
         }
@@ -468,11 +473,13 @@ fun SearchGlassFilters(
     val shape = remember { SquirclePillShape() }
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val glass = LocalLiquidGlassEnabled.current && isGlassSupported() && !reduceDynamicBlur
+    val light = MaterialTheme.colorScheme.surface.luminance() > .5f
     PillSegmentedControl(
         options = options, selectedIndex = selectedIndex, onSelect = onSelect, modifier = modifier,
-        trackSurface = artworkPageSurface(shape, hazeState), floating = true,
+        trackSurface = searchControlSurface(shape, hazeState), floating = true,
         floatingLabelColor = if (glass) glassContentColor() else MaterialTheme.colorScheme.onSurface,
-        floatingIndicatorColor = if (glass) glassIndicatorColor() else MaterialTheme.colorScheme.surfaceVariant,
+        floatingIndicatorColor = if (light) Color.White.copy(alpha = .94f) else Color.White.copy(alpha = .19f),
+        floatingIndicatorBorderColor = if (light) Color.Black.copy(alpha = .09f) else Color.White.copy(alpha = .16f),
     )
 }
 
@@ -494,6 +501,53 @@ private fun Modifier.artworkActionEdgePadding(): Modifier = layout { measurable,
 
     layout(width, placeable.height) {
         placeable.placeRelative(edgePadding, 0)
+    }
+}
+
+/**
+ * Search remains recognizably glass over white or black pages as well as over
+ * album artwork. Sample the same live backdrop as the player and tab bar,
+ * with a restrained contrast tint and a hairline that does not disappear on
+ * white. Respect the user's blur/animation preferences and platform support.
+ */
+@Composable
+private fun searchControlSurface(shape: CornerBasedShape, hazeState: HazeState?): Modifier {
+    val light = MaterialTheme.colorScheme.surface.luminance() > .5f
+    val reduceBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val live = LocalLiquidGlassEnabled.current && isGlassSupported() && !reduceBlur
+    val tint = if (light) Color(0xFFE9EBEF).copy(alpha = .63f) else Color(0xFF24262B).copy(alpha = .75f)
+    val edge = if (light) Color.Black.copy(alpha = .13f) else Color.White.copy(alpha = .22f)
+    val fallback = if (light) Color(0xFFECEEF1) else Color(0xFF292B30)
+    return Modifier.shadow(2.dp, shape, clip = false)
+        .then(if (live) Modifier.clip(shape).liquidGlass(shape, surfaceTint = tint)
+            else Modifier.lightweightLiquidGlass(shape, fallback))
+        .border(.8.dp, edge, shape)
+}
+
+/** The source chooser and result filters live outside the recorded backdrop,
+ * in every query/result state. Matching spacers in SearchScreen prevent overlap. */
+@Composable
+fun SearchGlassControls(
+    showSources: Boolean, showFilters: Boolean,
+    sourceOptions: List<String>, selectedSource: Int, onSourceSelect: (Int) -> Unit,
+    filterOptions: List<String>, selectedFilter: Int, onFilterSelect: (Int) -> Unit,
+    hazeState: HazeState?, onSourceHeight: (Dp) -> Unit, onFilterHeight: (Dp) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val density = LocalDensity.current
+    Column(modifier.fillMaxWidth()) {
+        AnimatedVisibility(
+            visible = showSources,
+            enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically(),
+        ) {
+            Column {
+                SearchGlassFilters(sourceOptions, selectedSource, onSourceSelect, hazeState,
+                    modifier = Modifier.onSizeChanged { onSourceHeight(with(density) { it.height.toDp() }) })
+                Spacer(Modifier.height(8.dp))
+            }
+        }
+        if (showFilters) SearchGlassFilters(filterOptions, selectedFilter, onFilterSelect, hazeState,
+            modifier = Modifier.onSizeChanged { onFilterHeight(with(density) { it.height.toDp() }) })
     }
 }
 

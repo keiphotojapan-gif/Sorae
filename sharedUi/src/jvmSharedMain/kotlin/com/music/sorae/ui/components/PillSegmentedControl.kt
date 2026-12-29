@@ -1,5 +1,9 @@
 package com.music.sorae.ui.components
 
+import androidx.compose.foundation.border
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -70,6 +74,7 @@ fun PillSegmentedControl(
     floating: Boolean = false,
     floatingLabelColor: Color? = null,
     floatingIndicatorColor: Color? = null,
+    floatingIndicatorBorderColor: Color? = null,
 ) {
     if (options.isEmpty()) return
     val haptics = LocalHapticFeedback.current
@@ -164,7 +169,9 @@ fun PillSegmentedControl(
                                 }
                             }
                             .clip(PillShape)
-                            .background(pillColor),
+                            .background(pillColor)
+                            .then(if (floatingIndicatorBorderColor != null)
+                                Modifier.border(.7.dp, floatingIndicatorBorderColor, PillShape) else Modifier),
                     )
                 }
                 options.forEachIndexed { index, label ->

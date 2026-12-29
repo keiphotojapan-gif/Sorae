@@ -1,6 +1,6 @@
 package com.music.sorae
 
-import com.music.sorae.ui.components.SearchGlassFilters
+import com.music.sorae.ui.components.SearchGlassControls
 
 import android.Manifest
 import android.content.Context
@@ -1323,6 +1323,7 @@ private fun SoraeApp(
     val homeListState = rememberLazyListState()
     val homeTopPicksState = rememberLazyListState()
     var searchFiltersHeight by remember { mutableStateOf(40.dp) }
+    var searchSourcesHeight by remember { mutableStateOf(40.dp) }
     val exploreListState = rememberLazyListState()
     val moodGenreListState = rememberLazyListState()
     val libraryListState = rememberLazyListState()
@@ -3909,7 +3910,7 @@ private fun SoraeApp(
                                     editorial = editorialUi,
                                     onPageColorChanged = { searchPageColor = it },
                                     externalFilterHeight = searchFiltersHeight.takeIf {
-                                        query.isNotBlank() && results != null && searchSuggestions.isEmpty() &&
+                                        results != null && searchSuggestions.isEmpty() &&
                                             searchSource != SearchSource.LIBRARY && searchSource != SearchSource.ADDONS
                                     },
                                     query = query,
@@ -4045,17 +4046,7 @@ private fun SoraeApp(
                                     showField = false,
                                     // The settings page's own two-state selector, so the
                                     // app has one look for "pick one of these".
-                                    sourceSwitcher = {
-                                        SegmentedControl(
-                                            options = listOf(
-                                                stringResource(R.string.search_source_youtube),
-                                                stringResource(R.string.library),
-                                                stringResource(R.string.search_source_addons),
-                                            ),
-                                            selectedIndex = searchSource.ordinal,
-                                            onSelect = { index -> onSearchSourceChange(SearchSource.entries[index]) },
-                                        )
-                                    },
+                                    sourceSwitcher = { Spacer(Modifier.height(searchSourcesHeight)) },
                                     searchingLibrary = searchSource == SearchSource.LIBRARY,
                                     libraryResults = libraryResults,
                                     searchingAddons = searchSource == SearchSource.ADDONS,
@@ -4593,19 +4584,25 @@ private fun SoraeApp(
                         },
                     )
 
-                    // Outside layerBackdrop: the glass must not sample itself.
-                    // SearchScreen reserves the measured height of this pill.
-                    if (selectedTab == TAB_SEARCH && route == null && detail == null && selectedMoodGenre == null &&
-                        query.isNotBlank() && results != null && searchSuggestions.isEmpty() &&
-                        searchSource != SearchSource.LIBRARY && searchSource != SearchSource.ADDONS) {
-                        val density = LocalDensity.current
-                        SearchGlassFilters(
-                            options = SearchFilter.entries.map { it.label },
-                            selectedIndex = filter.ordinal, onSelect = { viewModel.onFilterChange(SearchFilter.entries[it]) },
+                    // Both controls always draw in the same glass overlay, not
+                    // inside layerBackdrop. SearchScreen reserves matching heights.
+                    if (selectedTab == TAB_SEARCH && route == null && detail == null && selectedMoodGenre == null) {
+                        SearchGlassControls(
+                            showSources = query.isEmpty(),
+                            showFilters = results != null && searchSuggestions.isEmpty() &&
+                                searchSource != SearchSource.LIBRARY && searchSource != SearchSource.ADDONS,
+                            sourceOptions = listOf(stringResource(R.string.search_source_youtube),
+                                stringResource(R.string.library), stringResource(R.string.search_source_addons)),
+                            selectedSource = searchSource.ordinal,
+                            onSourceSelect = { onSearchSourceChange(SearchSource.entries[it]) },
+                            filterOptions = SearchFilter.entries.map { it.label },
+                            selectedFilter = filter.ordinal,
+                            onFilterSelect = { viewModel.onFilterChange(SearchFilter.entries[it]) },
                             hazeState = hazeState,
+                            onSourceHeight = { searchSourcesHeight = it },
+                            onFilterHeight = { searchFiltersHeight = it },
                             modifier = Modifier.align(Alignment.TopCenter).padding(top = topBarHeight() + 4.dp,
-                                start = 16.dp, end = 16.dp)
-                                .onSizeChanged { size -> searchFiltersHeight = with(density) { size.height.toDp() } },
+                                start = 16.dp, end = 16.dp),
                         )
                     }
 
