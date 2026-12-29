@@ -247,20 +247,23 @@ fun LazyListScope.topPicksSkeleton(editorial: EditorialPresentation? = null) {
                 val featureHeight = LocalEditorialFeatureHeight.current
                 val immersive = editorial != null && featureHeight > 0.dp
                 val cardWidth = if (immersive) EditorialLayout.flowCoverSize(maxWidth, featureHeight, 2) else if (editorial != null) EditorialLayout.coverWidth(maxWidth) else topPickWidth(maxWidth)
+                // Read BoxWithConstraintsScope before entering ColumnScope
+                // (both use LayoutScopeMarker). Match the loaded flow's inset.
+                val inset = if (immersive) EditorialLayout.flowInset(maxWidth, cardWidth) else PAGE_GUTTER
                 Column {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = if (immersive) EditorialLayout.flowInset(maxWidth, cardWidth) else PAGE_GUTTER),
-                    horizontalArrangement = Arrangement.spacedBy(if (immersive) 6.dp else 14.dp),
-                    userScrollEnabled = false,
-                ) {
-                    items(2) {
-                        ShimmerBox(
-                            modifier = Modifier.width(cardWidth).aspectRatio(if (immersive) 1f else TOP_PICK_RATIO),
-                            shape = TopPickShape,
-                        )
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = inset),
+                        horizontalArrangement = Arrangement.spacedBy(if (immersive) 6.dp else 14.dp),
+                        userScrollEnabled = false,
+                    ) {
+                        items(2) {
+                            ShimmerBox(
+                                modifier = Modifier.width(cardWidth).aspectRatio(if (immersive) 1f else TOP_PICK_RATIO),
+                                shape = TopPickShape,
+                            )
+                        }
                     }
-                }
-                if (immersive) EditorialFlowCaption(" ", " ", " ")
+                    if (immersive) EditorialFlowCaption(" ", " ", " ")
                 }
             }
         }
