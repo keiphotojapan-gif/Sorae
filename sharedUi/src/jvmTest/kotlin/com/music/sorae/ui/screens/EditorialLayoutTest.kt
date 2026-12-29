@@ -75,6 +75,16 @@ class EditorialLayoutTest {
         assertEquals(136.dp, EditorialLayout.featureWidth(1000.dp))
     }
 
+    @Test fun promotedSearchUsesOneCoverSizeAndOnlyArtistBleedsUnderChrome() {
+        assertEquals(1.dp, EditorialLayout.searchCoverWidth(0.dp))
+        assertEquals(280.dp, EditorialLayout.searchCoverWidth(800.dp))
+        assertTrue(EditorialLayout.searchCoverWidth(328.dp) <= 328.dp)
+        assertEquals(0.dp, EditorialLayout.searchResultInset(124.dp, true))
+        assertEquals(124.dp, EditorialLayout.searchResultInset(124.dp, false))
+        assertEquals(424.dp, EditorialLayout.searchHeroHeight(300.dp, 124.dp, true))
+        assertEquals(300.dp, EditorialLayout.searchHeroHeight(300.dp, 124.dp, false))
+    }
+
     @Test fun uniformTilesFitAvailableWidthAndDoNotGrowOnTablets() {
         for (width in 240..1200 step 10) {
             val tile = EditorialLayout.tileWidth(width.dp)

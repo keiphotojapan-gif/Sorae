@@ -1,5 +1,8 @@
 package com.music.sorae.ui.screens
 
+import com.music.sorae.ui.components.ArtworkBrandBadge
+import com.music.sorae.ui.components.GlassArtworkFrame
+
 import com.music.sorae.ui.components.contentGlassRim
 
 import androidx.compose.animation.Crossfade
@@ -305,14 +308,15 @@ private fun StationTile(
     reducedBlur: Boolean = false,
 ) {
     val shape = RoundedCornerShape(TILE_CORNER)
-    Box(
+    GlassArtworkFrame(
         modifier = modifier
             .then(if (immersive) Modifier.clip(shape) else Modifier.aspectRatio(1f).clip(shape).thumbnailBorder(shape))
             .contentGlassRim(shape)
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress),
-    ) {
+        live = true,
+        artwork = {
         AsyncImage(
             model = item.thumbnailUrl.artworkAt(TILE_BLUR_ART_PX),
             contentDescription = null,
@@ -331,6 +335,8 @@ private fun StationTile(
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = TILE_VEIL_ALPHA)),
         )
+        },
+        overlay = {
         // The mark is centred in the room the name leaves above it, not in the
         // whole tile, so it sits in the middle of what is actually empty.
         Column(Modifier.fillMaxSize()) {
@@ -340,14 +346,9 @@ private fun StationTile(
                     .fillMaxWidth(),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    painter = painterResource(Res.drawable.ic_logo),
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier
-                        .fillMaxWidth(TILE_LOGO_FRACTION)
-                        .aspectRatio(LOGO_ASPECT),
-                )
+                BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    ArtworkBrandBadge(logoHeight = (maxWidth * TILE_LOGO_FRACTION / LOGO_ASPECT).coerceIn(15.dp, 56.dp))
+                }
             }
             Text(
                 text = item.title,
@@ -363,7 +364,8 @@ private fun StationTile(
                     .padding(bottom = if (immersive) 28.dp else 9.dp),
             )
         }
-    }
+        },
+    )
 }
 
 /**

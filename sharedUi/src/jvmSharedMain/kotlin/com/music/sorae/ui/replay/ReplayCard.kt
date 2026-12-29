@@ -1,5 +1,8 @@
 package com.music.sorae.ui.replay
 
+import com.music.sorae.ui.components.ArtworkBrandBadge
+import com.music.sorae.ui.components.GlassArtworkFrame
+
 import com.music.sorae.ui.components.contentGlassRim
 
 import androidx.compose.foundation.background
@@ -102,14 +105,15 @@ fun ReplayCreditCard(
     modifier: Modifier = Modifier,
 ) {
     val palette = rememberArtworkColors(artworkUrl)
-    Box(
+    GlassArtworkFrame(
         modifier = modifier
             .aspectRatio(CARD_RATIO)
             .shadow(16.dp, CardShape, clip = false)
             .clip(CardShape)
             .contentGlassRim(CardShape)
             .clickable(onClick = onClick),
-    ) {
+        live = true,
+        artwork = {
         MeshGradientBackground(
             palette = palette,
             trackKey = artworkUrl ?: label,
@@ -131,6 +135,8 @@ fun ReplayCreditCard(
                 ),
         )
 
+        },
+        overlay = {
         Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 16.dp)) {
             // The two things a card says about itself, at the two corners a card
             // says them from: what it is on the left, whose it is on the right.
@@ -148,12 +154,7 @@ fun ReplayCreditCard(
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(Modifier.width(10.dp))
-                Icon(
-                    painter = painterResource(Res.drawable.ic_logo),
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(width = 34.dp, height = 22.dp),
-                )
+                ArtworkBrandBadge(logoHeight = 15.dp)
             }
 
             Spacer(Modifier.weight(1f))
@@ -222,7 +223,8 @@ fun ReplayCreditCard(
                 }
             }
         }
-    }
+        },
+    )
 }
 
 /**

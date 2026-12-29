@@ -1,5 +1,7 @@
 package com.music.sorae.ui.screens
 
+import com.music.sorae.ui.components.ArtworkBrandBadge
+
 import com.music.sorae.ui.components.GlassArtworkFrame
 import com.music.sorae.ui.components.contentGlassRim
 import com.music.sorae.ui.components.artworkOverlayGlass
@@ -380,7 +382,7 @@ private fun TopPickCard(
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .longPressMenuClickable(onClick = { onClick(pick, text.title) }, onLongClick = longPress)
             .contextClick(longPress),
-        live = branded && centered,
+        live = branded,
         artwork = {
         when (pick.kind) {
             TopPickKind.PERSONAL_STATION -> {
@@ -437,17 +439,7 @@ private fun TopPickCard(
         },
         overlay = {
         if (branded) {
-            Box(
-                Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp)
-                    .artworkOverlayGlass(CircleShape).padding(horizontal = 8.dp, vertical = 6.dp),
-            ) {
-            Icon(
-                painter = painterResource(Res.drawable.ic_logo),
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.height(15.dp).aspectRatio(730f / 484f),
-            )
-            }
+            ArtworkBrandBadge(Modifier.align(Alignment.TopEnd).padding(8.dp))
         }
         if (!immersive) CardCaption(text, eyebrowColor, Modifier.align(Alignment.BottomStart))
         },
@@ -1727,30 +1719,23 @@ fun MoodGridPage(
 private fun MoodTile(mood: TopPickMood, onClick: (TopPickMood, String) -> Unit, modifier: Modifier) {
     val title = stringResource(mood.titleRes())
     Column(modifier.clickable { onClick(mood, title) }) {
-        Box(
-            Modifier
+        GlassArtworkFrame(
+            modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
                 .clip(RoundedCornerShape(12.dp))
                 .thumbnailBorder(RoundedCornerShape(12.dp))
                 .contentGlassRim(RoundedCornerShape(12.dp)),
-        ) {
+            live = true,
+            artwork = {
             // Still. A shelf of tiles each breathing on its own loop kept the
             // page under the glass bars redrawing — and the bars' blur with
             // it — for as long as the shelf was in view; the motion is Top
             // Picks' own, one card at a time.
             MoodArt(mood, mood.style(), Modifier.fillMaxSize(), square = true, still = true)
-            Icon(
-                painter = painterResource(Res.drawable.ic_logo),
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 8.dp, end = 8.dp)
-                    .height(11.dp)
-                    .aspectRatio(730f / 484f),
-            )
-        }
+            },
+            overlay = { ArtworkBrandBadge(Modifier.align(Alignment.TopEnd).padding(8.dp)) },
+        )
         Spacer(Modifier.height(10.dp))
         Text(
             text = title,
@@ -1758,6 +1743,8 @@ private fun MoodTile(mood: TopPickMood, onClick: (TopPickMood, String) -> Unit, 
             color = MaterialTheme.colorScheme.onBackground,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            textAlign = if (LocalCenteredArtworkFlow.current) androidx.compose.ui.text.style.TextAlign.Center else androidx.compose.ui.text.style.TextAlign.Start,
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }

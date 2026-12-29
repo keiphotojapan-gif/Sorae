@@ -49,3 +49,4 @@ Search's full-viewport list uses measured top content padding, not a fixed body 
 
 ## 0A-011 — centered search heroes and shared actions
 Promoted tracks and collections share centered artwork and caption geometry. Search and artist detail use the same punched-out play circle and small glass actions. Collection playback and playlist insertion use the existing real browse-song resolver, not a placeholder. The artist search photo begins at window y=0 beneath the floating chrome, with a gradual top and bottom mask; other result types keep measured insets. Intelligence uses one large Find Your Mood heading. Shared search fields and selectors use content glass with the existing unsupported-device fallback.
+Artwork brand badges use a single logo size/spacing policy and the same local backdrop glass renderer for Top Picks, mood tiles, radio stations and Replay. Centered cover dimensions and the artist-only edge-to-edge inset policy are regression tested.

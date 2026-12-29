@@ -176,6 +176,12 @@ internal object EditorialLayout {
 
     fun flowInset(width: Dp, cover: Dp): Dp = ((width - cover) / 2).coerceAtLeast(0.dp)
 
+    // A single geometry for tracks, playlists and albums in promoted results.
+    fun searchCoverWidth(available: Dp): Dp = (available * .72f).coerceIn(1.dp, 280.dp)
+    fun searchResultInset(controls: Dp, fullBleedArtist: Boolean): Dp = if (fullBleedArtist) 0.dp else controls
+    fun searchHeroHeight(photo: Dp, controls: Dp, fullBleedArtist: Boolean): Dp =
+        if (fullBleedArtist) photo + controls else photo
+
     /** Ease continuously from the frontal sleeve. No sign-dependent pivot
      * jump when a sleeve crosses the center. */
     fun flowEase(distance: Float): Float {

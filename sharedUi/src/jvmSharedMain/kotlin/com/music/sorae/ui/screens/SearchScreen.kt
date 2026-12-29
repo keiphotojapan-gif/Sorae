@@ -271,8 +271,8 @@ fun SearchScreen(
         else with(LocalDensity.current) { if (controlsPx > 0) controlsPx.toDp() else topPadding + 48.dp }
     // Only the floating mobile chrome permits a truly edge-to-edge photo.
     val fullBleedArtist = artistHero && externalControlsHeight != null && !showField
-    val artistImageHeight = if (fullBleedArtist) heroHeight + controlsHeight else heroHeight
-    val resultTopInset = if (fullBleedArtist) 0.dp else controlsHeight
+    val artistImageHeight = EditorialLayout.searchHeroHeight(heroHeight, controlsHeight, fullBleedArtist)
+    val resultTopInset = EditorialLayout.searchResultInset(controlsHeight, fullBleedArtist)
     // The full-window list owns the photo and all rows. Top padding places
     // the first result below the controls at rest, but is not a clip boundary:
     // on scroll artwork and text travel behind the floating glass as one layer.
@@ -643,7 +643,7 @@ private fun TopResultCard(
     editorial: Boolean = false,
 ) {
     Column(modifier.fillMaxWidth()
-        .padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 12.dp, bottom = 12.dp)
+        .padding(top = 12.dp, bottom = 12.dp)
         .longPressMenuClickable(onClick = onPlay, onLongClick = onLongPress)
         .contextClick(onLongPress),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -664,8 +664,8 @@ private fun SearchResultEyebrow() {
 
 @Composable
 private fun SearchResultCover(url: String?, aspect: Float = 1f) {
-    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        val width = minOf(maxWidth * .72f, 280.dp)
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER), contentAlignment = Alignment.Center) {
+        val width = EditorialLayout.searchCoverWidth(maxWidth)
         val shape = RoundedCornerShape(12.dp)
         AsyncImage(model = url?.artworkAt(com.music.sorae.data.model.HEADER_ART_PX),
             contentDescription = null, contentScale = ContentScale.Crop,
