@@ -282,8 +282,11 @@ object AppUpdateChecker {
         }
     }
 
+    private val generationVersion = Regex("([0-9])([A-Z])-([0-9])([0-9])([0-9])")
+    private val legacyVersion = Regex("[0-9]{1,8}(\\.[0-9]{1,8}){1,3}")
+
     internal fun validStableVersion(value: String): Boolean =
-        value.matches(Regex("[0-9]{1,8}(\\.[0-9]{1,8}){1,3}"))
+        generationVersion.matches(value) || legacyVersion.matches(value)
 
     internal fun isTrustedReleaseAsset(asset: UpdateAsset): Boolean {
         val expected = "https://github.com/" + RELEASE_REPO + "/releases/download/"
@@ -571,26 +574,27 @@ object AppUpdateChecker {
     internal fun isExpectedPackage(archivePackage: String?, ownPackage: String): Boolean =
         archivePackage != null && archivePackage == ownPackage
 
-    /** A version split into its numeric dotted parts and whether it carries a "-suffix" (e.g. "-beta2"). */
     private data class ParsedVersion(val parts: List<Int>, val isPreRelease: Boolean)
 
-    private fun parseVersion(raw: String): ParsedVersion {
-        val dash = raw.indexOf('-')
-        val base = if (dash >= 0) raw.substring(0, dash) else raw
-        return ParsedVersion(base.split(".").map { it.toIntOrNull() ?: 0 }, dash >= 0)
+    private fun parseVersion(raw: String): ParsedVersion? {
+        // The first hyphen in 0A-000 is structural, not a prerelease marker.
+        val modern = Regex("([0-9][A-Z]-[0-9]{3})(?:-([A-Za-z0-9.-]+))?").matchEntire(raw)
+        if (modern != null) {
+            val match = generationVersion.matchEntire(modern.groupValues[1]) ?: return null
+            val (generation, letter, major, minor, patch) = match.destructured
+            return ParsedVersion(listOf(1, letter[0] - 'A', generation.toInt(),
+                major.toInt(), minor.toInt(), patch.toInt()), modern.groupValues[2].isNotEmpty())
+        }
+        val base = raw.substringBefore('-')
+        if (!legacyVersion.matches(base)) return null
+        return ParsedVersion(listOf(0) + base.split(".").map { it.toInt() }, raw != base)
     }
 
-    /**
-     * Numeric, dot-separated comparison — "1.10" outranks "1.9" — with one
-     * extra rule: a "-betaN" build (see the debug build type's
-     * `versionNameSuffix` in app/build.gradle.kts) is treated as older than a
-     * plain release of the same numbers, since the beta by definition predates
-     * the tag it was testing toward. Without this, a beta and the release it
-     * matches compare equal and testers never get nudged onto the real build.
-     */
-    private fun isNewer(latest: String, current: String): Boolean {
-        val l = parseVersion(latest)
-        val c = parseVersion(current)
+    /** The generation era supersedes legacy dotted versions; letter carries
+     * before the generation digit. A beta is older than its matching stable. */
+    internal fun isNewer(latest: String, current: String): Boolean {
+        val l = parseVersion(latest) ?: return false
+        val c = parseVersion(current) ?: return false
         for (i in 0 until maxOf(l.parts.size, c.parts.size)) {
             val a = l.parts.getOrElse(i) { 0 }
             val b = c.parts.getOrElse(i) { 0 }

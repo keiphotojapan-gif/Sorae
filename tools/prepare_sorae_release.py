@@ -17,6 +17,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = re.compile(r"[0-9]{1,8}(?:\.[0-9]{1,8}){1,3}")
+GENERATION_VERSION = re.compile(r"([0-9])([A-Z])-([0-9])([0-9])([0-9])")
 HEX = re.compile(r"[0-9a-f]{64}")
 TARGETS = {
     "app": ("Sorae", "com.music.sorae"),
@@ -37,9 +38,32 @@ def sha256(path):
         return hashlib.file_digest(f, "sha256").hexdigest()
 
 def version_tuple(value):
+    match = GENERATION_VERSION.fullmatch(value)
+    if match:
+        generation, letter, major, minor, patch = match.groups()
+        return (1, ord(letter) - ord("A"), int(generation), int(major), int(minor), int(patch))
     require(VERSION.fullmatch(value), "Invalid release version")
     parts = tuple(int(x) for x in value.split("."))
-    return parts + (0,) * (4 - len(parts))
+    return (0,) + parts + (0,) * (4 - len(parts))
+
+def next_generation_version(value, level):
+    """Return a new stable name. Any component overflow promotes a generation."""
+    match = GENERATION_VERSION.fullmatch(value)
+    require(match is not None and level in ("generation", "major", "minor", "patch"),
+            "Invalid generation version or update level")
+    generation, letter, major, minor, patch = match.groups()
+    generation = int(generation)
+    parts = [int(major), int(minor), int(patch)]
+    if level != "generation":
+        index = ("major", "minor", "patch").index(level)
+        if parts[index] < 9:
+            parts[index] += 1
+            parts[index + 1:] = [0] * (2 - index)
+            return f"{generation}{letter}-" + "".join(map(str, parts))
+    if generation < 9:
+        return f"{generation + 1}{letter}-000"
+    require(letter != "Z", "Version space exhausted; define a new scheme")
+    return f"1{chr(ord(letter) + 1)}-000"
 
 def source_version():
     text = (ROOT / "build.gradle.kts").read_text()

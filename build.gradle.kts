@@ -38,11 +38,11 @@ buildscript {
  * from the phone's own APK (see app/build.gradle.kts), and Android refuses an
  * update whose versionCode is lower than the one installed.
  *
- * No "v" in the name — the in-app updater reads it as a number; the "v" is the
- * release tag's alone.
+ * Stable names use the Sorae generation scheme 0A-000; the "v" belongs
+ * only to release tags. See docs/VERSIONING.md for the rollover policy.
  */
-extra["soraeVersionCode"] = 53
-extra["soraeVersionName"] = "1.13.2"
+extra["soraeVersionCode"] = 54
+extra["soraeVersionName"] = "0A-000"
 
 /*
  * Bump this by hand before cutting each sideloaded test build ("beta2",

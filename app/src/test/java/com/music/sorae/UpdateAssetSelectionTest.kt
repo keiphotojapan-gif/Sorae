@@ -84,6 +84,22 @@ class UpdateAssetSelectionTest {
         assertNull(AppUpdateChecker.findTvUpdate(releases(listOf("Sorae-v1.12.apk")), emptyList(), "SoraeTV-"))
     }
     @Test
+    fun generationVersionsAndMigration() {
+        assertEquals(true, AppUpdateChecker.validStableVersion("0A-000"))
+        assertEquals(false, AppUpdateChecker.validStableVersion("0A-000-beta2"))
+        assertEquals(true, AppUpdateChecker.isNewer("0A-000", "1.13.2"))
+        assertEquals(false, AppUpdateChecker.isNewer("1.13.2", "0A-000"))
+        assertEquals(true, AppUpdateChecker.isNewer("0A-000", "0A-000-beta2"))
+        assertEquals(true, AppUpdateChecker.isNewer("1B-000", "9A-999"))
+        assertEquals(false, AppUpdateChecker.isNewer("9A-999", "1B-000"))
+        assertEquals(false, AppUpdateChecker.isNewer("0A-000", "0A-000"))
+        val update = AppUpdateChecker.findTvUpdate(
+            releases(listOf("SoraeTV-v1.13.2.apk"), listOf("SoraeTV-v0A-000.apk")),
+            listOf("arm64-v8a"), "SoraeTV-")
+        assertEquals("0A-000", update?.version)
+    }
+
+    @Test
     fun releaseAssetMustMatchThePublishedVersion() {
         assertNull(AppUpdateChecker.selectUpdateApk(release, listOf("arm64-v8a"), "Sorae-", expectedVersion = "1.12.1"))
         assertEquals("Sorae-v1.9.1_arm64-v8a.apk", AppUpdateChecker.selectUpdateApk(
