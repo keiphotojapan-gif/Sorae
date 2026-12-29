@@ -1,5 +1,7 @@
 package com.music.sorae.ui.screens
 
+import androidx.compose.foundation.lazy.LazyListScope
+
 import com.music.sorae.ui.components.GlassArtworkFrame
 import com.music.sorae.ui.components.artworkOverlayGlass
 import com.music.sorae.ui.components.contentGlassRim

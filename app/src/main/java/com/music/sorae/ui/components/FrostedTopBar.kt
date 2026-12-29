@@ -1,5 +1,8 @@
 package com.music.sorae.ui.components
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.ui.graphics.luminance
@@ -517,23 +520,27 @@ fun SearchGlassControls(
     showSources: Boolean, showFilters: Boolean,
     sourceOptions: List<String>, selectedSource: Int, onSourceSelect: (Int) -> Unit,
     filterOptions: List<String>, selectedFilter: Int, onFilterSelect: (Int) -> Unit,
-    hazeState: HazeState?, onSourceHeight: (Dp) -> Unit, onFilterHeight: (Dp) -> Unit,
+    hazeState: HazeState?, onHeight: (Dp) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
-    Column(modifier.fillMaxWidth()) {
-        AnimatedVisibility(
-            visible = showSources,
-            enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically(),
-        ) {
+    val reduceMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val enter = if (reduceMotion) EnterTransition.None else fadeIn() + expandVertically()
+    val exit = if (reduceMotion) ExitTransition.None else fadeOut() + shrinkVertically()
+    // One measured extent for both transitions, including their breathing gap.
+    Column(modifier.fillMaxWidth().onSizeChanged { onHeight(with(density) { it.height.toDp() }) }) {
+        AnimatedVisibility(visible = showSources, enter = enter, exit = exit) {
             Column {
-                SearchGlassFilters(sourceOptions, selectedSource, onSourceSelect, hazeState,
-                    modifier = Modifier.onSizeChanged { onSourceHeight(with(density) { it.height.toDp() }) })
+                SearchGlassFilters(sourceOptions, selectedSource, onSourceSelect, hazeState)
                 Spacer(Modifier.height(8.dp))
             }
         }
-        if (showFilters) SearchGlassFilters(filterOptions, selectedFilter, onFilterSelect, hazeState,
-            modifier = Modifier.onSizeChanged { onFilterHeight(with(density) { it.height.toDp() }) })
+        AnimatedVisibility(visible = showFilters, enter = enter, exit = exit) {
+            Column {
+                SearchGlassFilters(filterOptions, selectedFilter, onFilterSelect, hazeState)
+                Spacer(Modifier.height(8.dp))
+            }
+        }
     }
 }
 

@@ -197,6 +197,7 @@ fun SearchScreen(
     editorial: EditorialPresentation? = null,
     onPageColorChanged: (Color?) -> Unit = {},
     externalFilterHeight: Dp? = null,
+    externalControlsHeight: Dp? = null,
 ) {
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -260,7 +261,8 @@ fun SearchScreen(
     BoxWithConstraints(modifier.fillMaxSize().background(resultSurface)) {
     val heroHeight = minOf(maxWidth / .95f, maxHeight * .48f).coerceAtLeast(1.dp)
     var controlsPx by remember { mutableIntStateOf(0) }
-    val controlsHeight = with(LocalDensity.current) { if (controlsPx > 0) controlsPx.toDp() else topPadding + 48.dp }
+    val controlsHeight = if (externalControlsHeight != null && !showField) topPadding + externalControlsHeight
+        else with(LocalDensity.current) { if (controlsPx > 0) controlsPx.toDp() else topPadding + 48.dp }
     // The full-window list owns the photo and all rows. Top padding places
     // the first result below the controls at rest, but is not a clip boundary:
     // on scroll artwork and text travel behind the floating glass as one layer.
@@ -271,6 +273,7 @@ fun SearchScreen(
         // The FrostedTopBar is visible on this tab (showing "Search"), so we
         // clear it fully — status bar inset + bar height + breathing gap — so
         // the search field sits cleanly below the bar instead of overlapping it.
+        if (externalControlsHeight == null || showField)
         Column(modifier = Modifier.fillMaxWidth().zIndex(1f).onSizeChanged { controlsPx = it.height }.padding(top = topPadding)) {
             if (showField) {
                 SearchField(

@@ -1,5 +1,8 @@
 package com.music.sorae.ui.components
 
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.shape.CornerBasedShape
@@ -38,8 +41,10 @@ object AndroidContentGlass : ContentGlassMaterial {
                 artwork()
             }
             val glassFactory: @Composable (CornerBasedShape) -> Modifier = { shape ->
-                if (capture) navigationLiquidGlass(shape)
-                else if (enabled) Modifier.lightweightLiquidGlass(shape, Color.Transparent)
+                // White artwork badges need the same dark translucent material
+                // in both themes, even over a pale jacket.
+                if (capture) Modifier.liquidGlass(shape, surfaceTint = Color.Black.copy(alpha = .48f))
+                else if (enabled) Modifier.clip(shape).background(Color.Black.copy(alpha = .38f)).liquidGlassRim(shape)
                 else Modifier
             }
             CompositionLocalProvider(LocalAppBackdrop provides localBackdrop, LocalArtworkOverlayGlass provides glassFactory) {

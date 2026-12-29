@@ -1333,8 +1333,7 @@ private fun SoraeApp(
 
     val homeListState = rememberLazyListState()
     val homeTopPicksState = rememberLazyListState()
-    var searchFiltersHeight by remember { mutableStateOf(40.dp) }
-    var searchSourcesHeight by remember { mutableStateOf(40.dp) }
+    var searchControlsHeight by remember { mutableStateOf(48.dp) }
     val exploreListState = rememberLazyListState()
     val moodGenreListState = rememberLazyListState()
     val libraryListState = rememberLazyListState()
@@ -3938,10 +3937,7 @@ private fun SoraeApp(
                                 TAB_SEARCH -> SearchScreen(
                                     editorial = editorialUi,
                                     onPageColorChanged = { searchPageColor = it },
-                                    externalFilterHeight = searchFiltersHeight.takeIf {
-                                        results != null && searchSuggestions.isEmpty() &&
-                                            searchSource != SearchSource.LIBRARY && searchSource != SearchSource.ADDONS
-                                    },
+                                    externalControlsHeight = searchControlsHeight,
                                     query = query,
                                     onQueryChange = viewModel::onQueryChange,
                                     filter = filter,
@@ -4075,7 +4071,6 @@ private fun SoraeApp(
                                     showField = false,
                                     // The settings page's own two-state selector, so the
                                     // app has one look for "pick one of these".
-                                    sourceSwitcher = { Spacer(Modifier.height(searchSourcesHeight)) },
                                     searchingLibrary = searchSource == SearchSource.LIBRARY,
                                     libraryResults = libraryResults,
                                     searchingAddons = searchSource == SearchSource.ADDONS,
@@ -4647,8 +4642,7 @@ private fun SoraeApp(
                             selectedFilter = filter.ordinal,
                             onFilterSelect = { viewModel.onFilterChange(SearchFilter.entries[it]) },
                             hazeState = hazeState,
-                            onSourceHeight = { searchSourcesHeight = it },
-                            onFilterHeight = { searchFiltersHeight = it },
+                            onHeight = { searchControlsHeight = it },
                             modifier = Modifier.align(Alignment.TopCenter).padding(top = topBarHeight() + 4.dp,
                                 start = 16.dp, end = 16.dp),
                         )
