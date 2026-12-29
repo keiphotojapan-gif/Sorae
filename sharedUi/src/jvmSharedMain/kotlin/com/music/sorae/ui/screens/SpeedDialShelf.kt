@@ -118,10 +118,18 @@ internal fun SpeedDialShelf(
     onItemLongPress: ((ShelfItem) -> Unit)?,
     currentSong: Song?,
     isPlaying: Boolean,
+    editorial: EditorialPresentation? = null,
 ) {
     Column(Modifier.padding(bottom = 26.dp)) {
         SectionHeader(title, large = true)
         val isCurrentItem = shelf.items.playingItemMatcher(currentSong)
+        if (editorial != null) {
+            CenteredArtworkRow(shelf.items, remember(shelf.items) { shelfCardKeys(shelf.items) }, editorial.reducedMotion) { item, modifier ->
+                ShelfCard(item, { onItemClick(item) }, onItemLongPress?.let { { it(item) } },
+                    modifier = modifier, isCurrent = isCurrentItem(item), isPlaying = isCurrentItem(item) && isPlaying)
+            }
+            return@Column
+        }
         val columns = remember(shelf.items) { shelf.items.chunked(SPEED_DIAL_ROWS) }
         BoxWithConstraints {
             val tile = speedDialTileSize(maxWidth)

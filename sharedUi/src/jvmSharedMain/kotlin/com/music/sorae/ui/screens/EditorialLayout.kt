@@ -1,5 +1,8 @@
 package com.music.sorae.ui.screens
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.derivedStateOf
+
 import androidx.compose.ui.platform.LocalLayoutDirection
 
 import androidx.compose.animation.animateColorAsState
@@ -131,6 +134,7 @@ data class EditorialPresentation(
 // have unbounded height). Legacy callers can continue using compact covers.
 internal val LocalEditorialFeatureHeight = staticCompositionLocalOf { 0.dp }
 internal val LocalTopPicksRowState = staticCompositionLocalOf<LazyListState?> { null }
+val LocalCenteredArtworkFlow = staticCompositionLocalOf { false }
 
 /** Stable across recommendation reordering; duplicates remain distinct. */
 fun flowStableKeys(ids: List<String>): List<String> {
@@ -169,6 +173,16 @@ internal object EditorialLayout {
         minOf(width * (if (count == 1) .76f else .64f), if (wide) 360.dp else 280.dp).coerceAtLeast(1.dp)
 
     fun flowInset(width: Dp, cover: Dp): Dp = ((width - cover) / 2).coerceAtLeast(0.dp)
+
+    /** Ease continuously from the frontal sleeve. No sign-dependent pivot
+     * jump when a sleeve crosses the center. */
+    fun flowEase(distance: Float): Float {
+        val t = abs(distance).coerceIn(0f, 1f)
+        return t * t * (3f - 2f * t)
+    }
+
+    fun flowRotation(progress: Float): Float =
+        if (progress < 0f) 56f * flowEase(progress) else -56f * flowEase(progress)
 
     fun flowProgress(center: Float, viewportCenter: Float, stride: Float): Float =
         ((center - viewportCenter) / stride.coerceAtLeast(1f)).coerceIn(-1f, 1f)
@@ -303,7 +317,9 @@ fun <T> CenteredArtworkRow(
             flingBehavior = rememberSnapFlingBehavior(state, snapPosition = SnapPosition.Center),
         ) {
             itemsIndexed(entries, key = { index, _ -> itemKeys[index] }) { index, item ->
-                card(item, Modifier.width(width).coverFlowTransform(state, index, reducedMotion, rtl))
+                CompositionLocalProvider(LocalCenteredArtworkFlow provides true) {
+                    card(item, Modifier.width(width).coverFlowTransform(state, index, reducedMotion, rtl))
+                }
             }
         }
     }
@@ -315,26 +331,36 @@ internal fun centeredFlowIndex(layout: LazyListLayoutInfo): Int? {
     return layout.visibleItemsInfo.minByOrNull { abs(it.offset + it.size / 2f - center) }?.index
 }
 
-/** Draw-pass transform: scrolling never remeasures artwork or starts a new animation. */
-internal fun Modifier.coverFlowTransform(state: LazyListState, index: Int, reducedMotion: Boolean, rtl: Boolean): Modifier =
-    graphicsLayer {
-        if (!reducedMotion) {
-            val layout = state.layoutInfo
-            val item = layout.visibleItemsInfo.firstOrNull { it.index == index }
-            if (item != null) {
-                val center = (layout.viewportStartOffset + layout.viewportEndOffset) / 2f
-                val signed = EditorialLayout.flowProgress(item.offset + item.size / 2f, center, item.size.toFloat())
-                val direction = if (rtl) -signed else signed
-                val distance = abs(signed)
-                rotationY = -direction * 48f
-                scaleX = 1f - distance * .16f
-                scaleY = scaleX
-                cameraDistance = 16f * density
-                transformOrigin = TransformOrigin(if (direction > 0f) 0f else 1f, .5f)
-                alpha = 1f - distance * .22f
-            }
+/** Draw-only transforms maintain one stable row measurement throughout a swipe.
+ * The closest sleeve draws above its neighbors; fixed center pivot prevents
+ * an abrupt flip at zero, and perspective closes the gaps between sleeves. */
+@Composable
+internal fun Modifier.coverFlowTransform(state: LazyListState, index: Int, reducedMotion: Boolean, rtl: Boolean): Modifier {
+    if (reducedMotion) return this
+    val depth by remember(state, index) { derivedStateOf {
+        val center = centeredFlowIndex(state.layoutInfo) ?: 0
+        1f / (1f + abs(index - center))
+    } }
+    return zIndex(depth).graphicsLayer {
+        val layout = state.layoutInfo
+        val item = layout.visibleItemsInfo.firstOrNull { it.index == index }
+        if (item != null) {
+            val center = (layout.viewportStartOffset + layout.viewportEndOffset) / 2f
+            val signed = EditorialLayout.flowProgress(item.offset + item.size / 2f, center, item.size + 6f * density)
+            val direction = if (rtl) -signed else signed
+            val eased = EditorialLayout.flowEase(direction)
+            rotationY = EditorialLayout.flowRotation(direction)
+            scaleX = 1f - eased * .13f
+            scaleY = 1f - eased * .12f
+            translationX = -direction * item.size * .13f
+            cameraDistance = 20f * density
+            transformOrigin = TransformOrigin.Center
+            alpha = 1f - eased * .17f
+        } else {
+            rotationY = 0f; scaleX = 1f; scaleY = 1f; translationX = 0f; alpha = 1f
         }
     }
+}
 
 /** Shared, centered caption with stable line reservations for every sleeve. */
 @Composable

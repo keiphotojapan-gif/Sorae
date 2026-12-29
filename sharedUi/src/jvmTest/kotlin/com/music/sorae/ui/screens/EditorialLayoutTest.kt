@@ -113,6 +113,20 @@ class EditorialLayoutTest {
         }
     }
 
+    @Test fun flowPerspectiveIsContinuousAndSymmetric() {
+        assertEquals(0f, EditorialLayout.flowEase(0f), .001f)
+        assertEquals(1f, EditorialLayout.flowEase(1f), .001f)
+        assertEquals(0f, EditorialLayout.flowRotation(0f), .001f)
+        assertEquals(56f, EditorialLayout.flowRotation(-1f), .001f)
+        assertEquals(-56f, EditorialLayout.flowRotation(1f), .001f)
+        for (n in 0..100) {
+            val t = n / 100f
+            assertEquals(EditorialLayout.flowEase(t), EditorialLayout.flowEase(-t), .001f)
+            assertEquals(EditorialLayout.flowRotation(t), -EditorialLayout.flowRotation(-t), .001f)
+        }
+        assertTrue(kotlin.math.abs(EditorialLayout.flowRotation(.001f)) < .001f)
+    }
+
     @Test fun coverFlowCentersEndItemsAndLeavesNeighborRoom() {
         for (width in listOf(320, 360, 412, 600, 1000)) {
             val cover = EditorialLayout.flowCoverSize(width.dp, 500.dp, 5)

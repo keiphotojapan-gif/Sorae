@@ -1,5 +1,7 @@
 package com.music.sorae.ui.screens
 
+import com.music.sorae.ui.screens.LocalCenteredArtworkFlow
+
 import com.music.sorae.ui.screens.CenteredArtworkRow
 import com.music.sorae.ui.screens.flowStableKeys
 
@@ -2371,6 +2373,7 @@ private fun SectionCard(
     modifier: Modifier = Modifier.width(SHELF_CARD_WIDTH),
     onLongPress: (() -> Unit)? = null,
 ) {
+    val flow = LocalCenteredArtworkFlow.current
     // An artist's Videos shelf: widescreen, as on the web player.
     if (item.isVideo) {
         VideoShelfCard(
@@ -2403,14 +2406,20 @@ private fun SectionCard(
             text = item.title,
             style = MaterialTheme.typography.titleMedium,
             color = palette.onBackground,
-            maxLines = 1,
+            maxLines = if (flow) 2 else 1,
+            minLines = if (flow) 2 else 1,
+            textAlign = if (flow) TextAlign.Center else TextAlign.Start,
+            modifier = if (flow) Modifier.fillMaxWidth() else Modifier,
             overflow = TextOverflow.Ellipsis,
         )
         Text(
             text = item.subtitle,
             style = MaterialTheme.typography.bodyMedium,
             color = palette.onBackgroundVariant,
-            maxLines = 1,
+            maxLines = if (flow) 2 else 1,
+            minLines = if (flow) 2 else 1,
+            textAlign = if (flow) TextAlign.Center else TextAlign.Start,
+            modifier = if (flow) Modifier.fillMaxWidth() else Modifier,
             overflow = TextOverflow.Ellipsis,
         )
     }

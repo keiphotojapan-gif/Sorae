@@ -1,5 +1,9 @@
 package com.music.sorae.ui.screens
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
+
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.semantics.semantics
@@ -238,9 +242,15 @@ internal fun TopPicksShelf(
                     }
                 }
             }
-            if (immersive) picks.getOrNull(centered)?.let { pick ->
-                val text = cardText(pick, listenerName)
-                EditorialFlowCaption(text.title, text.subtitle, text.eyebrow)
+            if (immersive) Crossfade(
+                targetState = picks.getOrNull(centered),
+                animationSpec = if (editorial?.reducedMotion == true) snap() else tween(180),
+                label = "cover-flow-caption",
+            ) { pick ->
+                pick?.let {
+                    val text = cardText(it, listenerName)
+                    EditorialFlowCaption(text.title, text.subtitle, text.eyebrow)
+                }
             }
             }
         }

@@ -1,5 +1,11 @@
 package com.music.sorae.ui.replay
 
+import com.music.sorae.ui.screens.CenteredArtworkRow
+import com.music.sorae.ui.screens.flowStableKeys
+import com.music.sorae.data.settings.AppSettings
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.remember
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -355,26 +361,14 @@ internal fun ReplayCardRow(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(horizontal = PAGE_GUTTER + 4.dp),
 ) {
-    val rowState = rememberLazyListState()
-    LazyRow(
-        modifier = modifier,
-        state = rowState,
-        contentPadding = contentPadding,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        flingBehavior = rememberSnapFlingBehavior(lazyListState = rowState),
-    ) {
-        items(cards, key = { it.label }) { card ->
-            ReplayCreditCard(
-                label = card.label,
-                value = card.value,
-                detail = card.detail,
-                artworkUrl = card.artworkUrl,
-                holder = holder,
-                memberSince = memberSince,
-                onClick = { onCardClick(card.page) },
-                modifier = Modifier.width(300.dp),
-            )
-        }
+    val reducedMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val keys = remember(cards) { flowStableKeys(cards.map { it.page.toString() + ":" + it.label }) }
+    CenteredArtworkRow(cards, keys, reducedMotion, wide = true, modifier = modifier.padding(vertical = 8.dp)) { card, cardModifier ->
+        ReplayCreditCard(
+            label = card.label, value = card.value, detail = card.detail,
+            artworkUrl = card.artworkUrl, holder = holder, memberSince = memberSince,
+            onClick = { onCardClick(card.page) }, modifier = cardModifier,
+        )
     }
 }
 

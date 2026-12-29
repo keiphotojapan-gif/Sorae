@@ -346,27 +346,22 @@ private fun PlaylistShelf(
     pinnedPlaylists: List<String> = emptyList(),
     editorial: EditorialPresentation? = null,
 ) {
-    val creationCards: @Composable () -> Unit = {
-        Row(horizontalArrangement = Arrangement.spacedBy(LIBRARY_GRID_SPACING)) {
+    val actions = buildList<LibraryShelfAction> {
+        add(LibraryShelfAction("new-playlist") { modifier ->
             NewShelfCard(
-                icon = SoraeIcons.Plus,
-                label = stringResource(Res.string.new_playlist),
+                icon = SoraeIcons.Plus, label = stringResource(Res.string.new_playlist),
                 subtitle = stringResource(Res.string.saved_to_youtube_music),
-                onClick = onNewPlaylist,
+                onClick = onNewPlaylist, modifier = modifier,
             )
-            if (onImportSpotifyPlaylist != null) {
-                NewShelfCard(
-                    icon = SoraeIcons.Download,
-                    label = stringResource(Res.string.import_spotify),
-                    subtitle = stringResource(Res.string.import_spotify_subtitle),
-                    onClick = onImportSpotifyPlaylist,
-                    logo = Res.drawable.spotify_logo,
-                )
-            }
-        }
+        })
+        if (onImportSpotifyPlaylist != null) add(LibraryShelfAction("import-spotify") { modifier ->
+            NewShelfCard(
+                icon = SoraeIcons.Download, label = stringResource(Res.string.import_spotify),
+                subtitle = stringResource(Res.string.import_spotify_subtitle),
+                onClick = onImportSpotifyPlaylist, modifier = modifier, logo = Res.drawable.spotify_logo,
+            )
+        })
     }
-
-    val hasPlaylists = shelf.items.isNotEmpty()
 
     LibraryGridShelf(
         shelf = shelf,
@@ -374,14 +369,15 @@ private fun PlaylistShelf(
         onItemLongPress = onItemLongPress,
         onShowAll = onShowAll,
         pinnedPlaylists = pinnedPlaylists,
-        leadingCard = if (!hasPlaylists) creationCards else null,
-        trailingCard = if (hasPlaylists) creationCards else null,
+        actions = actions,
         editorial = editorial,
     )
 }
 
 /** A Library shelf's preview row never swipes past this many cards. */
 private const val LIBRARY_ROW_MAX_ITEMS = 5
+
+internal data class LibraryShelfAction(val key: String, val content: @Composable (Modifier) -> Unit)
 
 /**
  * A Library shelf: a sideways-scrolling row of [SHELF_CARD_WIDTH] cards, the
@@ -401,6 +397,7 @@ internal fun LibraryGridShelf(
     onShowAll: () -> Unit,
     leadingCard: (@Composable () -> Unit)? = null,
     trailingCard: (@Composable () -> Unit)? = null,
+    actions: List<LibraryShelfAction> = emptyList(),
     pinnedPlaylists: List<String> = emptyList(),
     editorial: EditorialPresentation? = null,
 ) {
@@ -419,14 +416,18 @@ internal fun LibraryGridShelf(
             consistentSize = true,
         )
         if (editorial != null) {
-            // Utility/creation cards are controls, not album sleeves.
             leadingCard?.let { card -> Box(Modifier.padding(horizontal = PAGE_GUTTER)) { card() } }
-            CenteredArtworkRow(visibleItems, remember(visibleItems) { shelfCardKeys(visibleItems) }, editorial.reducedMotion) { item, modifier ->
-                ShelfCard(item, { onItemClick(item) }, { onItemLongPress(item) },
+            // Every real playlist and both creation actions share one measured,
+            // centered row. The action slots are distinct from real media IDs.
+            val keys = shelfCardKeys(visibleItems) + actions.map { "action:" + it.key }
+            CenteredArtworkRow(keys.indices.toList(), keys, editorial.reducedMotion) { index, modifier ->
+                val item = visibleItems.getOrNull(index)
+                if (item != null) ShelfCard(item, { onItemClick(item) }, { onItemLongPress(item) },
                     modifier = modifier, isPinned = item.browseId != null && item.browseId in pinnedPlaylists)
+                else actions[index - visibleItems.size].content(modifier)
             }
             trailingCard?.let { card -> Box(Modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp)) { card() } }
-        } else if (rowItems.isNotEmpty() || leadingCard != null || trailingCard != null) {
+        } else if (rowItems.isNotEmpty() || leadingCard != null || trailingCard != null || actions.isNotEmpty()) {
             ShelfRow(
                 contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
                 horizontalArrangement = Arrangement.spacedBy(LIBRARY_GRID_SPACING),
@@ -441,6 +442,9 @@ internal fun LibraryGridShelf(
                         onLongPress = { onItemLongPress(item) },
                         isPinned = item.browseId != null && item.browseId in pinnedPlaylists,
                     )
+                }
+                actions.forEach { action ->
+                    item(key = "action:" + action.key) { action.content(Modifier.width(SHELF_CARD_WIDTH)) }
                 }
                 trailingCard?.let { card -> item(key = "trailing") { card() } }
             }

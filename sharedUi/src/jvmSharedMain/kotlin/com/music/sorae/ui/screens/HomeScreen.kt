@@ -1,5 +1,7 @@
 package com.music.sorae.ui.screens
 
+import androidx.compose.ui.text.style.TextAlign
+
 import androidx.compose.foundation.lazy.rememberLazyListState
 
 import com.music.sorae.ui.theme.rememberArtworkPalette
@@ -559,6 +561,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeRows(
                     if (section.key == speedDialKey) {
                         val title = stringResource(Res.string.speed_dial)
                         SpeedDialShelf(
+                            editorial = editorial,
                             shelf = shelf,
                             title = title,
                             onItemClick = { item -> onItemClick(item, title) },
@@ -796,9 +799,12 @@ private fun HomeTitle(
                         val wobble = remember { Animatable(0f) }
                         val label = stringResource(Res.string.santa_cap_play)
                         SantaCap(
-                            Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-8).dp)
-                                .size(width = 36.dp, height = 34.dp)
-                                .graphicsLayer { rotationZ = -16f + wobble.value }
+                            Modifier.align(Alignment.TopEnd).offset(x = 1.dp, y = (-10).dp)
+                                .size(36.dp)
+                                .graphicsLayer {
+                                    transformOrigin = TransformOrigin(.46f, .88f)
+                                    rotationZ = 16f + wobble.value
+                                }
                                 .clickable(interactionSource = remember { MutableInteractionSource() },
                                     indication = null, onClickLabel = label) {
                                     if (HapticsSettings.enabled) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -1192,6 +1198,7 @@ fun VideoShelfCard(
     subtitleColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     placeholderColor: Color = MaterialTheme.colorScheme.surfaceVariant,
 ) {
+    val flow = LocalCenteredArtworkFlow.current
     Column(
         modifier = modifier
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
@@ -1220,14 +1227,20 @@ fun VideoShelfCard(
             text = item.title,
             style = MaterialTheme.typography.titleMedium,
             color = titleColor,
-            maxLines = 1,
+            maxLines = if (flow) 2 else 1,
+            minLines = if (flow) 2 else 1,
+            textAlign = if (flow) TextAlign.Center else TextAlign.Start,
+            modifier = if (flow) Modifier.fillMaxWidth() else Modifier,
             overflow = TextOverflow.Ellipsis,
         )
         Text(
             text = localizeCardSubtitle(item.subtitle),
             style = MaterialTheme.typography.bodyMedium,
             color = subtitleColor,
-            maxLines = 1,
+            maxLines = if (flow) 2 else 1,
+            minLines = if (flow) 2 else 1,
+            textAlign = if (flow) TextAlign.Center else TextAlign.Start,
+            modifier = if (flow) Modifier.fillMaxWidth() else Modifier,
             overflow = TextOverflow.Ellipsis,
         )
     }
@@ -1254,6 +1267,7 @@ internal fun NewShelfCard(
     /** A full-colour mark drawn in place of [icon], for a card that stands for a brand. */
     logo: DrawableResource? = null,
 ) {
+    val flow = LocalCenteredArtworkFlow.current
     Column(
         modifier = modifier.clickable(onClick = onClick),
     ) {
@@ -1288,14 +1302,20 @@ internal fun NewShelfCard(
             text = label,
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 1,
+            maxLines = if (flow) 2 else 1,
+            minLines = if (flow) 2 else 1,
+            textAlign = if (flow) TextAlign.Center else TextAlign.Start,
+            modifier = if (flow) Modifier.fillMaxWidth() else Modifier,
             overflow = TextOverflow.Ellipsis,
         )
         Text(
             text = subtitle,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
+            maxLines = if (flow) 2 else 1,
+            minLines = if (flow) 2 else 1,
+            textAlign = if (flow) TextAlign.Center else TextAlign.Start,
+            modifier = if (flow) Modifier.fillMaxWidth() else Modifier,
             overflow = TextOverflow.Ellipsis,
         )
     }
@@ -1344,6 +1364,7 @@ internal fun ShelfCard(
     isPlaying: Boolean = false,
     featured: Boolean = false,
 ) {
+    val flow = LocalCenteredArtworkFlow.current
     Column(
         modifier = modifier
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
@@ -1416,6 +1437,7 @@ internal fun ShelfCard(
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = if (flow) Arrangement.Center else Arrangement.Start,
         ) {
             if (isPinned) {
                 Icon(
@@ -1430,7 +1452,9 @@ internal fun ShelfCard(
                 text = item.title,
                 style = if (featured) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onBackground,
-                maxLines = if (featured) 2 else 1,
+                maxLines = if (featured || flow) 2 else 1,
+                minLines = if (flow) 2 else 1,
+                textAlign = if (flow) TextAlign.Center else TextAlign.Start,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )
@@ -1440,7 +1464,10 @@ internal fun ShelfCard(
             text = displaySubtitle,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = if (featured) 2 else 1,
+            maxLines = if (featured || flow) 2 else 1,
+            minLines = if (flow) 2 else 1,
+            textAlign = if (flow) TextAlign.Center else TextAlign.Start,
+            modifier = if (flow) Modifier.fillMaxWidth() else Modifier,
             overflow = TextOverflow.Ellipsis,
         )
     }
