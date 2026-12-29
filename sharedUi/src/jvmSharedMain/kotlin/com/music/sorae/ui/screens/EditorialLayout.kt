@@ -133,7 +133,7 @@ internal val LocalEditorialFeatureHeight = staticCompositionLocalOf { 0.dp }
 internal val LocalTopPicksRowState = staticCompositionLocalOf<LazyListState?> { null }
 
 /** Stable across recommendation reordering; duplicates remain distinct. */
-internal fun flowStableKeys(ids: List<String>): List<String> {
+fun flowStableKeys(ids: List<String>): List<String> {
     val occurrences = mutableMapOf<String, Int>()
     return ids.map { id ->
         val n = occurrences.getOrElse(id) { 0 }

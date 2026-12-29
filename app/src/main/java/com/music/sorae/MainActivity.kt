@@ -3862,6 +3862,7 @@ private fun SoraeApp(
                                 )
                                 TAB_EXPLORE -> selectedMoodGenre?.let { category ->
                                     MoodGenrePlaylistsScreen(
+                                        editorial = editorialUi,
                                         title = category.title,
                                         state = moodGenreShelves,
                                         listState = moodGenreListState,

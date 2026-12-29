@@ -1,6 +1,7 @@
 package com.music.sorae.ui.screens
 
 import com.music.sorae.ui.screens.CenteredArtworkRow
+import com.music.sorae.ui.screens.flowStableKeys
 
 import com.music.sorae.ui.components.trackArtSize
 import android.os.Build
@@ -867,7 +868,7 @@ fun DetailScreen(
                         onShowAll = if (canShowAll) { { onActiveShelfChange(shelf) } } else null,
                         horizontalPadding = ARTIST_CONTENT_GUTTER,
                     )
-                    val keys = remember(displayItems) { displayItems.mapIndexed { index, item -> (item.browseId ?: item.videoId ?: item.title) + ":" + index } }
+                    val keys = remember(displayItems) { flowStableKeys(displayItems.map { it.browseId ?: it.videoId ?: it.title }) }
                     val reduceMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
                     CenteredArtworkRow(displayItems, keys, reduceMotion, wide = displayItems.all { it.isVideo }) { item, modifier ->
                         SectionCard(

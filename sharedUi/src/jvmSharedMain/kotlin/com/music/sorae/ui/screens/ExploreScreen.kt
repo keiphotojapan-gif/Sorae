@@ -101,9 +101,7 @@ fun ExploreScreen(
                         val genres = state.data.flatMap(MoodGenreSection::items)
                             .distinctBy { it.browseId to it.params }
                         val ranked = editorial?.taste?.rankGenres(genres) ?: genres
-                        val featured = ranked.firstOrNull()?.takeIf {
-                            editorial != null && editorial.taste.score(it) > 0
-                        }
+                        val featured = ranked.firstOrNull()?.takeIf { editorial != null }
                         if (featured != null && editorial != null) {
                             item(key = EditorialLayout.chapterKey("discover:genres")) {
                                 val preview = ranked.take(6)
@@ -306,6 +304,7 @@ fun MoodGenrePlaylistsScreen(
     onRetry: () -> Unit,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
+    editorial: EditorialPresentation? = null,
 ) {
     LazyColumn(
         state = listState,
@@ -328,7 +327,7 @@ fun MoodGenrePlaylistsScreen(
                 MessageState(state.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
             }
             is UiState.Success -> items(state.data, key = { it.title }) { shelf ->
-                Shelf(shelf = shelf, onItemClick = onItemClick, editorial = EditorialPresentation())
+                Shelf(shelf = shelf, onItemClick = onItemClick, editorial = editorial)
             }
         }
     }
