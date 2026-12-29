@@ -749,6 +749,11 @@ private fun SoraeApp(
     var showSpotifyLogin by remember { mutableStateOf(false) }
     var discordDialog by remember { mutableStateOf<DiscordDialog?>(null) }
     var songActions by remember { mutableStateOf<Song?>(null) }
+    // Read only in the chrome scope; each visible primary tab reports its
+    // actual palette, so the frosted edges cannot revert to a white band.
+    var homePageColor by remember { mutableStateOf<Color?>(null) }
+    var radioPageColor by remember { mutableStateOf<Color?>(null) }
+    var searchPageColor by remember { mutableStateOf<Color?>(null) }
     var songShare by remember { mutableStateOf<Song?>(null) }
     var showLyricsOffset by remember { mutableStateOf(false) }
     /**
@@ -3772,6 +3777,7 @@ private fun SoraeApp(
                             } else when ((destination as? AppDestination.Tab)?.index ?: selectedTab) {
                                 TAB_HOME -> HomeScreen(
                                     editorial = editorialUi,
+                                    onPageColorChanged = { homePageColor = it },
                                     state = if (selectedHomeChip != null) visibleHomeChipFeed else visibleHomeState,
                                     listState = homeListState,
                                     currentSong = player.song,
@@ -3895,6 +3901,7 @@ private fun SoraeApp(
                                 )
                                 TAB_SEARCH -> SearchScreen(
                                     editorial = editorialUi,
+                                    onPageColorChanged = { searchPageColor = it },
                                     query = query,
                                     onQueryChange = viewModel::onQueryChange,
                                     filter = filter,
@@ -4079,6 +4086,7 @@ private fun SoraeApp(
                                 )
                                 TAB_RADIO -> MixesScreen(
                                     editorial = editorialUi,
+                                    onPageColorChanged = { radioPageColor = it },
                                     title = radioLabel,
                                     state = mixesState,
                                     signedIn = signedIn,
@@ -4167,10 +4175,15 @@ private fun SoraeApp(
                             detail.type == BrowseType.PLAYLIST ||
                             detail.type == BrowseType.ARTIST) &&
                         !isLocalDetail
-                    val chromePageColor = if (isDetailVisible) {
-                        detailPalette.background
-                    } else {
-                        MaterialTheme.colorScheme.background
+                    val chromePageColor = when {
+                        isDetailVisible -> if (detail?.type == BrowseType.ARTIST) detailPalette.wash else detailPalette.background
+                        route == null && detail == null && selectedMoodGenre == null -> when (selectedTab) {
+                            TAB_HOME -> homePageColor
+                            TAB_RADIO -> radioPageColor
+                            TAB_SEARCH -> searchPageColor
+                            else -> null
+                        } ?: MaterialTheme.colorScheme.background
+                        else -> MaterialTheme.colorScheme.background
                     }
                     // Apple's scroll edge: what passes up under the status bar and the
                     // controls is blurred — hardest at the top, none just below the

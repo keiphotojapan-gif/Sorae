@@ -1,5 +1,12 @@
 package com.music.sorae.ui.screens
 
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -108,21 +115,28 @@ fun MixesScreen(
     /** Holding a card: the playlist menu, as on Home. */
     onItemLongPress: ((ShelfItem) -> Unit)? = null,
     editorial: EditorialPresentation? = null,
+    onPageColorChanged: (Color?) -> Unit = {},
 ) {
     val sections = remember(state) { (state as? UiState.Success)?.data?.let(::groupMixes) }
     val personal = sections?.yours.orEmpty()
     val stationHero = if (editorial != null && personal.isEmpty()) sections?.stations?.firstOrNull() else null
     val moodHero = if (editorial != null && personal.isEmpty() && stationHero == null) sections?.moods?.firstOrNull()?.items?.firstOrNull() else null
     var ambient by remember(sections, editorial?.taste) { mutableStateOf((editorial?.taste?.rankShelf(personal)?.firstOrNull() ?: stationHero ?: moodHero)?.thumbnailUrl) }
-    BoxWithConstraints(modifier.fillMaxSize()) {
+    val ambientVisible by remember(listState) { derivedStateOf {
+        listState.firstVisibleItemIndex == 0 || listState.layoutInfo.visibleItemsInfo.any { it.key == EditorialLayout.chapterKey("radio:personal") }
+    } }
+    val activeArt = ambient.takeIf { editorial != null && signedIn && state is UiState.Success && ambientVisible }
+    val pagePalette = rememberArtworkPalette(activeArt)
+    SideEffect { onPageColorChanged(pagePalette.wash.takeIf { editorial != null }) }
+    EditorialArtworkTheme(pagePalette, editorial != null) {
+    BoxWithConstraints(modifier.fillMaxSize().then(if (editorial != null) Modifier.background(pagePalette.wash) else Modifier)) {
     val featureHeight = if (editorial != null) EditorialLayout.featureHeight(
         maxHeight, contentPadding.calculateTopPadding(), contentPadding.calculateBottomPadding(),
     ) else 0.dp
     CompositionLocalProvider(LocalEditorialFeatureHeight provides featureHeight) {
     if (editorial != null) EditorialAmbientArtwork(
-        artwork = ambient,
-        visible = signedIn && state is UiState.Success && (listState.firstVisibleItemIndex == 0 ||
-            listState.layoutInfo.visibleItemsInfo.any { it.key == EditorialLayout.chapterKey("radio:personal") }),
+        artwork = activeArt,
+        visible = activeArt != null,
         presentation = editorial,
         immersive = true,
     )
@@ -211,6 +225,7 @@ fun MixesScreen(
     }
     }
     }
+    }
 }
 
 /**
@@ -272,7 +287,7 @@ private fun StationTile(
     val shape = RoundedCornerShape(TILE_CORNER)
     Box(
         modifier = modifier
-            .then(if (immersive) Modifier.clip(RectangleShape) else Modifier.aspectRatio(1f).clip(shape).thumbnailBorder(shape))
+            .then(if (immersive) Modifier.clip(shape) else Modifier.aspectRatio(1f).clip(shape).thumbnailBorder(shape))
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress),
@@ -309,13 +324,13 @@ private fun StationTile(
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier
-                        .then(if (immersive) Modifier.width(96.dp) else Modifier.fillMaxWidth(TILE_LOGO_FRACTION))
+                        .fillMaxWidth(TILE_LOGO_FRACTION)
                         .aspectRatio(LOGO_ASPECT),
                 )
             }
             Text(
                 text = item.title,
-                style = if (immersive) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = Color.White,
                 textAlign = TextAlign.Center,
@@ -352,29 +367,33 @@ private fun FeatureCarousel(
     val keys = remember(items) { shelfCardKeys(items) }
     LaunchedEffect(rowState, items, editorial != null) {
         if (editorial != null) snapshotFlow {
-            if (rowState.isScrollInProgress) null else rowState.firstVisibleItemIndex
+            if (rowState.isScrollInProgress) null else centeredFlowIndex(rowState.layoutInfo)
         }.collect { index -> if (index != null) artworkCallback(items.getOrNull(index)?.thumbnailUrl) }
     }
-    Column(Modifier.padding(bottom = if (editorial != null) EditorialLayout.sectionGap else PrimaryTabLayout.sectionBottom)) {
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val centered by remember(rowState) { derivedStateOf { centeredFlowIndex(rowState.layoutInfo) ?: 0 } }
+    Column(Modifier.fillMaxWidth().padding(bottom = if (editorial != null) EditorialLayout.sectionGap else PrimaryTabLayout.sectionBottom)) {
         SectionHeader(title, consistentSize = true)
         if (editorial != null && height > 0.dp) {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val width = maxWidth
+                val width = EditorialLayout.flowCoverSize(maxWidth, height, items.size)
                 ShelfRow(
                     state = rowState,
-                    contentPadding = PaddingValues(0.dp),
-                    horizontalArrangement = Arrangement.spacedBy(0.dp),
-                    flingBehavior = if (editorial.reducedMotion) ScrollableDefaults.flingBehavior()
-                        else rememberSnapFlingBehavior(rowState, snapPosition = SnapPosition.Start),
+                    contentPadding = PaddingValues(horizontal = EditorialLayout.flowInset(maxWidth, width)),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    flingBehavior = rememberSnapFlingBehavior(rowState, snapPosition = SnapPosition.Center),
                 ) {
-                    itemsIndexed(items, key = { index, _ -> keys[index] }) { _, item ->
-                        val card = Modifier.width(width).height(height)
+                    itemsIndexed(items, key = { index, _ -> keys[index] }) { index, item ->
+                        val card = Modifier.width(width).aspectRatio(1f).coverFlowTransform(rowState, index, editorial.reducedMotion, rtl)
                         val click = { onItemClick(item) }
                         val long = onItemLongPress?.let { { it(item) } }
                         if (stationFeature) StationTile(item, click, long, card, immersive = true, reducedBlur = editorial.reducedBlur)
                         else FeatureCard(item, click, long, card, featured = true, reducedBlur = editorial.reducedBlur)
                     }
                 }
+            }
+            items.getOrNull(centered)?.let { item ->
+                EditorialFlowCaption(item.title, localizeCardSubtitle(item.subtitle))
             }
         } else if (editorial != null) {
             EditorialCardRow(items, editorial, preferredWidth = EditorialLayout.maxMixWidth) { item, cardModifier ->
@@ -413,27 +432,13 @@ private fun FeatureCard(
 ) {
     val palette = rememberArtworkPalette(item.thumbnailUrl, artPx = HEADER_ART_PX)
     if (featured) {
-        BoxWithConstraints(modifier.clip(RectangleShape).background(palette.wash)
+        Box(modifier.clip(RoundedCornerShape(FEATURE_CORNER)).background(palette.elevated)
+            .semantics { contentDescription = item.title }
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress).contextClick(onLongPress)) {
-            val artSize = minOf(maxWidth * .84f, maxHeight * .65f)
-            AsyncImage(
-                model = if (reducedBlur) item.thumbnailUrl.artworkAt(HEADER_ART_PX) else rememberBlurredBackdrop(item.thumbnailUrl.artworkAt(HEADER_ART_PX)),
-                contentDescription = null, contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                0f to Color.Black.copy(alpha = .20f), .55f to Color.Black.copy(alpha = .30f), 1f to Color.Black.copy(alpha = .88f),
-            )))
             AsyncImage(
                 model = item.thumbnailUrl.artworkAt(HEADER_ART_PX), contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = 16.dp).size(artSize)
-                    .clip(RoundedCornerShape(FEATURE_CORNER)).background(MaterialTheme.colorScheme.surfaceVariant),
+                contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize(),
             )
-            Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(24.dp)) {
-                Text(item.title, style = MaterialTheme.typography.headlineMedium, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(localizeCardSubtitle(item.subtitle), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = .86f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
         }
         return
     }

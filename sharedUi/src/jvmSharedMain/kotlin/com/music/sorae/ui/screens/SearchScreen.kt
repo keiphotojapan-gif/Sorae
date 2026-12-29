@@ -1,5 +1,12 @@
 package com.music.sorae.ui.screens
 
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
+import com.music.sorae.ui.theme.rememberArtworkPalette
+import com.music.sorae.ui.theme.ArtworkPalette
+
 import com.music.sorae.ui.components.trackArtSize
 import androidx.compose.ui.layout.ContentScale
 import com.music.sorae.data.model.toSong
@@ -178,6 +185,7 @@ fun SearchScreen(
      */
     sourceSwitcher: (@Composable () -> Unit)? = null,
     editorial: EditorialPresentation? = null,
+    onPageColorChanged: (Color?) -> Unit = {},
 ) {
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -216,24 +224,20 @@ fun SearchScreen(
             if (!loadingMore && total > 0 && lastVisible >= total - 4) onLoadMore()
         }
     }
-    // The same genuine promoted result drives the background and foreground.
-    // Do not show previous-result artwork while the user types or changes source.
-    val ambientArtwork = if (editorial != null && !suggesting && !searchingLibrary &&
-        !searchingAddons && filter == SearchFilter.ALL && results is UiState.Success) {
-        val promoted = results.data.filterIsInstance<SearchResult.TopTrack>().firstOrNull()
-        promoted?.song?.thumbnailUrl ?: if (promoted == null)
-            (results.data.firstOrNull() as? SearchResult.Browse)?.item?.thumbnailUrl else null
-    } else null
-    val ambientVisible by remember(listState) { derivedStateOf {
-        listState.firstVisibleItemIndex == 0
-    } }
-    val resultSurface = MaterialTheme.colorScheme.background
-    Box(modifier = modifier.fillMaxSize().background(resultSurface)) {
-    if (editorial != null) EditorialAmbientArtwork(
-        artwork = ambientArtwork,
-        visible = ambientVisible,
-        presentation = editorial,
-    )
+    // Use the artist detail page's wash and contrast-corrected text colors
+    // throughout committed All results, not just behind the top card.
+    val promotedRows = if (editorial != null && !suggesting && !searchingLibrary &&
+        !searchingAddons && filter == SearchFilter.ALL && results is UiState.Success) results.data else emptyList()
+    val promotedTrack = promotedRows.filterIsInstance<SearchResult.TopTrack>().firstOrNull()
+    val promotedBrowse = if (promotedTrack == null) promotedRows.firstOrNull() as? SearchResult.Browse else null
+    val ambientArtwork = promotedTrack?.song?.thumbnailUrl ?: promotedBrowse?.item?.thumbnailUrl
+    val pagePalette = rememberArtworkPalette(ambientArtwork, artPx = com.music.sorae.data.model.HEADER_ART_PX)
+    val immersive = editorial != null && (promotedTrack != null || promotedBrowse != null)
+    val resultSurface = if (immersive) pagePalette.wash else MaterialTheme.colorScheme.background
+    SideEffect { onPageColorChanged(resultSurface.takeIf { immersive }) }
+    EditorialArtworkTheme(pagePalette, immersive) {
+    BoxWithConstraints(modifier.fillMaxSize().background(resultSurface)) {
+    val heroHeight = minOf(maxWidth * .86f, maxHeight * .48f).coerceAtLeast(1.dp)
     Column(modifier = Modifier.fillMaxSize()) {
         // Search field and filter tabs stay fixed at the top, outside the
         // scrolling list, so they're always reachable rather than scrolling
@@ -385,9 +389,13 @@ fun SearchScreen(
                                 item = featuredBrowse.item,
                                 onClick = { onBrowseClick(featuredBrowse.item) },
                                 onLongPress = onBrowseLongPress?.let { { it(featuredBrowse.item) } },
+                                palette = pagePalette,
+                                heroHeight = heroHeight,
                             )
                         }
                     }
+                    // The promoted item is shown exactly once; filtered and
+                    // ordinary rows keep the upstream result order.
                     val sectionRows = if (featuredBrowse != null) results.data.drop(1) else results.data
                     searchSections(sectionRows, filter).forEach { section ->
                         section.title?.let { title ->
@@ -417,8 +425,8 @@ fun SearchScreen(
                                 }
                             },
                         ) { index, row ->
-                            // The feature can show the ambient artwork, but ordinary
-                            // rows and their dividers belong to one opaque surface.
+                            // Keep every heading, row and divider on the same
+                            // artist-derived surface, including the tail.
                             Column(Modifier.fillMaxWidth().background(resultSurface)) {
                             when (row) {
                                 is SearchResult.TopTrack -> Unit
@@ -459,6 +467,7 @@ fun SearchScreen(
                 }
             }
         }
+    }
     }
     }
 }
@@ -683,51 +692,58 @@ private fun FeaturedBrowseCard(
     item: BrowseItem,
     onClick: () -> Unit,
     onLongPress: (() -> Unit)?,
+    palette: ArtworkPalette,
+    heroHeight: Dp,
 ) {
-    val shape = if (item.type == BrowseType.ARTIST) CircleShape else RoundedCornerShape(8.dp)
+    val isArtist = item.type == BrowseType.ARTIST
     Column(
         Modifier.fillMaxWidth()
-            .padding(horizontal = PAGE_GUTTER, vertical = 12.dp)
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
             text = stringResource(Res.string.editorial_top_result),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.labelLarge, color = palette.onBackground,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER, vertical = 12.dp),
         )
-        Spacer(Modifier.height(EditorialLayout.gap))
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val artWidth = EditorialLayout.featureWidth(maxWidth)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(EditorialLayout.gap),
-            ) {
+        if (isArtist) {
+            // Same edge-to-edge hero and eased foot mask as DetailScreen's
+            // artist page; the last pixel is exactly the list's wash.
+            Box(Modifier.fillMaxWidth().height(heroHeight)) {
                 AsyncImage(
                     model = item.thumbnailUrl.artworkAt(com.music.sorae.data.model.HEADER_ART_PX),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(artWidth)
-                        .clip(shape)
-                        .thumbnailBorder(shape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                    contentDescription = null, contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().background(palette.elevated),
                 )
-                Column(Modifier.weight(1f)) {
-                    Text(item.title, style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        maxLines = 3, overflow = TextOverflow.Ellipsis)
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        item.subtitle.ifBlank { item.type.name.lowercase(Locale.ROOT).replaceFirstChar { it.uppercase(Locale.ROOT) } },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                    .45f to Color.Transparent,
+                    .65f to palette.wash.copy(alpha = .30f),
+                    .82f to palette.wash.copy(alpha = .72f),
+                    .94f to palette.wash.copy(alpha = .95f),
+                    1f to palette.wash,
+                )))
             }
+        } else {
+            AsyncImage(
+                model = item.thumbnailUrl.artworkAt(com.music.sorae.data.model.HEADER_ART_PX),
+                contentDescription = null, contentScale = ContentScale.Fit,
+                modifier = Modifier.size(minOf(heroHeight, 280.dp)).clip(RoundedCornerShape(12.dp)).background(palette.elevated),
+            )
         }
+        Text(
+            item.title, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold,
+            color = palette.onBackground, maxLines = 3, overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER),
+        )
+        Text(
+            item.subtitle.ifBlank { item.type.name.lowercase(Locale.ROOT).replaceFirstChar { it.uppercase(Locale.ROOT) } },
+            style = MaterialTheme.typography.bodyMedium, color = palette.onBackgroundVariant,
+            maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
+        )
+        Spacer(Modifier.height(8.dp))
     }
 }
 

@@ -99,6 +99,20 @@ class EditorialLayoutTest {
         assertEquals(0.dp, EditorialLayout.featureHeight(0.dp, 60.dp, 140.dp))
     }
 
+    @Test fun coverFlowCentersEndItemsAndLeavesNeighborRoom() {
+        for (width in listOf(320, 360, 412, 600, 1000)) {
+            val cover = EditorialLayout.flowCoverSize(width.dp, 500.dp, 5)
+            val inset = EditorialLayout.flowInset(width.dp, cover)
+            assertTrue(cover > 0.dp && cover <= 420.dp)
+            assertEquals(width.toFloat(), (cover + inset * 2).value, .01f)
+            assertTrue(inset > 6.dp)
+        }
+        assertEquals(0f, EditorialLayout.flowProgress(100f, 100f, 50f), .001f)
+        assertEquals(-1f, EditorialLayout.flowProgress(0f, 100f, 50f), .001f)
+        assertEquals(1f, EditorialLayout.flowProgress(200f, 100f, 50f), .001f)
+        assertEquals(.5f, EditorialLayout.flowProgress(125f, 100f, 50f), .001f)
+    }
+
     @Test fun compactShelvesNeverAcquireFeatureSnap() {
         assertTrue(EditorialLayout.isSnapFeature(EditorialLayout.chapterKey("top-picks")))
         assertTrue(EditorialLayout.isSnapFeature(EditorialLayout.chapterKey("radio:personal")))

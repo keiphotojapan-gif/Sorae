@@ -1,5 +1,8 @@
 package com.music.sorae.ui.screens
 
+import com.music.sorae.ui.theme.rememberArtworkPalette
+import androidx.compose.runtime.SideEffect
+
 import com.music.sorae.ui.components.trackArtSize
 import com.music.sorae.ui.components.contextClick
 import com.music.sorae.ui.AppUi
@@ -209,6 +212,7 @@ fun HomeScreen(
     onSantaCapTap: (() -> Unit)? = null,
     intelligenceEntry: (@Composable () -> Unit)? = null,
     editorial: EditorialPresentation? = null,
+    onPageColorChanged: (Color?) -> Unit = {},
 ) {
     // Read once: the season does not turn over while Home is on screen.
     val holiday = remember { isHolidaySeason() }
@@ -237,6 +241,11 @@ fun HomeScreen(
         }
     } }
     val onFeatureArtwork: (String?) -> Unit = { ambientArtwork = it }
+    val activeArt = ambientArtwork.takeIf { editorial != null && feedReady && ambientVisible && !chipFeed &&
+        onTopPickClick != null && homeLayout.isVisible(HomeLayout.TOP_PICKS) }
+    val pagePalette = rememberArtworkPalette(activeArt)
+    SideEffect { onPageColorChanged(pagePalette.wash.takeIf { editorial != null }) }
+    EditorialArtworkTheme(pagePalette, editorial != null) {
     CompositionLocalProvider(
         LocalArtworkMotion provides (artworkMotion && feedReady),
         LocalArtworkImages provides feedReady,
@@ -245,15 +254,14 @@ fun HomeScreen(
     // LocalArtworkScrolling for why that is asked rather than provided.
     PausedWhileScrolling(listState) {
 
-    BoxWithConstraints(modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier.fillMaxSize().then(if (editorial != null) Modifier.background(pagePalette.wash) else Modifier)) {
     val featureHeight = if (editorial != null) EditorialLayout.featureHeight(
         maxHeight, contentPadding.calculateTopPadding(), contentPadding.calculateBottomPadding(),
     ) else 0.dp
     CompositionLocalProvider(LocalEditorialFeatureHeight provides featureHeight) {
     if (editorial != null) EditorialAmbientArtwork(
-        artwork = ambientArtwork.takeIf { feedReady && !chipFeed },
-        visible = feedReady && ambientVisible && !chipFeed && onTopPickClick != null &&
-            homeLayout.isVisible(HomeLayout.TOP_PICKS),
+        artwork = activeArt,
+        visible = activeArt != null,
         presentation = editorial,
         immersive = true,
     )
@@ -367,6 +375,7 @@ fun HomeScreen(
     }
     }
 
+    }
     }
     }
 

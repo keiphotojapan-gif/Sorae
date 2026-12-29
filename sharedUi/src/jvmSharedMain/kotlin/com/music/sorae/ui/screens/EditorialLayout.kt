@@ -1,5 +1,15 @@
 package com.music.sorae.ui.screens
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.lazy.LazyListLayoutInfo
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.zIndex
+import com.music.sorae.ui.theme.ArtworkPalette
+import androidx.compose.ui.unit.LayoutDirection
+
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -131,6 +141,16 @@ internal object EditorialLayout {
         if (viewport <= 0.dp || !viewport.value.isFinite()) 0.dp
         else (viewport - top - bottom - 48.dp).coerceAtLeast(220.dp)
 
+    // Symmetric inset centers the first and last items too. Card size is
+    // independent of the outer viewport and leaves neighboring sleeves visible.
+    fun flowCoverSize(width: Dp, height: Dp, count: Int): Dp =
+        minOf(width * (if (count == 1) .78f else .70f), height * .60f, 420.dp).coerceAtLeast(1.dp)
+
+    fun flowInset(width: Dp, cover: Dp): Dp = ((width - cover) / 2).coerceAtLeast(0.dp)
+
+    fun flowProgress(center: Float, viewportCenter: Float, stride: Float): Float =
+        ((center - viewportCenter) / stride.coerceAtLeast(1f)).coerceIn(-1f, 1f)
+
     fun isSnapFeature(key: Any): Boolean {
         val value = key as? String ?: return false
         return value == chapterKey("top-picks") || value == chapterKey("radio:personal") ||
@@ -243,6 +263,79 @@ internal fun EditorialCardRow(
     }
 }
 
+/** Center is measured against the actual LazyRow viewport including content padding. */
+internal fun centeredFlowIndex(layout: LazyListLayoutInfo): Int? {
+    val center = (layout.viewportStartOffset + layout.viewportEndOffset) / 2f
+    return layout.visibleItemsInfo.minByOrNull { abs(it.offset + it.size / 2f - center) }?.index
+}
+
+/** Draw-pass transform: scrolling never remeasures artwork or starts a new animation. */
+internal fun Modifier.coverFlowTransform(state: LazyListState, index: Int, reducedMotion: Boolean, rtl: Boolean): Modifier =
+    graphicsLayer {
+        if (!reducedMotion) {
+            val layout = state.layoutInfo
+            val item = layout.visibleItemsInfo.firstOrNull { it.index == index }
+            if (item != null) {
+                val center = (layout.viewportStartOffset + layout.viewportEndOffset) / 2f
+                val signed = EditorialLayout.flowProgress(item.offset + item.size / 2f, center, item.size.toFloat())
+                val direction = if (rtl) -signed else signed
+                val distance = abs(signed)
+                rotationY = -direction * 48f
+                scaleX = 1f - distance * .16f
+                scaleY = scaleX
+                cameraDistance = 16f * density
+                transformOrigin = TransformOrigin(if (direction > 0f) 0f else 1f, .5f)
+                alpha = 1f - distance * .22f
+            }
+        }
+    }
+
+/** Shared, centered caption with stable line reservations for every sleeve. */
+@Composable
+internal fun EditorialFlowCaption(
+    title: String,
+    subtitle: String,
+    eyebrow: String = "",
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        if (eyebrow.isNotEmpty()) Text(
+            eyebrow, style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+        )
+        Text(
+            title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onBackground, minLines = 2, maxLines = 2,
+            overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+        )
+        Text(
+            subtitle, style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, minLines = 2, maxLines = 2,
+            overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/** The very same artist-page palette is applied to existing row components. */
+@Composable
+internal fun EditorialArtworkTheme(palette: ArtworkPalette, enabled: Boolean, content: @Composable () -> Unit) {
+    if (!enabled) { content(); return }
+    val scheme = MaterialTheme.colorScheme
+    MaterialTheme(
+        colorScheme = scheme.copy(
+            background = palette.wash, onBackground = palette.onBackground,
+            surface = palette.wash, onSurface = palette.onBackground,
+            surfaceVariant = palette.elevated, onSurfaceVariant = palette.onBackgroundVariant,
+            outline = palette.divider,
+        ),
+        content = content,
+    )
+}
+
 /**
  * Artwork bleeds behind the viewport, not into a bigger measured card.
  * Only the existing artwork and existing theme background participate.
@@ -295,11 +388,11 @@ internal fun EditorialAmbientArtwork(
                     Box(
                         Modifier.fillMaxSize().background(
                             Brush.verticalGradient(
-                                0f to background.copy(alpha = if (immersive) .58f else .84f),
-                                .35f to background.copy(alpha = if (immersive) .48f else .72f),
-                                .64f to background.copy(alpha = if (immersive) .72f else .90f),
-                                .85f to background.copy(alpha = if (immersive) .85f else 1f),
-                                1f to background.copy(alpha = if (immersive) .94f else 1f),
+                                0f to background.copy(alpha = .86f),
+                                .35f to background.copy(alpha = if (immersive) .76f else .82f),
+                                .64f to background.copy(alpha = .88f),
+                                .85f to background.copy(alpha = .96f),
+                                1f to background,
                             ),
                         ),
                     )
