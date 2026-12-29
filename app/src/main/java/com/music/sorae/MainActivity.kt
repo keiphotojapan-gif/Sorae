@@ -2714,8 +2714,9 @@ private fun SoraeApp(
     val replayPageOpen = replayEntryId != null || replayStory != null || showReplayShare
     val (replay, setReplayPeriod) = rememberReplayState(replayOpen, replayPageOpen)
     val socialReplay = replay.summary?.takeUnless { it.isEmpty }?.let { summary ->
-        "Replay · " + (summary.totalMs / 60_000).toString() + " 分" +
-            (summary.songs.firstOrNull()?.song?.title?.let { " · Top: " + it } ?: "")
+        summary.cards(context).firstOrNull()?.let { card ->
+            listOf(card.label, card.value, card.detail.orEmpty()).joinToString("\n")
+        }
     }
     val socialJamCode = partyState.code?.takeIf { ListenTogether.activePartyServerBase() == ListenTogether.defaultServer }
     val openSocialJam: () -> Unit = { navigator.pushAll(AppRoute.Settings, AppRoute.ListenTogether) }
@@ -4446,7 +4447,7 @@ private fun SoraeApp(
                                     onQueryChange = { if (searchPeople) socialQuery = it else viewModel.onQueryChange(it) },
                                     onSubmit = { if (!searchPeople) viewModel.submitSearch() },
                                     focusRequester = searchFieldFocus,
-                                    placeholder = org.jetbrains.compose.resources.stringResource(
+                                    placeholder = if (searchPeople) "Sorae ID・名前を検索" else org.jetbrains.compose.resources.stringResource(
                                         if (searchSource == SearchSource.LIBRARY) {
                                             SharedRes.string.search_library_hint
                                         } else if (searchSource == SearchSource.ADDONS) {
@@ -4713,8 +4714,8 @@ private fun SoraeApp(
                     if (selectedTab == TAB_SEARCH && route == null && detail == null && selectedMoodGenre == null) {
                         SearchGlassControls(
                             showSources = (if (searchPeople) socialQuery else query).isEmpty(),
-                            showFilters = searchPeople || (query.isNotBlank() &&
-                                searchSource != SearchSource.LIBRARY && searchSource != SearchSource.ADDONS),
+                            showFilters = if (searchPeople) socialQuery.isNotBlank() else
+                                (query.isNotBlank() && searchSource != SearchSource.LIBRARY && searchSource != SearchSource.ADDONS),
                             sourceOptions = listOf(stringResource(R.string.search_source_youtube),
                                 stringResource(R.string.library), stringResource(R.string.search_source_addons), "ユーザー"),
                             selectedSource = if (searchPeople) SearchSource.entries.size else searchSource.ordinal,

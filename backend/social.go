@@ -112,7 +112,10 @@ func (s *socialServer) save() error {
  dir:=filepath.Dir(s.path)
  if e:=os.MkdirAll(dir,0700);e!=nil{return e}
  f,e:=os.CreateTemp(dir,".social-");if e!=nil{return e};defer os.Remove(f.Name())
- if e=f.Chmod(0600);e==nil{e=json.NewEncoder(f).Encode(s.disk)}
+ if e=f.Chmod(0600);e==nil{
+  data,err:=json.Marshal(s.disk)
+  if err!=nil{e=err}else if len(data)>63<<20{e=errors.New("social store capacity")}else{_,e=f.Write(data)}
+ }
  if e==nil{e=f.Sync()};ce:=f.Close();if e==nil{e=ce};if e!=nil{return e}
  return os.Rename(f.Name(),s.path)
 }
@@ -163,7 +166,7 @@ func (s *socialServer) handle(w http.ResponseWriter,r *http.Request){
  // Rollback on a failed mutation; the committed file remains authoritative.
  var before []byte
  snapshot:=func(){if before==nil{before,_=json.Marshal(s.disk)}}
- commit:=func(v any){if err:=s.save();err!=nil{_ = json.Unmarshal(before,&s.disk); // maps must be replaced, not merged
+ commit:=func(v any){if err:=s.save();err!=nil{// maps must be replaced, not merged
    fresh:=emptySocialDisk();_ = json.Unmarshal(before,&fresh);s.disk=fresh
    socialError(w,503,"storage_unavailable");return};socialJSON(w,200,v)}
  if in.Action=="login"{
@@ -182,6 +185,7 @@ func (s *socialServer) handle(w http.ResponseWriter,r *http.Request){
   s.disk.Sessions[socialHash(token)]=socialSession{id,time.Now().Add(socialSessionLifetime).Unix()}
   commit(map[string]any{"token":token,"me":s.disk.Profiles[id]});return
  }
+ if !strings.HasPrefix(r.Header.Get("Authorization"),"Bearer "){socialError(w,401,"sign_in_required");return}
  auth:=strings.TrimPrefix(r.Header.Get("Authorization"),"Bearer ")
  session,ok:=s.disk.Sessions[socialHash(auth)]
  if !ok||session.Expires<=time.Now().Unix(){socialError(w,401,"sign_in_required");return}

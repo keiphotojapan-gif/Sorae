@@ -32,6 +32,10 @@ jobs:
           HOST: ${{ secrets.ORACLE_HOST }}
           KNOWN_HOSTS: ${{ secrets.ORACLE_KNOWN_HOSTS }}
         run: |
+          if [ -z "$HOST" ] || [ -z "$KEY" ] || [ -z "$KNOWN_HOSTS" ]; then
+            echo "::error::Deployment requires ORACLE_HOST, ORACLE_DEPLOY_KEY and ORACLE_KNOWN_HOSTS repository secrets."
+            exit 1
+          fi
           install -m 700 -d ~/.ssh
           printf '%s\n' "$KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts

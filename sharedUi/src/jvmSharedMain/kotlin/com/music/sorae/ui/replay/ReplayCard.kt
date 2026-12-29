@@ -101,7 +101,7 @@ fun ReplayCreditCard(
     holder: String,
     /** `MM/YY`, or null when there is nothing to date it from. */
     memberSince: String?,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val palette = rememberArtworkColors(artworkUrl)
@@ -111,7 +111,7 @@ fun ReplayCreditCard(
             .shadow(16.dp, CardShape, clip = false)
             .clip(CardShape)
             .contentGlassRim(CardShape)
-            .clickable(onClick = onClick),
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         live = true,
         artwork = {
         MeshGradientBackground(

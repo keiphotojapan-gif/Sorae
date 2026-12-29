@@ -108,7 +108,7 @@ internal fun SocialScreen(
             else -> { selected = null; person = null; blend = null }
         }
     }
-    BackHandler(enabled = selected != null || edit || list != null || conversation, onBack = ::back)
+    BackHandler(enabled = active && (selected != null || edit || list != null || conversation), onBack = ::back)
     val google = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { response ->
         perform {
             val token = GoogleSignIn.getSignedInAccountFromIntent(response.data)
@@ -261,9 +261,14 @@ internal fun SocialScreen(
                                 "track" -> message.optJSONObject("track")?.let { track ->
                                     SocialTrackRow(track, { track.socialSong()?.let { onPlay(listOf(it), 0) } })
                                 }
-                                "replay" -> ReplayCreditCard(label = "Replay", value = message.optString("text"),
-                                    detail = null, artworkUrl = null, holder = if (mine) me.optString("name") else person!!.optString("name"),
-                                    memberSince = null, onClick = {})
+                                "replay" -> {
+                                    val parts = message.optString("text").split("\n", limit = 3)
+                                    ReplayCreditCard(label = if (parts.size > 1) parts[0] else "Replay", value = parts.getOrNull(1) ?: parts[0],
+                                        detail = parts.getOrNull(2), artworkUrl = null,
+                                        holder = if (mine) me.optString("name") else person!!.optString("name"),
+                                        memberSince = null, onClick = null)
+                                    Text(message.optString("text"), style = MaterialTheme.typography.bodyMedium)
+                                }
                                 "jam" -> SocialButton("Listen Togetherに参加") { onJoin(message.optString("ref")) }
                                 "playlist" -> SocialButton("共同プレイリストを開く") {
                                     perform { list = client.call("playlist", JSONObject().put("ref", message.optString("ref"))).getJSONObject("playlist") }
@@ -290,9 +295,9 @@ internal fun SocialScreen(
                     item {
                         ProfileHeader(person!!.optString("name"), person!!.optString("handle"), profile)
                         SocialPanel {
-                            val relation = person!!.optString("relation")
-                            SocialButton(when (relation) { "approved" -> "フォロー中・解除"; "pending" -> "承認待ち・取り消し"; else -> "フォローする" }, enabled = !busy) {
-                                relation(if (relation.isEmpty()) "follow" else "unfollow", target)
+                            val relationState = person!!.optString("relation")
+                            SocialButton(when (relationState) { "approved" -> "フォロー中・解除"; "pending" -> "承認待ち・取り消し"; else -> "フォローする" }, enabled = !busy) {
+                                relation(if (relationState.isEmpty()) "follow" else "unfollow", target)
                             }
                             if (person!!.optBoolean("mutual")) {
                                 SocialButton("メッセージ") { conversation = true }
