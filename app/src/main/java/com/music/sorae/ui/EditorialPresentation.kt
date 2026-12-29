@@ -19,6 +19,7 @@ fun rememberEditorialPresentation(
     foreground: Boolean,
     recommendations: List<TopPick>?,
     reducedMotion: Boolean,
+    reducedBlur: Boolean,
 ): EditorialPresentation {
     val history by produceState(EditorialTaste(), tab, foreground) {
         if (!foreground) return@produceState
@@ -31,12 +32,13 @@ fun rememberEditorialPresentation(
             value = EditorialTaste()
         }
     }
-    return remember(history, recommendations, reducedMotion) {
-        EditorialPresentation(
-            taste = history.copy(moodParams = recommendations.orEmpty()
-                .mapNotNull { it.mood?.params }.toSet()),
-            reducedMotion = reducedMotion,
-        )
+    // Do not reorder a visible grid when a history read or recommendation
+    // request completes mid-scroll. Refresh the ranking on the next visit.
+    val visitTaste = remember(tab, foreground) {
+        history.copy(moodParams = recommendations.orEmpty().mapNotNull { it.mood?.params }.toSet())
+    }
+    return remember(visitTaste, reducedMotion, reducedBlur) {
+        EditorialPresentation(visitTaste, reducedMotion, reducedBlur)
     }
 }
 

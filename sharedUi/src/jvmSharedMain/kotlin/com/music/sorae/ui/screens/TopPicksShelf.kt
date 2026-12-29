@@ -47,6 +47,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.foundation.gestures.ScrollableDefaults
+import androidx.compose.foundation.gestures.snapping.SnapPosition
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -148,6 +151,7 @@ private val TopPickShape = RoundedCornerShape(12.dp)
 
 private fun topPickWidth(available: Dp): Dp = minOf(available * TOP_PICK_FRACTION, TOP_PICK_MAX_WIDTH)
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun TopPicksShelf(
     picks: List<TopPick>,
@@ -157,6 +161,7 @@ internal fun TopPicksShelf(
     onClick: (TopPick, String) -> Unit,
     onLongPress: ((TopPick) -> Unit)?,
     editorial: EditorialPresentation? = null,
+    onArtworkChanged: (String?) -> Unit = {},
 ) {
     val rowState = rememberLazyListState()
     // Which cards turned out to have a clip, by index, and which one plays.
@@ -168,6 +173,20 @@ internal fun TopPicksShelf(
         snapshotFlow { rowState.isScrollInProgress to clipOwner(rowState.layoutInfo, hasClip) }
             .collect { (scrolling, next) -> if (!scrolling) owner = next }
     }
+    val artworkCallback by rememberUpdatedState(onArtworkChanged)
+    LaunchedEffect(rowState, picks, editorial != null) {
+        if (editorial != null) snapshotFlow {
+            if (rowState.isScrollInProgress) null
+            else rowState.layoutInfo.let { layout ->
+                layout.visibleItemsInfo.maxByOrNull { item ->
+                    minOf(item.offset + item.size, layout.viewportEndOffset) -
+                        maxOf(item.offset, layout.viewportStartOffset)
+                }?.index
+            }
+        }.collect { index ->
+            if (index != null) artworkCallback(picks.getOrNull(index)?.images?.firstOrNull())
+        }
+    }
     Column(Modifier.padding(bottom = if (editorial != null) EditorialLayout.sectionGap else 26.dp)) {
         SectionHeader(stringResource(Res.string.top_picks_for_you), large = true)
         BoxWithConstraints {
@@ -177,6 +196,8 @@ internal fun TopPicksShelf(
                     contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                     state = rowState,
+                    flingBehavior = if (editorial?.reducedMotion == true) ScrollableDefaults.flingBehavior()
+                        else rememberSnapFlingBehavior(rowState, snapPosition = if (editorial != null) SnapPosition.Start else SnapPosition.Center),
                 ) {
                     itemsIndexed(picks, key = { index, pick -> "$index:${pick.kind}:${pick.title}" }) { index, pick ->
                         CompositionLocalProvider(

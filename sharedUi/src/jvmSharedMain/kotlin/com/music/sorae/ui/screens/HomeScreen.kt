@@ -52,6 +52,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -228,6 +230,13 @@ fun HomeScreen(
     LaunchedEffect(refreshing) { if (refreshing) moodSeed = Random.nextInt() }
     // Top Picks' pictures and motion wait for the feed — see LocalArtworkImages.
     val feedReady = state !is UiState.Loading
+    var ambientArtwork by remember(topPicks) { mutableStateOf(topPicks?.firstOrNull()?.images?.firstOrNull()) }
+    val ambientVisible by remember(listState) { derivedStateOf {
+        listState.firstVisibleItemIndex <= 1 || listState.layoutInfo.visibleItemsInfo.any {
+            it.key == EditorialLayout.chapterKey("top-picks")
+        }
+    } }
+    val onFeatureArtwork: (String?) -> Unit = { ambientArtwork = it }
     CompositionLocalProvider(
         LocalArtworkMotion provides (artworkMotion && feedReady),
         LocalArtworkImages provides feedReady,
@@ -236,7 +245,13 @@ fun HomeScreen(
     // LocalArtworkScrolling for why that is asked rather than provided.
     PausedWhileScrolling(listState) {
 
-    Box(modifier) {
+    Box(modifier.fillMaxSize()) {
+    if (editorial != null) EditorialAmbientArtwork(
+        artwork = ambientArtwork.takeIf { feedReady && !chipFeed },
+        visible = feedReady && ambientVisible && !chipFeed && onTopPickClick != null &&
+            homeLayout.isVisible(HomeLayout.TOP_PICKS),
+        presentation = editorial,
+    )
     PullToRefresh(
         refreshing = refreshing,
         onRefresh = onRefresh,
@@ -291,6 +306,7 @@ fun HomeScreen(
                             onClick = onTopPickClick,
                             onLongPress = onTopPickLongPress,
                             editorial = editorial,
+                            onArtworkChanged = onFeatureArtwork,
                         )
                     }
                     topPicks == null && topPicksLoading -> topPicksSkeleton(editorial)
@@ -334,6 +350,7 @@ fun HomeScreen(
                         // A chip's feed is YouTube's page, not the listener's Home.
                         speedDialGrid = speedDialOn && !chipFeed,
                         editorial = editorial,
+                        onFeatureArtwork = onFeatureArtwork,
                     )
                     if (loadingMore) feedMoreSkeleton()
                 }
@@ -453,6 +470,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeRows(
     isPlaying: Boolean,
     speedDialGrid: Boolean,
     editorial: EditorialPresentation?,
+    onFeatureArtwork: (String?) -> Unit,
 ) {
     val speedDialKey = if (speedDialGrid) {
         shelves.firstOrNull { isSpeedDialSource(it.title) && it.items.isNotEmpty() }
@@ -489,6 +507,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeRows(
                         onClick = onTopPickClick!!,
                         onLongPress = onTopPickLongPress,
                         editorial = editorial,
+                        onArtworkChanged = onFeatureArtwork,
                     )
                 }
                 topPicks == null && topPicksLoading -> topPicksSkeleton(editorial)
@@ -1078,9 +1097,9 @@ internal fun Shelf(
         SectionHeader(shelf.title, shelf.subtitle, large = largeHeader, consistentSize = consistentLayout)
         val isCurrentItem = shelf.items.playingItemMatcher(currentSong)
         if (editorial != null && leadingCard == null && shelf.layout == ShelfLayout.CARDS) {
-            // The upstream shelf order is already recommended; keep every item,
-            // the original source label, and the user's customized shelf order.
-            EditorialPages(shelf.items) { item, featured, modifier ->
+            // Ordinary shelves keep a fixed tile geometry and the upstream
+            // recommendation order, source labels and custom section order.
+            EditorialCardRow(shelf.items, editorial) { item, modifier ->
                 ShelfCard(
                     item = item,
                     onClick = { onItemClick(item) },
@@ -1088,7 +1107,6 @@ internal fun Shelf(
                     modifier = modifier,
                     isCurrent = isCurrentItem(item),
                     isPlaying = isCurrentItem(item) && isPlaying,
-                    featured = featured,
                 )
             }
         } else ShelfRow(

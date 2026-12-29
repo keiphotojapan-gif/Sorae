@@ -955,6 +955,7 @@ private fun SoraeApp(
         foreground = appForeground,
         recommendations = topPicks,
         reducedMotion = reducePlayerMotion,
+        reducedBlur = reduceDynamicBlur,
     )
 
     // The top bar's icon is the quiet, always-there nudge; this is the

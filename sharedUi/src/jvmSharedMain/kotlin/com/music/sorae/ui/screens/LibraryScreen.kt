@@ -122,12 +122,13 @@ fun LibraryScreen(
 ) {
     val pinnedPlaylists by AppUi.host.pinnedPlaylists.collectAsStateWithLifecycle()
     val onDevice = stringResource(Res.string.on_device)
-    // Feature a real saved album/playlist collection before the management
-    // modules. All other collections keep their original route and order.
-    val featuredShelf = remember(editorial, state, signedIn) {
+    // Never promote the auto-generated Liked Music playlist, or an
+    // arbitrary collection without positive listening evidence.
+    val featuredShelf = remember(editorial?.taste, state, signedIn) {
         if (editorial == null || !signedIn || state !is UiState.Success) null
-        else state.data.shelves.filter {
-            it.items.isNotEmpty() && (it.title.equals("Albums", ignoreCase = true) || it.title == PLAYLISTS)
+        else state.data.shelves.filter { shelf ->
+            EditorialLayout.isAlbumShelf(shelf.title) &&
+                shelf.items.any { EditorialLayout.isFeatureAlbum(shelf.title, editorial.taste.score(it)) }
         }.maxByOrNull { shelf -> shelf.items.maxOf { editorial.taste.score(it) } }
     }
     PullToRefresh(
@@ -157,27 +158,13 @@ fun LibraryScreen(
             }
             if (featuredShelf != null) {
                 item(key = EditorialLayout.chapterKey("library:${featuredShelf.title}")) {
-                    if (featuredShelf.title == PLAYLISTS) {
-                        val pinnedFirst = featuredShelf.pinnedFirst(pinnedPlaylists)
-                        PlaylistShelf(
-                            shelf = pinnedFirst,
-                            onItemClick = onShelfItemClick,
-                            onItemLongPress = onShelfItemLongPress,
-                            onNewPlaylist = onNewPlaylist,
-                            onImportSpotifyPlaylist = onImportSpotifyPlaylist,
-                            onShowAll = { onShowAll(pinnedFirst) },
-                            pinnedPlaylists = pinnedPlaylists,
-                            editorial = editorial,
-                        )
-                    } else {
-                        LibraryGridShelf(
-                            shelf = featuredShelf,
-                            onItemClick = onShelfItemClick,
-                            onItemLongPress = onShelfItemLongPress,
-                            onShowAll = { onShowAll(featuredShelf) },
-                            editorial = editorial,
-                        )
-                    }
+                    LibraryGridShelf(
+                        shelf = featuredShelf,
+                        onItemClick = onShelfItemClick,
+                        onItemLongPress = onShelfItemLongPress,
+                        onShowAll = { onShowAll(featuredShelf) },
+                        editorial = editorial,
+                    )
                 }
             }
             item(key = "replay") { replay() }
@@ -421,53 +408,38 @@ internal fun LibraryGridShelf(
     // emphasis changes, with explicit pins taking precedence over listening rank.
     val rankedItems = if (editorial != null) editorial.taste.rankShelf(shelf.items, pinnedPlaylists) else shelf.items
     val visibleItems = rankedItems.take((LIBRARY_ROW_MAX_ITEMS - extraCount).coerceAtLeast(0))
-    val cardKeys = remember(visibleItems) { shelfCardKeys(visibleItems) }
-    Column(Modifier.padding(bottom = if (editorial != null) EditorialLayout.sectionGap else PrimaryTabLayout.sectionBottom)) {
+    val (spotlight, rowItems) = EditorialLayout.albumPreview(shelf.title, visibleItems, editorial?.taste)
+    val cardKeys = remember(rowItems) { shelfCardKeys(rowItems) }
+    Column(Modifier.padding(bottom = PrimaryTabLayout.sectionBottom)) {
         SectionHeader(
             title = shelf.title,
             subtitle = shelf.subtitle,
             onShowAll = onShowAll.takeIf { shelf.items.size + extraCount > LIBRARY_ROW_MAX_ITEMS },
             consistentSize = true,
         )
-        if (editorial != null && visibleItems.isNotEmpty()) {
-            EditorialPages(visibleItems) { item, featured, cardModifier ->
-                ShelfCard(
-                    item = item,
-                    onClick = { onItemClick(item) },
-                    onLongPress = { onItemLongPress(item) },
-                    modifier = cardModifier,
-                    isPinned = item.browseId != null && item.browseId in pinnedPlaylists,
-                    featured = featured,
-                )
-            }
-            // Creation and import remain reachable even in a full gallery.
-            if (leadingCard != null || trailingCard != null) {
-                ShelfRow(
-                    modifier = Modifier.padding(top = EditorialLayout.gap),
-                    contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-                    horizontalArrangement = Arrangement.spacedBy(LIBRARY_GRID_SPACING),
-                    flingBehavior = ScrollableDefaults.flingBehavior(),
-                ) {
-                    leadingCard?.let { card -> item(key = "leading") { card() } }
-                    trailingCard?.let { card -> item(key = "trailing") { card() } }
+        if (spotlight != null) {
+            EditorialAlbumSpotlight(spotlight,
+                onClick = { onItemClick(spotlight) },
+                onLongPress = { onItemLongPress(spotlight) })
+        }
+        if (rowItems.isNotEmpty() || leadingCard != null || trailingCard != null) {
+            ShelfRow(
+                contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+                horizontalArrangement = Arrangement.spacedBy(LIBRARY_GRID_SPACING),
+                flingBehavior = ScrollableDefaults.flingBehavior(),
+            ) {
+                leadingCard?.let { card -> item(key = "leading") { card() } }
+                items(rowItems.size, key = { cardKeys[it] }) { index ->
+                    val item = rowItems[index]
+                    ShelfCard(
+                        item = item,
+                        onClick = { onItemClick(item) },
+                        onLongPress = { onItemLongPress(item) },
+                        isPinned = item.browseId != null && item.browseId in pinnedPlaylists,
+                    )
                 }
+                trailingCard?.let { card -> item(key = "trailing") { card() } }
             }
-        } else ShelfRow(
-            contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-            horizontalArrangement = Arrangement.spacedBy(LIBRARY_GRID_SPACING),
-            flingBehavior = ScrollableDefaults.flingBehavior(),
-        ) {
-            leadingCard?.let { card -> item(key = "leading") { card() } }
-            items(visibleItems.size, key = { cardKeys[it] }) { index ->
-                val item = visibleItems[index]
-                ShelfCard(
-                    item = item,
-                    onClick = { onItemClick(item) },
-                    onLongPress = { onItemLongPress(item) },
-                    isPinned = item.browseId != null && item.browseId in pinnedPlaylists,
-                )
-            }
-            trailingCard?.let { card -> item(key = "trailing") { card() } }
         }
     }
 }

@@ -138,13 +138,10 @@ fun MixesScreen(
                         }
                         if (sections.stations.isNotEmpty()) {
                             item(key = if (editorial != null) EditorialLayout.chapterKey("radio:stations") else "stations") {
-                                if (editorial != null) {
-                                    EditorialPages(editorial.taste.rankShelf(sections.stations),
-                                        modifier = Modifier.padding(bottom = EditorialLayout.sectionGap)) { item, _, cardModifier ->
-                                        StationTile(item, { onItemClick(item) },
-                                            onItemLongPress?.let { { it(item) } }, cardModifier)
-                                    }
-                                } else StationGrid(sections.stations, onItemClick, onItemLongPress)
+                                StationGrid(
+                                    editorial?.taste?.rankShelf(sections.stations) ?: sections.stations,
+                                    onItemClick, onItemLongPress,
+                                )
                             }
                         }
                         if (editorial == null && sections.yours.isNotEmpty()) {
@@ -310,13 +307,12 @@ private fun FeatureCarousel(
     Column(Modifier.padding(bottom = if (editorial != null) EditorialLayout.sectionGap else PrimaryTabLayout.sectionBottom)) {
         SectionHeader(title, consistentSize = true)
         if (editorial != null) {
-            EditorialPages(items) { item, featured, cardModifier ->
+            EditorialCardRow(items, editorial, preferredWidth = EditorialLayout.maxMixWidth) { item, cardModifier ->
                 FeatureCard(
                     item = item,
                     onClick = { onItemClick(item) },
                     onLongPress = onItemLongPress?.let { { it(item) } },
                     modifier = cardModifier,
-                    featured = featured,
                 )
             }
         } else ShelfRow(

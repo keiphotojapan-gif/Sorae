@@ -1,9 +1,37 @@
 package com.music.sorae.ui.screens
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.animateTo
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
+import coil3.compose.AsyncImage
+import com.music.sorae.data.model.artworkAt
+import com.music.sorae.data.model.HEADER_ART_PX
+import com.music.sorae.ui.components.longPressMenuClickable
+import com.music.sorae.ui.components.contextClick
+import com.music.sorae.ui.components.thumbnailBorder
+import com.music.sorae.ui.components.SHELF_CARD_WIDTH
 import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.gestures.ScrollScope
 import androidx.compose.foundation.gestures.ScrollableDefaults
@@ -77,24 +105,44 @@ data class EditorialTaste(
 data class EditorialPresentation(
     val taste: EditorialTaste = EditorialTaste(),
     val reducedMotion: Boolean = false,
+    val reducedBlur: Boolean = false,
 )
 
 internal object EditorialLayout {
     val gap = 12.dp
-    val sectionGap = 32.dp
+    val sectionGap = 20.dp
     val maxPageWidth = 560.dp
-    val maxCoverWidth = 400.dp
+    val maxCoverWidth = 264.dp
+    val maxFeatureWidth = 136.dp
+    val maxMixWidth = 184.dp
 
+    // Cover size and background extent are independent: a large background
+    // never asks the foreground card to become a full-screen portrait.
     fun coverWidth(available: Dp): Dp =
-        (available - PAGE_GUTTER * 2).coerceIn(1.dp, maxCoverWidth)
+        ((available - PAGE_GUTTER * 2) * .74f).coerceIn(1.dp, maxCoverWidth)
 
-    fun pageWidth(available: Dp): Dp =
-        (available - PAGE_GUTTER * 2).coerceIn(1.dp, maxPageWidth)
+    fun tileWidth(available: Dp, preferred: Dp = SHELF_CARD_WIDTH): Dp =
+        ((available - PAGE_GUTTER * 2 - gap) / 2).coerceIn(1.dp, preferred)
 
-    fun <T> pages(items: List<T>): List<List<T>> = items.chunked(3)
+    fun featureWidth(available: Dp): Dp =
+        (available * .34f).coerceIn(1.dp, maxFeatureWidth)
 
-    fun split(width: Dp, fontScale: Float, count: Int): Boolean =
-        count == 3 && width >= 320.dp && fontScale <= 1.3f
+    fun isAlbumShelf(title: String): Boolean = title.trim().equals("Albums", ignoreCase = true)
+
+    fun isFeatureAlbum(shelfTitle: String, score: Int): Boolean =
+        isAlbumShelf(shelfTitle) && score > 0
+
+    /** Preserve the preview's exact item count and order; no duplicate feature. */
+    fun albumPreview(title: String, items: List<ShelfItem>, taste: EditorialTaste?): Pair<ShelfItem?, List<ShelfItem>> {
+        val first = items.firstOrNull()
+        return if (first != null && taste != null && isFeatureAlbum(title, taste.score(first)))
+            first to items.drop(1)
+        else null to items
+    }
+
+    /** A fast fling already expresses an intention to move freely. */
+    fun shouldSnap(velocity: Float, slowLimit: Float): Boolean =
+        abs(velocity) <= slowLimit
 
     fun chapterKey(id: String) = "editorial:chapter:$id"
 
@@ -119,14 +167,16 @@ internal fun editorialFlingBehavior(
     editorial: EditorialPresentation?,
 ): FlingBehavior {
     val normal = ScrollableDefaults.flingBehavior()
-    val tolerance = with(LocalDensity.current) { 64.dp.roundToPx() }
-    return remember(state, editorial != null, editorial?.reducedMotion, tolerance, normal) {
+    val tolerance = with(LocalDensity.current) { 24.dp.roundToPx() }
+    val slowLimit = with(LocalDensity.current) { 420.dp.toPx() }
+    return remember(state, editorial != null, editorial?.reducedMotion, tolerance, slowLimit, normal) {
         if (editorial == null || editorial.reducedMotion) normal
         else object : FlingBehavior {
             override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
                 val scope = this
                 val remaining = with(normal) { scope.performFling(initialVelocity) }
-                if (abs(remaining) > 1f || !state.canScrollBackward || !state.canScrollForward) return remaining
+                if (!EditorialLayout.shouldSnap(initialVelocity, slowLimit) ||
+                    abs(remaining) > 1f || !state.canScrollBackward || !state.canScrollForward) return remaining
                 val info = state.layoutInfo
                 val boundary = info.viewportStartOffset + info.beforeContentPadding
                 val offsets = info.visibleItemsInfo
@@ -134,7 +184,7 @@ internal fun editorialFlingBehavior(
                     .map { it.offset - boundary }
                 val delta = EditorialLayout.snapDistance(offsets, tolerance) ?: return remaining
                 var consumed = 0f
-                AnimationState(0f).animateTo(delta.toFloat(), tween(durationMillis = 170)) {
+                AnimationState(0f).animateTo(delta.toFloat(), tween(durationMillis = 210)) {
                     consumed += scope.scrollBy(value - consumed)
                 }
                 return remaining
@@ -144,87 +194,140 @@ internal fun editorialFlingBehavior(
 }
 
 /**
- * A magazine page: a lead story and at most two supporting stories. Small
- * windows / large font settings use an unclipped vertical stack. Each supplied
- * item is rendered exactly once and keeps the caller's original click/menu.
+ * Uniform card geometry throughout the whole shelf. A lazy row with taller
+ * first pages used to remeasure its enclosing LazyColumn during a swipe.
+ * Every tile now has the same width and caption policy, including the tail.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun <T> EditorialPanel(
-    entries: List<T>,
+internal fun EditorialCardRow(
+    entries: List<ShelfItem>,
+    editorial: EditorialPresentation,
     modifier: Modifier = Modifier,
-    asymmetric: Boolean = true,
-    card: @Composable (T, Boolean, Modifier) -> Unit,
+    preferredWidth: Dp = SHELF_CARD_WIDTH,
+    card: @Composable (ShelfItem, Modifier) -> Unit,
 ) {
     if (entries.isEmpty()) return
+    val keys = remember(entries) { shelfCardKeys(entries) }
+    val rowState = rememberLazyListState()
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        val scale = LocalDensity.current.fontScale
-        val split = asymmetric && EditorialLayout.split(maxWidth, scale, entries.size)
-        val sideBySide = maxWidth >= 260.dp && scale <= 1.3f
-        if (entries.size == 2 && sideBySide && asymmetric) {
-            Row(horizontalArrangement = Arrangement.spacedBy(EditorialLayout.gap),
-                verticalAlignment = Alignment.Top) {
-                card(entries[0], true, Modifier.weight(1.65f))
-                card(entries[1], false, Modifier.weight(1f))
-            }
-        } else if (split) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(EditorialLayout.gap),
-                verticalAlignment = Alignment.Top,
-            ) {
-                card(entries.first(), true, Modifier.weight(1.65f))
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(EditorialLayout.gap),
-                ) {
-                    entries.drop(1).forEach { card(it, false, Modifier.fillMaxWidth()) }
-                }
-            }
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(EditorialLayout.gap)) {
-                card(entries.first(), true, Modifier.fillMaxWidth())
-                if (entries.size > 1) {
-                    if (sideBySide && entries.size == 3) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(EditorialLayout.gap)) {
-                            entries.drop(1).forEach { card(it, false, Modifier.weight(1f)) }
-                        }
-                    } else {
-                        entries.drop(1).forEach { card(it, false, Modifier.fillMaxWidth()) }
-                    }
-                }
+        val width = EditorialLayout.tileWidth(maxWidth, preferredWidth)
+        val fling = if (editorial.reducedMotion) ScrollableDefaults.flingBehavior()
+            else rememberSnapFlingBehavior(rowState, snapPosition = SnapPosition.Start)
+        ShelfRow(
+            state = rowState,
+            contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+            horizontalArrangement = Arrangement.spacedBy(EditorialLayout.gap),
+            flingBehavior = fling,
+        ) {
+            itemsIndexed(entries, key = { index, _ -> keys[index] }) { _, item ->
+                card(item, Modifier.width(width))
             }
         }
     }
 }
 
-/** Page-sized shelves snap to the leading gutter; the normal page scroll stays vertical. */
+/**
+ * Artwork bleeds behind the viewport, not into a bigger measured card.
+ * Only the existing artwork and existing theme background participate.
+ * The overlay is draw-only, with no gestures or semantics. Fade the image
+ * on readiness and the backdrop on visibility; dimensions never animate.
+ */
+@Composable
+internal fun EditorialAmbientArtwork(
+    artwork: String?,
+    visible: Boolean,
+    presentation: EditorialPresentation,
+    modifier: Modifier = Modifier,
+) {
+    val background = MaterialTheme.colorScheme.background
+    val opacity by animateFloatAsState(
+        targetValue = if (visible && artwork != null) 1f else 0f,
+        animationSpec = if (presentation.reducedMotion) snap() else tween(280),
+        label = "editorial-ambient-visibility",
+    )
+    Box(
+        modifier.fillMaxSize().clipToBounds().graphicsLayer { alpha = opacity },
+    ) {
+        Crossfade(
+            targetState = artwork.takeIf { visible },
+            modifier = Modifier.fillMaxSize(),
+            animationSpec = if (presentation.reducedMotion) snap() else tween(320),
+            label = "editorial-ambient-artwork",
+        ) { url ->
+            if (url != null) {
+                var ready by remember(url) { androidx.compose.runtime.mutableStateOf(false) }
+                val loaded by animateFloatAsState(
+                    targetValue = if (ready) 1f else 0f,
+                    animationSpec = if (presentation.reducedMotion) snap() else tween(260),
+                    label = "editorial-artwork-ready",
+                )
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = loaded }) {
+                    AsyncImage(
+                        model = url.artworkAt(com.music.sorae.data.model.CARD_ART_PX),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        onSuccess = { ready = true },
+                        onError = { ready = false },
+                        modifier = Modifier.fillMaxSize().then(
+                            if (presentation.reducedBlur) Modifier else Modifier.blur(24.dp),
+                        ),
+                    )
+                    // Keep the existing onBackground/onSurface text readable
+                    // in both themes, even if blur is unavailable.
+                    Box(
+                        Modifier.fillMaxSize().background(
+                            Brush.verticalGradient(
+                                0f to background.copy(alpha = .84f),
+                                .35f to background.copy(alpha = .72f),
+                                .64f to background.copy(alpha = .90f),
+                                .85f to background,
+                                1f to background,
+                            ),
+                        ),
+                    )
+                }
+            } else Box(Modifier.fillMaxSize())
+        }
+    }
+}
+
+/** Only a saved album with positive listening evidence earns a spotlight. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun <T> EditorialPages(
-    entries: List<T>,
-    modifier: Modifier = Modifier,
-    card: @Composable (T, Boolean, Modifier) -> Unit,
+internal fun EditorialAlbumSpotlight(
+    item: ShelfItem,
+    onClick: () -> Unit,
+    onLongPress: () -> Unit,
 ) {
-    if (entries.isEmpty()) return
-    val pages = remember(entries) { EditorialLayout.pages(entries) }
-    val rowState = rememberLazyListState()
-    BoxWithConstraints(modifier.fillMaxWidth()) {
-        val width = EditorialLayout.pageWidth(maxWidth)
-        ShelfRow(
-            state = rowState,
-            contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER)
+            .padding(bottom = EditorialLayout.gap),
+    ) {
+        val artWidth = EditorialLayout.featureWidth(maxWidth)
+        val shape = RoundedCornerShape(12.dp)
+        Row(
+            Modifier.fillMaxWidth()
+                .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
+                .contextClick(onLongPress),
             horizontalArrangement = Arrangement.spacedBy(EditorialLayout.gap),
-            flingBehavior = rememberSnapFlingBehavior(
-                lazyListState = rowState,
-                snapPosition = SnapPosition.Start,
-            ),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            itemsIndexed(pages) { index, page ->
-                EditorialPanel(
-                    entries = page,
-                    modifier = Modifier.width(width),
-                    asymmetric = index != 0,
-                    card = card,
-                )
+            AsyncImage(
+                model = item.thumbnailUrl.artworkAt(HEADER_ART_PX),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(artWidth).clip(shape).thumbnailBorder(shape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+            )
+            Column(Modifier.weight(1f)) {
+                Text(item.title, style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Text(localizeCardSubtitle(item.subtitle),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }

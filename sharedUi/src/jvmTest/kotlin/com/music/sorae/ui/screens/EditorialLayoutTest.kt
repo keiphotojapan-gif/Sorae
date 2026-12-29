@@ -13,13 +13,27 @@ class EditorialLayoutTest {
     private fun shelf(id: String, title: String = id) =
         ShelfItem(title, "", null, null, id)
 
-    @Test fun everyCardSurvivesPagingIncludingDuplicatesAndShortLastPage() {
+    @Test fun stableRowKeysKeepEveryCardIncludingDuplicates() {
         for (count in 0..50) {
-            val input = List(count) { it % 7 }
-            val pages = EditorialLayout.pages(input)
-            assertEquals(input, pages.flatten())
-            assertTrue(pages.all { it.size in 1..3 })
+            val items = List(count) { shelf((it % 7).toString()) }
+            val keys = shelfCardKeys(items)
+            assertEquals(items.size, keys.size)
+            assertEquals(keys.size, keys.toSet().size)
+            assertEquals(keys, shelfCardKeys(items))
         }
+    }
+
+    @Test fun albumSpotlightPreservesEveryPreviewItemAndNeverPromotesPlaylists() {
+        val items = listOf(shelf("a"), shelf("b"), shelf("a"))
+        val taste = EditorialTaste(ids = mapOf("a" to 100))
+        val (album, others) = EditorialLayout.albumPreview("Albums", items, taste)
+        assertEquals(items, listOfNotNull(album) + others)
+        assertEquals(items.first(), album)
+        val (playlist, playlistItems) = EditorialLayout.albumPreview("Playlists", items, taste)
+        assertNull(playlist)
+        assertEquals(items, playlistItems)
+        assertEquals(null to items, EditorialLayout.albumPreview("Albums", items, EditorialTaste()))
+        assertEquals(null to emptyList<ShelfItem>(), EditorialLayout.albumPreview("Albums", emptyList(), taste))
     }
 
     @Test fun rankingUsesOnlyActualSignalsAndPreservesUnmatchedOrder() {
@@ -50,22 +64,47 @@ class EditorialLayoutTest {
         assertEquals("日本語", EditorialTaste.normalize("日 本 語"))
     }
 
-    @Test fun layoutsRespectUsableWidthAndLargeText() {
+    @Test fun foregroundArtworkIsBoundedIndependentlyOfBackground() {
         assertEquals(1.dp, EditorialLayout.coverWidth(0.dp))
-        assertEquals(328.dp, EditorialLayout.coverWidth(360.dp))
-        assertEquals(400.dp, EditorialLayout.coverWidth(1000.dp))
-        assertEquals(560.dp, EditorialLayout.pageWidth(1000.dp))
-        assertTrue(EditorialLayout.split(328.dp, 1f, 3))
-        assertFalse(EditorialLayout.split(288.dp, 1f, 3))
-        assertFalse(EditorialLayout.split(328.dp, 1.5f, 3))
-        assertFalse(EditorialLayout.split(328.dp, 1f, 2))
+        assertTrue(EditorialLayout.coverWidth(360.dp) < 250.dp)
+        assertEquals(264.dp, EditorialLayout.coverWidth(1000.dp))
+        assertEquals(1.dp, EditorialLayout.featureWidth(0.dp))
+        assertTrue(EditorialLayout.featureWidth(328.dp) < 120.dp)
+        assertEquals(136.dp, EditorialLayout.featureWidth(1000.dp))
+    }
+
+    @Test fun uniformTilesFitAvailableWidthAndDoNotGrowOnTablets() {
+        for (width in 240..1200 step 10) {
+            val tile = EditorialLayout.tileWidth(width.dp)
+            assertTrue(tile > 0.dp)
+            assertTrue(tile <= 150.dp)
+            assertTrue(tile * 2 + EditorialLayout.gap + 32.dp <= width.dp)
+        }
+        assertEquals(150.dp, EditorialLayout.tileWidth(800.dp))
+    }
+
+    @Test fun onlyAlbumsWithListeningEvidenceEarnAFeature() {
+        assertTrue(EditorialLayout.isFeatureAlbum("Albums", 1))
+        assertTrue(EditorialLayout.isFeatureAlbum(" albums ", 500))
+        assertFalse(EditorialLayout.isFeatureAlbum("Albums", 0))
+        assertFalse(EditorialLayout.isFeatureAlbum("Playlists", 1000))
+        assertFalse(EditorialLayout.isFeatureAlbum("Liked Music", 1000))
+        assertFalse(EditorialLayout.isFeatureAlbum("On device", 1000))
+    }
+
+    @Test fun highVelocityFlingsDoNotTriggerSecondarySnap() {
+        assertTrue(EditorialLayout.shouldSnap(0f, 420f))
+        assertTrue(EditorialLayout.shouldSnap(-300f, 420f))
+        assertFalse(EditorialLayout.shouldSnap(421f, 420f))
+        assertFalse(EditorialLayout.shouldSnap(-1200f, 420f))
     }
 
     @Test fun snapOnlyNearChapterBoundaryNeverAcrossLists() {
-        assertEquals(20, EditorialLayout.snapDistance(listOf(-80,20,190), 64))
-        assertEquals(-14, EditorialLayout.snapDistance(listOf(-14,50), 64))
-        assertNull(EditorialLayout.snapDistance(listOf(-400,250), 64))
-        assertNull(EditorialLayout.snapDistance(emptyList(), 64))
-        assertNull(EditorialLayout.snapDistance(listOf(0,50), 64))
+        assertEquals(20, EditorialLayout.snapDistance(listOf(-80,20,190), 24))
+        assertEquals(-14, EditorialLayout.snapDistance(listOf(-14,50), 24))
+        assertNull(EditorialLayout.snapDistance(listOf(-25,26), 24))
+        assertNull(EditorialLayout.snapDistance(listOf(-400,250), 24))
+        assertNull(EditorialLayout.snapDistance(emptyList(), 24))
+        assertNull(EditorialLayout.snapDistance(listOf(0,50), 24))
     }
 }

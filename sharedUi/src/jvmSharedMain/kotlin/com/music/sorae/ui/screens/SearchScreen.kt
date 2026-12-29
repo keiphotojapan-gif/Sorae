@@ -20,11 +20,11 @@ import com.music.sorae.ui.components.PillSegmentedControl
 import com.music.sorae.ui.components.longPressMenuClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -58,6 +58,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
@@ -213,7 +215,24 @@ fun SearchScreen(
             if (!loadingMore && total > 0 && lastVisible >= total - 4) onLoadMore()
         }
     }
-    Column(modifier = modifier.fillMaxSize()) {
+    // The same genuine promoted result drives the background and foreground.
+    // Do not show previous-result artwork while the user types or changes source.
+    val ambientArtwork = if (editorial != null && !suggesting && !searchingLibrary &&
+        !searchingAddons && filter == SearchFilter.ALL && results is UiState.Success) {
+        val promoted = results.data.filterIsInstance<SearchResult.TopTrack>().firstOrNull()
+        promoted?.song?.thumbnailUrl ?: if (promoted == null)
+            (results.data.firstOrNull() as? SearchResult.Browse)?.item?.thumbnailUrl else null
+    } else null
+    val ambientVisible by remember(listState) { derivedStateOf {
+        listState.firstVisibleItemIndex == 0
+    } }
+    Box(modifier = modifier.fillMaxSize()) {
+    if (editorial != null) EditorialAmbientArtwork(
+        artwork = ambientArtwork,
+        visible = ambientVisible,
+        presentation = editorial,
+    )
+    Column(modifier = Modifier.fillMaxSize()) {
         // Search field and filter tabs stay fixed at the top, outside the
         // scrolling list, so they're always reachable rather than scrolling
         // away with the results or recent searches beneath them.
@@ -433,6 +452,7 @@ fun SearchScreen(
             }
         }
     }
+    }
 }
 
 private data class SearchSection(val title: String?, val rows: List<SearchResult>)
@@ -543,7 +563,7 @@ private fun TopResultCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background)
+            .then(if (editorial) Modifier else Modifier.background(MaterialTheme.colorScheme.background))
             .padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 12.dp, bottom = PrimaryTabLayout.controlGap)
             .longPressMenuClickable(onClick = onPlay, onLongClick = onLongPress)
             .contextClick(onLongPress),
@@ -555,37 +575,40 @@ private fun TopResultCard(
         )
         Spacer(Modifier.height(10.dp))
         if (editorial) {
-            AsyncImage(
-                model = song.thumbnailUrl?.artworkAt(com.music.sorae.data.model.HEADER_ART_PX),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.align(Alignment.CenterHorizontally)
-                    .widthIn(max = EditorialLayout.maxCoverWidth)
-                    .fillMaxWidth()
-                    .aspectRatio(if (song.isVideo) VIDEO_ASPECT else 1f)
-                    .clip(RoundedCornerShape(10.dp)),
-            )
-            Spacer(Modifier.height(EditorialLayout.gap))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = song.title,
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val artWidth = EditorialLayout.featureWidth(maxWidth)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(EditorialLayout.gap),
+                ) {
+                    AsyncImage(
+                        model = song.thumbnailUrl?.artworkAt(com.music.sorae.data.model.HEADER_ART_PX),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.width(artWidth)
+                            .aspectRatio(if (song.isVideo) VIDEO_ASPECT else 1f)
+                            .clip(RoundedCornerShape(10.dp)),
                     )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = song.artist,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = song.title,
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = song.artist,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    RowMoreButton(onClick = onLongPress,
+                        tint = MaterialTheme.colorScheme.onSurface, iconSize = 24.dp)
                 }
-                RowMoreButton(onClick = onLongPress,
-                    tint = MaterialTheme.colorScheme.onSurface, iconSize = 24.dp)
             }
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -666,28 +689,37 @@ private fun FeaturedBrowseCard(
             color = MaterialTheme.colorScheme.onSurface,
         )
         Spacer(Modifier.height(EditorialLayout.gap))
-        AsyncImage(
-            model = item.thumbnailUrl.artworkAt(com.music.sorae.data.model.HEADER_ART_PX),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.align(Alignment.CenterHorizontally)
-                .widthIn(max = EditorialLayout.maxCoverWidth)
-                .fillMaxWidth()
-                .aspectRatio(1f)
-                .clip(shape)
-                .thumbnailBorder(shape)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-        )
-        Spacer(Modifier.height(EditorialLayout.gap))
-        Text(item.title, style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 3, overflow = TextOverflow.Ellipsis)
-        Text(
-            item.subtitle.ifBlank { item.type.name.lowercase(Locale.ROOT).replaceFirstChar { it.uppercase(Locale.ROOT) } },
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 2, overflow = TextOverflow.Ellipsis,
-        )
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val artWidth = EditorialLayout.featureWidth(maxWidth)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(EditorialLayout.gap),
+            ) {
+                AsyncImage(
+                    model = item.thumbnailUrl.artworkAt(com.music.sorae.data.model.HEADER_ART_PX),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(artWidth)
+                        .clip(shape)
+                        .thumbnailBorder(shape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                )
+                Column(Modifier.weight(1f)) {
+                    Text(item.title, style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        item.subtitle.ifBlank { item.type.name.lowercase(Locale.ROOT).replaceFirstChar { it.uppercase(Locale.ROOT) } },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
     }
 }
 
