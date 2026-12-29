@@ -19,6 +19,9 @@ import androidx.compose.foundation.clickable
 import com.music.sorae.ui.components.PillSegmentedControl
 import com.music.sorae.ui.components.longPressMenuClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -228,7 +231,7 @@ fun SearchScreen(
                     } else {
                         stringResource(Res.string.search_hint)
                     },
-                    modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 4.dp),
+                    modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = PrimaryTabLayout.controlGap),
                 )
             }
             if (sourceSwitcher != null) {
@@ -237,7 +240,7 @@ fun SearchScreen(
                     enter = fadeIn() + expandVertically(),
                     exit = fadeOut() + shrinkVertically(),
                 ) {
-                    Box(Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 4.dp)) {
+                    Box(Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = PrimaryTabLayout.controlGap)) {
                         sourceSwitcher()
                     }
                 }
@@ -253,7 +256,7 @@ fun SearchScreen(
                     options = SearchFilter.entries.map { it.label },
                     selectedIndex = filter.ordinal,
                     onSelect = { onFilterChange(SearchFilter.entries[it]) },
-                    modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 6.dp),
+                    modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = PrimaryTabLayout.controlGap),
                 )
             }
         }
@@ -508,7 +511,7 @@ private fun LazyListScope.librarySearchResults(
 }
 
 /** The All response carries its highest-confidence music hit as a promoted card. */
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun TopResultCard(
     song: Song,
@@ -521,7 +524,7 @@ private fun TopResultCard(
         modifier = modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.background)
-            .padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 18.dp, bottom = 8.dp)
+            .padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 12.dp, bottom = PrimaryTabLayout.controlGap)
             .longPressMenuClickable(onClick = onPlay, onLongClick = onLongPress)
             .contextClick(onLongPress),
     ) {
@@ -563,7 +566,10 @@ private fun TopResultCard(
             )
         }
         Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(PrimaryTabLayout.controlGap),
+            verticalArrangement = Arrangement.spacedBy(PrimaryTabLayout.controlGap),
+        ) {
             OutlinedButton(
                 onClick = onPlay,
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
@@ -601,7 +607,7 @@ private fun LazyListScope.searchSuggestions(
     // This is a list-level inset rather than padding hidden inside the first
     // row. It keeps the gap under the field stable even when that row changes
     // its text or icon treatment.
-    item(key = "suggestions:top-inset") { Spacer(Modifier.height(8.dp)) }
+    item(key = "suggestions:top-inset") { Spacer(Modifier.height(PrimaryTabLayout.titleTop)) }
     // Skip the echo of the typed text (element 0) — it's already visible in
     // the search field itself — and cap at N so the list stays compact above
     // the playable-media cards.
@@ -631,6 +637,7 @@ private fun SuggestionRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = PrimaryTabLayout.minimumTouchHeight)
             .clickable(onClick = onClick)
             .padding(
                 start = PAGE_GUTTER,

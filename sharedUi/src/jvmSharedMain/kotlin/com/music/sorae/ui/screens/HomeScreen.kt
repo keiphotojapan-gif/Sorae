@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -65,6 +66,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -117,9 +120,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.launch
-
-/** How far the Listen now heading and feed sit above the shared top inset. */
-private val HOME_TITLE_LIFT = 28.dp
 
 private const val RECENTS_TITLE = "Recents"
 private const val RECENT_TRACKS_PER_COLUMN = 4
@@ -245,16 +245,8 @@ fun HomeScreen(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            // The heading sits higher than the other tabs' first row: pull the
-            // whole feed up by [HOME_TITLE_LIFT] with it.
-            contentPadding = if (title != null) {
-                PaddingValues(
-                    top = (contentPadding.calculateTopPadding() - HOME_TITLE_LIFT).coerceAtLeast(0.dp),
-                    bottom = contentPadding.calculateBottomPadding(),
-                )
-            } else {
-                contentPadding
-            },
+            // Use the actual shared chrome inset, just like the other tabs.
+            contentPadding = contentPadding,
         ) {
             if (title != null) {
                 item { HomeTitle(title, replayYear, onSantaCapTap = capTap) }
@@ -384,7 +376,7 @@ private fun HomeChipRow(
 ) {
     val haptics = LocalHapticFeedback.current
     LazyRow(
-        modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
+        modifier = Modifier.fillMaxWidth().padding(bottom = PrimaryTabLayout.controlGap),
         contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
         horizontalArrangement = Arrangement.spacedBy(CHIP_SPACING),
     ) {
@@ -410,11 +402,11 @@ private fun HomeChipItem(title: String, selected: Boolean, onClick: () -> Unit) 
     val label by animateColorAsState(if (selected) MaterialTheme.colorScheme.surface else ink, label = "chipLabel")
     Box(
         modifier = Modifier
-            .height(CHIP_HEIGHT)
+            .heightIn(min = PrimaryTabLayout.minimumTouchHeight)
             .clip(CircleShape)
             .background(fill)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -426,9 +418,7 @@ private fun HomeChipItem(title: String, selected: Boolean, onClick: () -> Unit) 
     }
 }
 
-/** Same pill as Library's Playlists / Albums / Artists chips. */
-private val CHIP_HEIGHT = 34.dp
-private val CHIP_SPACING = 8.dp
+private val CHIP_SPACING = PrimaryTabLayout.controlGap
 /** The unselected chip's fill: the page's ink, faint enough to sit on the backdrop. */
 private const val CHIP_FILL_ALPHA = 0.1f
 
@@ -564,7 +554,7 @@ private fun RecentShelf(
     currentSong: Song?,
     isPlaying: Boolean,
 ) {
-    Column(Modifier.padding(bottom = 26.dp)) {
+    Column(Modifier.padding(bottom = PrimaryTabLayout.sectionBottom)) {
         RecentSectionHeader(title = localizeShelfTitle(shelf.title), subtitle = localizeShelfSubtitle(shelf.subtitle))
         val isCurrentItem = shelf.items.playingItemMatcher(currentSong)
         BoxWithConstraints {
@@ -716,42 +706,49 @@ private fun HomeTitle(
     val scheme = MaterialTheme.colorScheme
     Column(
         modifier = modifier.fillMaxWidth()
-            .padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 12.dp, bottom = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+            .padding(start = PAGE_GUTTER, end = PAGE_GUTTER,
+                top = PrimaryTabLayout.titleTop, bottom = PrimaryTabLayout.titleBottom),
+        verticalArrangement = Arrangement.spacedBy(PrimaryTabLayout.titleGap),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(PrimaryTabLayout.controlGap),
         ) {
-            // Plain text is intentional until the maintainer's approved wordmark arrives.
-            Text(
-                text = "Sorae",
-                style = MaterialTheme.typography.displayLarge,
-                color = scheme.onBackground,
-                modifier = Modifier.weight(1f, fill = false),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (onSantaCapTap != null) {
-                val scope = rememberCoroutineScope()
-                val haptics = LocalHapticFeedback.current
-                val wobble = remember { Animatable(0f) }
-                val label = stringResource(Res.string.santa_cap_play)
-                SantaCap(
-                    Modifier.size(width = 38.dp, height = 34.dp)
-                        .graphicsLayer { rotationZ = -12f + wobble.value }
-                        .clickable(onClickLabel = label) {
-                            if (HapticsSettings.enabled) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onSantaCapTap()
-                            scope.launch {
-                                wobble.snapTo(0f)
-                                wobble.animateTo(0f, spring(dampingRatio = 0.28f, stiffness = 260f), initialVelocity = 420f)
-                            }
-                        },
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(PrimaryTabLayout.controlGap),
+            ) {
+                // Keep the seasonal action with the wordmark; only the outer row
+                // reserves space for Replay, instead of splitting title width in two.
+                Text(
+                    text = "Sorae",
+                    style = primaryTabTitleStyle(),
+                    color = scheme.onBackground,
+                    modifier = Modifier.weight(1f, fill = false).semantics { heading() },
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
+                if (onSantaCapTap != null) {
+                    val scope = rememberCoroutineScope()
+                    val haptics = LocalHapticFeedback.current
+                    val wobble = remember { Animatable(0f) }
+                    val label = stringResource(Res.string.santa_cap_play)
+                    SantaCap(
+                        Modifier.size(width = 38.dp, height = 34.dp)
+                            .graphicsLayer { rotationZ = -12f + wobble.value }
+                            .clickable(onClickLabel = label) {
+                                if (HapticsSettings.enabled) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onSantaCapTap()
+                                scope.launch {
+                                    wobble.snapTo(0f)
+                                    wobble.animateTo(0f, spring(dampingRatio = 0.28f, stiffness = 260f), initialVelocity = 420f)
+                                }
+                            },
+                    )
+                }
             }
-            Spacer(Modifier.weight(1f))
             if (replayYear != null) ReplayYearButton(replayYear, height = 26.dp)
         }
         Text(
@@ -817,6 +814,7 @@ internal fun SectionHeader(
     subtitle: String = "",
     onShowAll: (() -> Unit)? = null,
     large: Boolean = false,
+    consistentSize: Boolean = false,
 ) {
     val displayTitle = localizeShelfTitle(title)
     val displaySubtitle = localizeShelfSubtitle(subtitle)
@@ -834,7 +832,7 @@ internal fun SectionHeader(
             ) {
                 Text(
                     text = displayTitle,
-                    style = if (large) largeSectionTitleStyle() else MaterialTheme.typography.titleMedium,
+                    style = if (large || consistentSize) largeSectionTitleStyle() else MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -1061,13 +1059,15 @@ internal fun Shelf(
     isPlaying: Boolean = false,
     /** Home's bigger heading; Explore and Mixes keep the smaller one. */
     largeHeader: Boolean = false,
+    consistentLayout: Boolean = false,
 ) {
-    Column(Modifier.padding(bottom = 26.dp)) {
-        SectionHeader(shelf.title, shelf.subtitle, large = largeHeader)
+    val primaryLayout = largeHeader || consistentLayout
+    Column(Modifier.padding(bottom = if (primaryLayout) PrimaryTabLayout.sectionBottom else 26.dp)) {
+        SectionHeader(shelf.title, shelf.subtitle, large = largeHeader, consistentSize = consistentLayout)
         val isCurrentItem = shelf.items.playingItemMatcher(currentSong)
         ShelfRow(
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (primaryLayout) PrimaryTabLayout.shelfGap else 14.dp),
         ) {
             leadingCard?.let { card -> item(key = "leading") { card() } }
             items(shelf.items) { item ->

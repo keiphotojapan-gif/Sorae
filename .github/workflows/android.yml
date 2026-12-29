@@ -78,7 +78,9 @@ jobs:
 
       - name: Verify Android unit tests
         if: github.event_name == 'workflow_dispatch' && inputs.publish
-        run: ./gradlew :app:testDevDebugUnitTest -Psorae.bundleWear=false --stacktrace
+        run: |
+          ./gradlew :app:testDevDebugUnitTest -Psorae.bundleWear=false --stacktrace
+          ./gradlew :sharedUi:jvmTest --tests 'com.music.sorae.ui.screens.PrimaryTabLayoutTest'
 
       - name: Build production variants (phone, watch and TV)
         run: ./gradlew :app:assembleProdRelease :wearos:assembleProdRelease :tv:assembleProdRelease --stacktrace

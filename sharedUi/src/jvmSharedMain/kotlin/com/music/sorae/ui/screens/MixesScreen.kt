@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -103,21 +104,7 @@ fun MixesScreen(
             contentPadding = contentPadding,
         ) {
             if (title != null) {
-                item(key = "title") {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.displayLarge,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        // Explore's exact spacing, so the heading stays put when
-                        // switching between the tabs that carry one.
-                        modifier = Modifier.padding(
-                            start = PAGE_GUTTER,
-                            end = PAGE_GUTTER,
-                            top = 8.dp,
-                            bottom = 14.dp,
-                        ),
-                    )
-                }
+                item(key = "title") { PrimaryTabHeading(title) }
             }
             // Every mix here is made from an account's listening; signed out
             // there is nothing to show but the way in.
@@ -157,6 +144,7 @@ fun MixesScreen(
                                     shelf = HomeShelf(title = mood.name, items = mood.items),
                                     onItemClick = onItemClick,
                                     onItemLongPress = onItemLongPress,
+                                    consistentLayout = true,
                                 )
                             }
                         }
@@ -168,8 +156,8 @@ fun MixesScreen(
 }
 
 /**
- * The named mixes as square tiles, three across (six on a wide screen), the
- * way Apple Music opens with its stations.
+ * The named mixes as square tiles, with a column count fitted to the usable
+ * width and font scale. Partial rows keep the same tile size.
  */
 @Composable
 private fun StationGrid(
@@ -181,9 +169,9 @@ private fun StationGrid(
         Modifier
             .fillMaxWidth()
             .padding(horizontal = PAGE_GUTTER)
-            .padding(bottom = 26.dp),
+            .padding(bottom = PrimaryTabLayout.sectionBottom),
     ) {
-        val columns = if (maxWidth >= WIDE_GRID_WIDTH) 6 else 3
+        val columns = PrimaryTabLayout.stationColumns(maxWidth, LocalDensity.current.fontScale)
         Column(verticalArrangement = Arrangement.spacedBy(TILE_SPACING)) {
             items.chunked(columns).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(TILE_SPACING)) {
@@ -273,7 +261,7 @@ private fun StationTile(
                 fontWeight = FontWeight.SemiBold,
                 color = Color.White,
                 textAlign = TextAlign.Center,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -296,11 +284,11 @@ private fun FeatureCarousel(
     onItemClick: (ShelfItem) -> Unit,
     onItemLongPress: ((ShelfItem) -> Unit)?,
 ) {
-    Column(Modifier.padding(bottom = 26.dp)) {
-        SectionHeader(title)
+    Column(Modifier.padding(bottom = PrimaryTabLayout.sectionBottom)) {
+        SectionHeader(title, consistentSize = true)
         ShelfRow(
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(PrimaryTabLayout.shelfGap),
         ) {
             items(items, key = { it.browseId ?: it.title }) { item ->
                 FeatureCard(
@@ -478,9 +466,8 @@ private val MOOD_SUPERMIX = Regex("""^(.+?)\s+supermix$""", RegexOption.IGNORE_C
 /** "Feel Good Mix 2" → "Feel Good", 2. */
 private val NUMBERED_MIX = Regex("""^(.+?)\s+mix\s*(\d+)$""", RegexOption.IGNORE_CASE)
 
-private val TILE_SPACING = 12.dp
+private val TILE_SPACING = PrimaryTabLayout.gridGap
 private val TILE_CORNER = 12.dp
-private val WIDE_GRID_WIDTH = 600.dp
 
 /** Small enough that stretching it to a tile leaves only colour. */
 private const val TILE_BLUR_ART_PX = 48

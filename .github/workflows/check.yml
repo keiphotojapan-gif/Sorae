@@ -67,6 +67,9 @@ jobs:
       - name: Tests
         run: ./gradlew testDevDebugUnitTest
 
+      - name: Primary tab layout tests
+        run: ./gradlew :sharedUi:jvmTest --tests 'com.music.sorae.ui.screens.PrimaryTabLayoutTest'
+
       - name: Build the dev APK
         run: ./gradlew assembleDevDebug
 

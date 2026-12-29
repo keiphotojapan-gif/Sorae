@@ -527,8 +527,8 @@ internal fun LibraryFilterChips(
     if (chips.isEmpty()) return
     LazyRow(
         contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(PrimaryTabLayout.controlGap),
+        modifier = Modifier.padding(bottom = PrimaryTabLayout.controlGap),
     ) {
         items(chips, key = { it.title }) { shelf ->
             val label = when (shelf.title.trim().lowercase()) {
@@ -540,11 +540,11 @@ internal fun LibraryFilterChips(
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .height(34.dp)
+                    .heightIn(min = PrimaryTabLayout.minimumTouchHeight)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceVariant)
                     .clickable { onOpen(shelf) }
-                    .padding(horizontal = 16.dp),
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
             ) {
                 Text(
                     text = label,
