@@ -1,5 +1,8 @@
 package com.music.sorae.ui.screens
 
+import com.music.sorae.ui.components.spatialRecordBox
+import com.music.sorae.ui.components.LocalRecordPose
+
 import com.music.sorae.ui.components.ArtworkBrandBadge
 
 import com.music.sorae.ui.components.GlassArtworkFrame
@@ -231,6 +234,7 @@ internal fun TopPicksShelf(
                 ) {
                     itemsIndexed(picks, key = { index, _ -> pickKeys[index] }) { index, pick ->
                         CompositionLocalProvider(
+                            LocalRecordPose provides { if (editorial?.reducedMotion == true) 0f else recordFlowPose(rowState, index, rtl) },
                             LocalClipSlot provides ClipSlot(
                                 mayPlay = index == owner,
                                 onClipFound = { found -> hasClip[index] = found },
@@ -376,7 +380,7 @@ private fun TopPickCard(
     }
     GlassArtworkFrame(
         modifier = modifier
-            .then(if (immersive) Modifier.clip(TopPickShape).semantics { contentDescription = text.title }
+            .then(if (immersive) Modifier.spatialRecordBox().clip(TopPickShape).semantics { contentDescription = text.title }
                 else Modifier.aspectRatio(TOP_PICK_RATIO).clip(TopPickShape).thumbnailBorder(TopPickShape))
             .contentGlassRim(TopPickShape)
             .background(MaterialTheme.colorScheme.surfaceVariant)

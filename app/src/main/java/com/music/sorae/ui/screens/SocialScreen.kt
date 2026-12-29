@@ -1,5 +1,7 @@
 package com.music.sorae.ui.screens
 
+import com.music.sorae.ui.components.spatialRecordBox
+
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -505,7 +507,7 @@ internal fun SocialScreen(
         Column(modifier.clickable { song?.let { play(listOf(it), 0) } }, horizontalAlignment = Alignment.CenterHorizontally) {
             val shape = RoundedCornerShape(12.dp)
             AsyncImage(song?.thumbnailUrl, null, contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(shape).contentGlassRim(shape))
+                modifier = Modifier.fillMaxWidth().aspectRatio(1f).spatialRecordBox().clip(shape).contentGlassRim(shape))
             Text(track.optString("title"), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
             Text(track.optString("artist"), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         }

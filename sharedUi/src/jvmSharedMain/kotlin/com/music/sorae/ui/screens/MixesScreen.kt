@@ -1,5 +1,8 @@
 package com.music.sorae.ui.screens
 
+import com.music.sorae.ui.components.spatialRecordBox
+import com.music.sorae.ui.components.LocalRecordPose
+
 import com.music.sorae.ui.components.ArtworkBrandBadge
 import com.music.sorae.ui.components.GlassArtworkFrame
 
@@ -310,7 +313,8 @@ private fun StationTile(
     val shape = RoundedCornerShape(TILE_CORNER)
     GlassArtworkFrame(
         modifier = modifier
-            .then(if (immersive) Modifier.clip(shape) else Modifier.aspectRatio(1f).clip(shape).thumbnailBorder(shape))
+            .then(if (immersive) Modifier.spatialRecordBox().clip(shape) else Modifier.aspectRatio(1f)
+                .spatialRecordBox(enabled = LocalCenteredArtworkFlow.current).clip(shape).thumbnailBorder(shape))
             .contentGlassRim(shape)
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
@@ -411,8 +415,10 @@ private fun FeatureCarousel(
                         val card = Modifier.width(width).aspectRatio(1f).coverFlowTransform(rowState, index, editorial.reducedMotion, rtl)
                         val click = { onItemClick(item) }
                         val long = onItemLongPress?.let { { it(item) } }
-                        if (stationFeature) StationTile(item, click, long, card, immersive = true, reducedBlur = editorial.reducedBlur)
-                        else FeatureCard(item, click, long, card, featured = true, reducedBlur = editorial.reducedBlur)
+                        CompositionLocalProvider(LocalRecordPose provides { if (editorial.reducedMotion) 0f else recordFlowPose(rowState, index, rtl) }) {
+                            if (stationFeature) StationTile(item, click, long, card, immersive = true, reducedBlur = editorial.reducedBlur)
+                            else FeatureCard(item, click, long, card, featured = true, reducedBlur = editorial.reducedBlur)
+                        }
                     }
                 }
             }
@@ -460,7 +466,7 @@ private fun FeatureCard(
 ) {
     val palette = rememberArtworkPalette(item.thumbnailUrl, artPx = HEADER_ART_PX)
     if (featured) {
-        Box(modifier.clip(RoundedCornerShape(FEATURE_CORNER)).background(palette.elevated)
+        Box(modifier.spatialRecordBox(edgeColor = palette.elevated).clip(RoundedCornerShape(FEATURE_CORNER)).background(palette.elevated)
             .semantics { contentDescription = item.title }
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress).contextClick(onLongPress)) {
             AsyncImage(

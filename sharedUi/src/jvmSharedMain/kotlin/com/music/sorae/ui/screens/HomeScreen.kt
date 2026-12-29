@@ -1,5 +1,7 @@
 package com.music.sorae.ui.screens
 
+import com.music.sorae.ui.components.spatialRecordBox
+
 import androidx.compose.foundation.lazy.LazyListScope
 
 import com.music.sorae.ui.components.GlassArtworkFrame
@@ -1491,6 +1493,7 @@ internal fun ShelfCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
+                        .spatialRecordBox(enabled = flow)
                         .clip(RoundedCornerShape(12.dp))
                         .thumbnailBorder(RoundedCornerShape(12.dp))
                         .contentGlassRim(RoundedCornerShape(12.dp))

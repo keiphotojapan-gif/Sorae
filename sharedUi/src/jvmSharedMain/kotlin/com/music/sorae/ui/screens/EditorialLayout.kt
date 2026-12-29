@@ -1,5 +1,7 @@
 package com.music.sorae.ui.screens
 
+import com.music.sorae.ui.components.LocalRecordPose
+
 import androidx.compose.foundation.layout.heightIn
 
 import androidx.compose.runtime.CompositionLocalProvider
@@ -327,7 +329,8 @@ fun <T> CenteredArtworkRow(
             flingBehavior = rememberSnapFlingBehavior(state, snapPosition = SnapPosition.Center),
         ) {
             itemsIndexed(entries, key = { index, _ -> itemKeys[index] }) { index, item ->
-                CompositionLocalProvider(LocalCenteredArtworkFlow provides true) {
+                CompositionLocalProvider(LocalCenteredArtworkFlow provides true,
+                    LocalRecordPose provides { if (reducedMotion) 0f else recordFlowPose(state, index, rtl) }) {
                     card(item, Modifier.width(width).coverFlowTransform(state, index, reducedMotion, rtl))
                 }
             }
@@ -339,6 +342,16 @@ fun <T> CenteredArtworkRow(
 internal fun centeredFlowIndex(layout: LazyListLayoutInfo): Int? {
     val center = (layout.viewportStartOffset + layout.viewportEndOffset) / 2f
     return layout.visibleItemsInfo.minByOrNull { abs(it.offset + it.size / 2f - center) }?.index
+}
+
+/** Continuous pose uses the same viewport and stride as the card transform. */
+internal fun recordFlowPose(state: LazyListState, index: Int, rtl: Boolean): Float {
+    val layout = state.layoutInfo
+    val item = layout.visibleItemsInfo.firstOrNull { it.index == index } ?: return 0f
+    val center = (layout.viewportStartOffset + layout.viewportEndOffset) / 2f
+    val stride = item.size.toFloat().coerceAtLeast(1f)
+    val signed = EditorialLayout.flowProgress(item.offset + item.size / 2f, center, stride)
+    return if (rtl) -signed else signed
 }
 
 /** Draw-only transforms maintain one stable row measurement throughout a swipe.

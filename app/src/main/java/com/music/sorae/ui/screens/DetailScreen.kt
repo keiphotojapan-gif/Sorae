@@ -1,5 +1,7 @@
 package com.music.sorae.ui.screens
 
+import com.music.sorae.ui.components.spatialRecordBox
+
 import com.music.sorae.ui.components.EditorialActionSpec
 import com.music.sorae.ui.components.EditorialPlayCircle
 import com.music.sorae.ui.components.EditorialSideCircle
@@ -1038,6 +1040,7 @@ private fun ReleaseHeader(
         } else Box(
             Modifier
                 .size(sleeveSize)
+                .spatialRecordBox(edgeColor = palette.elevated)
                 .shadow(SLEEVE_SHADOW, SLEEVE_SHAPE)
                 .background(palette.elevated)
                 .thumbnailBorder(SLEEVE_SHAPE)
@@ -2359,6 +2362,7 @@ private fun SectionCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
+                .spatialRecordBox(enabled = flow, edgeColor = palette.elevated)
                 .clip(RoundedCornerShape(10.dp))
                 .thumbnailBorder(RoundedCornerShape(10.dp))
                 .contentGlassRim(RoundedCornerShape(10.dp))

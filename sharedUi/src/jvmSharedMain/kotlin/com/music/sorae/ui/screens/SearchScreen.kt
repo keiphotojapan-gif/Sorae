@@ -1,5 +1,7 @@
 package com.music.sorae.ui.screens
 
+import com.music.sorae.ui.components.spatialRecordBox
+
 import com.music.sorae.ui.components.EditorialActionSpec
 import com.music.sorae.ui.components.EditorialPlayCircle
 import com.music.sorae.ui.components.EditorialSideCircle
@@ -669,7 +671,7 @@ private fun SearchResultCover(url: String?, aspect: Float = 1f) {
         val shape = RoundedCornerShape(12.dp)
         AsyncImage(model = url?.artworkAt(com.music.sorae.data.model.HEADER_ART_PX),
             contentDescription = null, contentScale = ContentScale.Crop,
-            modifier = Modifier.width(width).aspectRatio(aspect).clip(shape)
+            modifier = Modifier.width(width).aspectRatio(aspect).spatialRecordBox(enabled = aspect == 1f).clip(shape)
                 .contentGlassRim(shape).background(MaterialTheme.colorScheme.surfaceVariant))
     }
 }

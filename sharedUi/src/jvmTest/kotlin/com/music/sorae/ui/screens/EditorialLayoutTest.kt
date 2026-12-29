@@ -1,5 +1,7 @@
 package com.music.sorae.ui.screens
 
+import com.music.sorae.ui.components.recordGeometry
+
 import androidx.compose.ui.graphics.Color
 
 import androidx.compose.ui.unit.dp
@@ -144,6 +146,16 @@ class EditorialLayoutTest {
         assertEquals(0f, editorialFocusStrength(200f, 200f, 600f, 600f), .001f)
         assertTrue(editorialFocusStrength(200f, 200f, 100f, 600f) <
             editorialFocusStrength(200f, 200f, 0f, 600f))
+    }
+
+    @Test fun recordBoxFitsStableCardFootprint() {
+        for (size in listOf(1f, 56f, 280f, 900f)) for (pose in listOf(-1f, 0f, 1f)) {
+            val g = recordGeometry(size, size, 1f, pose)
+            assertEquals(size * .06f, g.depth, .001f)
+            assertTrue(g.left >= 0f && g.left + size * g.scale <= size + .001f)
+            assertTrue(g.top >= 0f && g.top + size * g.scale <= size + .001f)
+        }
+        assertEquals(1f, recordGeometry(280f, 280f, 0f, 1f).scale, .001f)
     }
 
     @Test fun coverFlowCentersEndItemsAndLeavesNeighborRoom() {

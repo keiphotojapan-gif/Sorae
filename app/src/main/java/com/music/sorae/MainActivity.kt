@@ -1,5 +1,8 @@
 package com.music.sorae
 
+import com.music.sorae.ui.components.LocalSpatialQuality
+import com.music.sorae.ui.components.SpatialQuality
+
 import com.music.sorae.ui.screens.SocialShare
 import com.music.sorae.ui.screens.SocialRecipientPicker
 
@@ -517,7 +520,16 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 val appBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
+                val spatialReducedMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+                val spatialReducedBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+                val spatialHighPerformance by AppSettings.highPerformanceMode.collectAsStateWithLifecycle()
+                val spatialQuality = when {
+                    spatialReducedMotion || spatialReducedBlur -> SpatialQuality.LIGHT
+                    spatialHighPerformance -> SpatialQuality.ULTRA
+                    else -> SpatialQuality.BALANCED
+                }
                 CompositionLocalProvider(
+                    LocalSpatialQuality provides spatialQuality,
                     LocalOverscrollFactory provides iosOverscrollFactory,
                     LocalLiquidGlassEnabled provides liquidGlassEnabled,
                     LocalContentGlassMaterial provides AndroidContentGlass,

@@ -1,5 +1,7 @@
 package com.music.sorae.ui.player
 
+import com.music.sorae.ui.components.spatialRecordBox
+
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
@@ -4061,7 +4063,11 @@ fun NowPlayingScreen(
                                 // The banner dissolves into the backdrop where the
                                 // card's bottom edge would have been, and firms back
                                 // up into that edge as it collapses.
-                                .artworkBottomFade(::sleeveShown, ::stillFadeFraction),
+                                .artworkBottomFade(::sleeveShown, ::stillFadeFraction)
+                                .spatialRecordBox(
+                                    enabled = !heroMode && !videoMode && canvas == null && pair == null,
+                                    strength = { (1f - p()).coerceIn(0f, 1f) * dockT().coerceIn(0f, 1f) },
+                                ),
                         ) {
                             // Empty state lives on this tile, not the AsyncImage: a
                             // background *and* a painter both trying to fill the same

@@ -1,5 +1,7 @@
 package com.music.sorae.ui.player
 
+import com.music.sorae.ui.components.spatialRecordBox
+
 import com.music.sorae.sharedui.resources.*
 
 import androidx.compose.animation.Crossfade
