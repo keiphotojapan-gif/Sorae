@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -69,6 +71,7 @@ fun ExploreScreen(
     modifier: Modifier = Modifier,
     /** The big "Explore" heading; the desktop's pages carry none. */
     showTitle: Boolean = true,
+    editorial: EditorialPresentation? = null,
 ) {
     PullToRefresh(
         refreshing = refreshing,
@@ -82,23 +85,58 @@ fun ExploreScreen(
                 state = listState,
                 contentPadding = contentPadding,
                 modifier = Modifier.fillMaxSize(),
+                flingBehavior = editorialFlingBehavior(listState, editorial),
             ) {
                 if (showTitle) {
                     item { PrimaryTabHeading(stringResource(Res.string.explore)) }
                 }
                 when (state) {
-                    UiState.Loading -> item { ExploreSkeletonRows(columns) }
+                    UiState.Loading -> item {
+                        if (editorial != null) {
+                            Column(Modifier.padding(horizontal = PAGE_GUTTER)) {
+                                repeat(3) {
+                                    ShimmerBox(Modifier.fillMaxWidth().aspectRatio(MOOD_CARD_ASPECT), MOOD_CARD_SHAPE)
+                                    Spacer(Modifier.height(EditorialLayout.gap))
+                                }
+                            }
+                        } else ExploreSkeletonRows(columns)
+                    }
                     is UiState.Error -> item {
                         MessageState(state.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
                     }
                     is UiState.Success -> {
                         // Moods and genres read as one grid; the server's
                         // grouping only decides the order.
-                        val rows = state.data.flatMap(MoodGenreSection::items)
+                        val genres = state.data.flatMap(MoodGenreSection::items)
                             .distinctBy { it.browseId to it.params }
-                            .chunked(columns)
-                        items(rows, key = { row -> row.first().let { "${it.browseId}|${it.params}" } }) { row ->
-                            MoodGenreRow(row = row, columns = columns, onCategoryClick = onCategoryClick)
+                        if (editorial != null) {
+                            val ranked = editorial.taste.rankGenres(genres)
+                            val pages = EditorialLayout.pages(ranked)
+                            items(pages.size, key = { index ->
+                                val first = pages[index].first()
+                                EditorialLayout.chapterKey("discover:${first.browseId}|${first.params}")
+                            }) { index ->
+                                Box(
+                                    Modifier.fillMaxWidth()
+                                        .padding(horizontal = PAGE_GUTTER)
+                                        .padding(bottom = EditorialLayout.sectionGap),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    EditorialPanel(
+                                        entries = pages[index],
+                                        modifier = Modifier.widthIn(max = EditorialLayout.maxPageWidth),
+                                        asymmetric = index % 2 != 0,
+                                    ) { item, featured, cardModifier ->
+                                        MoodGenreCard(item, onClick = { onCategoryClick(item) },
+                                            modifier = cardModifier, featured = featured)
+                                    }
+                                }
+                            }
+                        } else {
+                            val rows = genres.chunked(columns)
+                            items(rows, key = { row -> row.first().let { "${it.browseId}|${it.params}" } }) { row ->
+                                MoodGenreRow(row = row, columns = columns, onCategoryClick = onCategoryClick)
+                            }
                         }
                     }
                 }
@@ -136,9 +174,11 @@ private fun MoodGenreCard(
     item: MoodGenre,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    featured: Boolean = false,
 ) {
     MoodGenreSleeve(
         item = item,
+        titleStyle = if (featured) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium,
         modifier = modifier
             .aspectRatio(MOOD_CARD_ASPECT)
             .clip(MOOD_CARD_SHAPE)

@@ -156,6 +156,7 @@ internal fun TopPicksShelf(
     /** The card, and the title it was showing — the station's name for the queue. */
     onClick: (TopPick, String) -> Unit,
     onLongPress: ((TopPick) -> Unit)?,
+    editorial: EditorialPresentation? = null,
 ) {
     val rowState = rememberLazyListState()
     // Which cards turned out to have a clip, by index, and which one plays.
@@ -167,10 +168,10 @@ internal fun TopPicksShelf(
         snapshotFlow { rowState.isScrollInProgress to clipOwner(rowState.layoutInfo, hasClip) }
             .collect { (scrolling, next) -> if (!scrolling) owner = next }
     }
-    Column(Modifier.padding(bottom = 26.dp)) {
+    Column(Modifier.padding(bottom = if (editorial != null) EditorialLayout.sectionGap else 26.dp)) {
         SectionHeader(stringResource(Res.string.top_picks_for_you), large = true)
         BoxWithConstraints {
-            val cardWidth = topPickWidth(maxWidth)
+            val cardWidth = if (editorial != null) EditorialLayout.coverWidth(maxWidth) else topPickWidth(maxWidth)
             PausedWhileScrolling(rowState) {
                 ShelfRow(
                     contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
@@ -200,12 +201,12 @@ internal fun TopPicksShelf(
 }
 
 /** Stands in for the row while it is being built, at the same size, so the feed doesn't jump. */
-fun LazyListScope.topPicksSkeleton() {
+fun LazyListScope.topPicksSkeleton(editorial: EditorialPresentation? = null) {
     item(key = "skeleton:top-picks") {
-        Column(Modifier.padding(bottom = 26.dp)) {
+        Column(Modifier.padding(bottom = if (editorial != null) EditorialLayout.sectionGap else 26.dp)) {
             SectionHeaderSkeleton()
             BoxWithConstraints {
-                val cardWidth = topPickWidth(maxWidth)
+                val cardWidth = if (editorial != null) EditorialLayout.coverWidth(maxWidth) else topPickWidth(maxWidth)
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),

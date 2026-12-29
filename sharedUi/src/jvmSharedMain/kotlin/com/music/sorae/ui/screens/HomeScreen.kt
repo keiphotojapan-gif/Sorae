@@ -206,6 +206,7 @@ fun HomeScreen(
      */
     onSantaCapTap: (() -> Unit)? = null,
     intelligenceEntry: (@Composable () -> Unit)? = null,
+    editorial: EditorialPresentation? = null,
 ) {
     // Read once: the season does not turn over while Home is on screen.
     val holiday = remember { isHolidaySeason() }
@@ -245,8 +246,9 @@ fun HomeScreen(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            // Use the actual shared chrome inset, just like the other tabs.
+            // Keep the existing safe chrome inset and normal scroll between features.
             contentPadding = contentPadding,
+            flingBehavior = editorialFlingBehavior(listState, editorial),
         ) {
             if (title != null) {
                 item { HomeTitle(title, replayYear, onSantaCapTap = capTap) }
@@ -282,15 +284,16 @@ fun HomeScreen(
                 homeLayout.isVisible(HomeLayout.TOP_PICKS)
             ) {
                 when {
-                    !topPicks.isNullOrEmpty() -> item(key = "top-picks") {
+                    !topPicks.isNullOrEmpty() -> item(key = if (editorial != null) EditorialLayout.chapterKey("top-picks") else "top-picks") {
                         TopPicksShelf(
                             picks = topPicks,
                             listenerName = listenerName,
                             onClick = onTopPickClick,
                             onLongPress = onTopPickLongPress,
+                            editorial = editorial,
                         )
                     }
-                    topPicks == null && topPicksLoading -> topPicksSkeleton()
+                    topPicks == null && topPicksLoading -> topPicksSkeleton(editorial)
                 }
             }
             when (state) {
@@ -330,6 +333,7 @@ fun HomeScreen(
                         isPlaying = isPlaying,
                         // A chip's feed is YouTube's page, not the listener's Home.
                         speedDialGrid = speedDialOn && !chipFeed,
+                        editorial = editorial,
                     )
                     if (loadingMore) feedMoreSkeleton()
                 }
@@ -448,6 +452,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeRows(
     currentSong: Song?,
     isPlaying: Boolean,
     speedDialGrid: Boolean,
+    editorial: EditorialPresentation?,
 ) {
     val speedDialKey = if (speedDialGrid) {
         shelves.firstOrNull { isSpeedDialSource(it.title) && it.items.isNotEmpty() }
@@ -477,21 +482,25 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeRows(
     layout.arrange(natural).withSpeedDialLeading(speedDialKey, layout).forEach { section ->
         when (section.key) {
             HomeLayout.TOP_PICKS -> when {
-                !topPicks.isNullOrEmpty() -> item(key = "top-picks") {
+                !topPicks.isNullOrEmpty() -> item(key = if (editorial != null) EditorialLayout.chapterKey("top-picks") else "top-picks") {
                     TopPicksShelf(
                         picks = topPicks,
                         listenerName = listenerName,
                         onClick = onTopPickClick!!,
                         onLongPress = onTopPickLongPress,
+                        editorial = editorial,
                     )
                 }
-                topPicks == null && topPicksLoading -> topPicksSkeleton()
+                topPicks == null && topPicksLoading -> topPicksSkeleton(editorial)
             }
             HomeLayout.FIND_YOUR_MOOD -> item(key = "find-your-mood") {
                 FindYourMoodShelf(onMoodClick!!, onMoodsShowAll, moodSeed)
             }
             else -> shelfByKey[section.key]?.let { shelf ->
-                item(key = section.key) {
+                val magazine = editorial != null && section.key != speedDialKey &&
+                    shelf.layout == ShelfLayout.CARDS && !shelf.title.equals(RECENTS_TITLE, ignoreCase = true)
+                val key = if (magazine) EditorialLayout.chapterKey(section.key) else section.key
+                item(key = key) {
                     val openItem: (ShelfItem) -> Unit = { item -> onItemClick(item, shelf.title) }
                     if (section.key == speedDialKey) {
                         val title = stringResource(Res.string.speed_dial)
@@ -523,6 +532,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeRows(
                             currentSong = currentSong,
                             isPlaying = isPlaying,
                             largeHeader = true,
+                            editorial = editorial.takeIf { magazine },
                         )
                     }
                 }
@@ -1060,12 +1070,28 @@ internal fun Shelf(
     /** Home's bigger heading; Explore and Mixes keep the smaller one. */
     largeHeader: Boolean = false,
     consistentLayout: Boolean = false,
+    editorial: EditorialPresentation? = null,
 ) {
     val primaryLayout = largeHeader || consistentLayout
-    Column(Modifier.padding(bottom = if (primaryLayout) PrimaryTabLayout.sectionBottom else 26.dp)) {
+    Column(Modifier.padding(bottom = if (editorial != null) EditorialLayout.sectionGap
+        else if (primaryLayout) PrimaryTabLayout.sectionBottom else 26.dp)) {
         SectionHeader(shelf.title, shelf.subtitle, large = largeHeader, consistentSize = consistentLayout)
         val isCurrentItem = shelf.items.playingItemMatcher(currentSong)
-        ShelfRow(
+        if (editorial != null && leadingCard == null && shelf.layout == ShelfLayout.CARDS) {
+            // The upstream shelf order is already recommended; keep every item,
+            // the original source label, and the user's customized shelf order.
+            EditorialPages(shelf.items) { item, featured, modifier ->
+                ShelfCard(
+                    item = item,
+                    onClick = { onItemClick(item) },
+                    onLongPress = onItemLongPress?.let { { it(item) } },
+                    modifier = modifier,
+                    isCurrent = isCurrentItem(item),
+                    isPlaying = isCurrentItem(item) && isPlaying,
+                    featured = featured,
+                )
+            }
+        } else ShelfRow(
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
             horizontalArrangement = Arrangement.spacedBy(if (primaryLayout) PrimaryTabLayout.shelfGap else 14.dp),
         ) {
@@ -1261,6 +1287,7 @@ internal fun ShelfCard(
     isPinned: Boolean = false,
     isCurrent: Boolean = false,
     isPlaying: Boolean = false,
+    featured: Boolean = false,
 ) {
     Column(
         modifier = modifier
@@ -1321,7 +1348,7 @@ internal fun ShelfCard(
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 ) {
                     AsyncImage(
-                        model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
+                        model = item.thumbnailUrl.artworkAt(if (featured) com.music.sorae.data.model.HEADER_ART_PX else CARD_ART_PX),
                         contentDescription = null,
                         contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
@@ -1346,9 +1373,9 @@ internal fun ShelfCard(
             }
             Text(
                 text = item.title,
-                style = MaterialTheme.typography.titleMedium,
+                style = if (featured) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
+                maxLines = if (featured) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )
@@ -1358,7 +1385,7 @@ internal fun ShelfCard(
             text = displaySubtitle,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
+            maxLines = if (featured) 2 else 1,
             overflow = TextOverflow.Ellipsis,
         )
     }

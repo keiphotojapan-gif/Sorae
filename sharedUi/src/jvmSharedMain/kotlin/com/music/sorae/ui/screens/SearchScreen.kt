@@ -19,6 +19,8 @@ import androidx.compose.foundation.clickable
 import com.music.sorae.ui.components.PillSegmentedControl
 import com.music.sorae.ui.components.longPressMenuClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.heightIn
@@ -172,6 +174,7 @@ fun SearchScreen(
      * about the results, and the switcher would just push them down.
      */
     sourceSwitcher: (@Composable () -> Unit)? = null,
+    editorial: EditorialPresentation? = null,
 ) {
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -334,6 +337,11 @@ fun SearchScreen(
                         } }
                     val isCurrentRow = playingRowMatcher(tracks, currentSong)
                     val topResult = results.data.filterIsInstance<SearchResult.TopTrack>().firstOrNull()
+                    // Only promote a browse item when it is actually the first
+                    // upstream result and there is no explicit promoted track.
+                    // Filtered searches and typeahead retain their ordinary list.
+                    val featuredBrowse = if (editorial != null && filter == SearchFilter.ALL && topResult == null)
+                        results.data.firstOrNull() as? SearchResult.Browse else null
                     if (filter == SearchFilter.ALL && topResult != null) {
                         item(key = "search:top-result:${topResult.song.videoId}") {
                             SwipeToQueueBox(
@@ -345,11 +353,22 @@ fun SearchScreen(
                                     onPlay = { onTopResultPlay(topResult.song) },
                                     onPlaylist = { onTopResultPlaylist(topResult.song) },
                                     onLongPress = { onSongLongPress(topResult.song) },
+                                    editorial = editorial != null,
                                 )
                             }
                         }
                     }
-                    searchSections(results.data, filter).forEach { section ->
+                    if (featuredBrowse != null) {
+                        item(key = "search:featured-browse:${featuredBrowse.item.browseId}") {
+                            FeaturedBrowseCard(
+                                item = featuredBrowse.item,
+                                onClick = { onBrowseClick(featuredBrowse.item) },
+                                onLongPress = onBrowseLongPress?.let { { it(featuredBrowse.item) } },
+                            )
+                        }
+                    }
+                    val sectionRows = if (featuredBrowse != null) results.data.drop(1) else results.data
+                    searchSections(sectionRows, filter).forEach { section ->
                         section.title?.let { title ->
                             item(key = "search-section:$title") {
                                 Text(
@@ -360,7 +379,7 @@ fun SearchScreen(
                                         top = 16.dp,
                                         bottom = 6.dp,
                                     ),
-                                    style = MaterialTheme.typography.titleSmall,
+                                    style = if (editorial != null) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleSmall,
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                             }
@@ -519,6 +538,7 @@ private fun TopResultCard(
     onPlaylist: () -> Unit,
     onLongPress: () -> Unit,
     modifier: Modifier = Modifier,
+    editorial: Boolean = false,
 ) {
     Column(
         modifier = modifier
@@ -529,41 +549,76 @@ private fun TopResultCard(
             .contextClick(onLongPress),
     ) {
         Text(
-            text = "Top result",
+            text = stringResource(Res.string.editorial_top_result),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurface,
         )
         Spacer(Modifier.height(10.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        if (editorial) {
             AsyncImage(
-                model = song.thumbnailUrl?.artworkAt(ROW_ART_PX),
+                model = song.thumbnailUrl?.artworkAt(com.music.sorae.data.model.HEADER_ART_PX),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.trackArtSize(72.dp, song.isVideo).clip(RoundedCornerShape(10.dp)),
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+                    .widthIn(max = EditorialLayout.maxCoverWidth)
+                    .fillMaxWidth()
+                    .aspectRatio(if (song.isVideo) VIDEO_ASPECT else 1f)
+                    .clip(RoundedCornerShape(10.dp)),
             )
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = song.title,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+            Spacer(Modifier.height(EditorialLayout.gap))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = song.title,
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = song.artist,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                RowMoreButton(onClick = onLongPress,
+                    tint = MaterialTheme.colorScheme.onSurface, iconSize = 24.dp)
+            }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AsyncImage(
+                    model = song.thumbnailUrl?.artworkAt(ROW_ART_PX),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.trackArtSize(72.dp, song.isVideo).clip(RoundedCornerShape(10.dp)),
                 )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = song.artist,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = song.title,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = song.artist,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                RowMoreButton(
+                    onClick = onLongPress,
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    iconSize = 24.dp,
                 )
             }
-            RowMoreButton(
-                onClick = onLongPress,
-                tint = MaterialTheme.colorScheme.onSurface,
-                iconSize = 24.dp,
-            )
         }
         Spacer(Modifier.height(12.dp))
         FlowRow(
@@ -587,6 +642,52 @@ private fun TopResultCard(
                 Text(stringResource(Res.string.playlist_action))
             }
         }
+    }
+}
+
+/** The first genuine collection/artist result, when the service supplies no promoted track. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun FeaturedBrowseCard(
+    item: BrowseItem,
+    onClick: () -> Unit,
+    onLongPress: (() -> Unit)?,
+) {
+    val shape = if (item.type == BrowseType.ARTIST) CircleShape else RoundedCornerShape(8.dp)
+    Column(
+        Modifier.fillMaxWidth()
+            .padding(horizontal = PAGE_GUTTER, vertical = 12.dp)
+            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
+            .contextClick(onLongPress),
+    ) {
+        Text(
+            text = stringResource(Res.string.editorial_top_result),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Spacer(Modifier.height(EditorialLayout.gap))
+        AsyncImage(
+            model = item.thumbnailUrl.artworkAt(com.music.sorae.data.model.HEADER_ART_PX),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.align(Alignment.CenterHorizontally)
+                .widthIn(max = EditorialLayout.maxCoverWidth)
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(shape)
+                .thumbnailBorder(shape)
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+        )
+        Spacer(Modifier.height(EditorialLayout.gap))
+        Text(item.title, style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 3, overflow = TextOverflow.Ellipsis)
+        Text(
+            item.subtitle.ifBlank { item.type.name.lowercase(Locale.ROOT).replaceFirstChar { it.uppercase(Locale.ROOT) } },
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2, overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

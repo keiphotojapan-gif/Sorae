@@ -90,6 +90,7 @@ fun MixesScreen(
     modifier: Modifier = Modifier,
     /** Holding a card: the playlist menu, as on Home. */
     onItemLongPress: ((ShelfItem) -> Unit)? = null,
+    editorial: EditorialPresentation? = null,
 ) {
     val sections = remember(state) { (state as? UiState.Success)?.data?.let(::groupMixes) }
     PullToRefresh(
@@ -102,6 +103,7 @@ fun MixesScreen(
             state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = contentPadding,
+            flingBehavior = editorialFlingBehavior(listState, editorial),
         ) {
             if (title != null) {
                 item(key = "title") { PrimaryTabHeading(title) }
@@ -121,12 +123,31 @@ fun MixesScreen(
                     if (sections == null || sections.isEmpty) {
                         item(key = "empty") { MessageState(stringResource(Res.string.mixes_none)) }
                     } else {
-                        if (sections.stations.isNotEmpty()) {
-                            item(key = "stations") {
-                                StationGrid(sections.stations, onItemClick, onItemLongPress)
+                        // Personal mixes are the cover story, then the remaining
+                        // stations and mood chapters. Legacy callers retain their order.
+                        if (editorial != null && sections.yours.isNotEmpty()) {
+                            item(key = EditorialLayout.chapterKey("radio:personal")) {
+                                FeatureCarousel(
+                                    title = stringResource(Res.string.mixes_yours),
+                                    items = editorial.taste.rankShelf(sections.yours),
+                                    onItemClick = onItemClick,
+                                    onItemLongPress = onItemLongPress,
+                                    editorial = editorial,
+                                )
                             }
                         }
-                        if (sections.yours.isNotEmpty()) {
+                        if (sections.stations.isNotEmpty()) {
+                            item(key = if (editorial != null) EditorialLayout.chapterKey("radio:stations") else "stations") {
+                                if (editorial != null) {
+                                    EditorialPages(editorial.taste.rankShelf(sections.stations),
+                                        modifier = Modifier.padding(bottom = EditorialLayout.sectionGap)) { item, _, cardModifier ->
+                                        StationTile(item, { onItemClick(item) },
+                                            onItemLongPress?.let { { it(item) } }, cardModifier)
+                                    }
+                                } else StationGrid(sections.stations, onItemClick, onItemLongPress)
+                            }
+                        }
+                        if (editorial == null && sections.yours.isNotEmpty()) {
                             item(key = "yours") {
                                 FeatureCarousel(
                                     title = stringResource(Res.string.mixes_yours),
@@ -139,12 +160,13 @@ fun MixesScreen(
                         // A shelf per mood, its Supermix first — Home's own shelf,
                         // so these rows read exactly like the feed's.
                         sections.moods.forEach { mood ->
-                            item(key = "mood:${mood.key}") {
+                            item(key = if (editorial != null) EditorialLayout.chapterKey("radio:mood:${mood.key}") else "mood:${mood.key}") {
                                 Shelf(
                                     shelf = HomeShelf(title = mood.name, items = mood.items),
                                     onItemClick = onItemClick,
                                     onItemLongPress = onItemLongPress,
                                     consistentLayout = true,
+                                    editorial = editorial,
                                 )
                             }
                         }
@@ -283,10 +305,21 @@ private fun FeatureCarousel(
     items: List<ShelfItem>,
     onItemClick: (ShelfItem) -> Unit,
     onItemLongPress: ((ShelfItem) -> Unit)?,
+    editorial: EditorialPresentation? = null,
 ) {
-    Column(Modifier.padding(bottom = PrimaryTabLayout.sectionBottom)) {
+    Column(Modifier.padding(bottom = if (editorial != null) EditorialLayout.sectionGap else PrimaryTabLayout.sectionBottom)) {
         SectionHeader(title, consistentSize = true)
-        ShelfRow(
+        if (editorial != null) {
+            EditorialPages(items) { item, featured, cardModifier ->
+                FeatureCard(
+                    item = item,
+                    onClick = { onItemClick(item) },
+                    onLongPress = onItemLongPress?.let { { it(item) } },
+                    modifier = cardModifier,
+                    featured = featured,
+                )
+            }
+        } else ShelfRow(
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
             horizontalArrangement = Arrangement.spacedBy(PrimaryTabLayout.shelfGap),
         ) {
@@ -309,6 +342,7 @@ private fun FeatureCard(
     onClick: () -> Unit,
     onLongPress: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    featured: Boolean = false,
 ) {
     val palette = rememberArtworkPalette(item.thumbnailUrl, artPx = HEADER_ART_PX)
     val shape = RoundedCornerShape(FEATURE_CORNER)
@@ -332,9 +366,9 @@ private fun FeatureCard(
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
             Text(
                 text = item.title,
-                style = MaterialTheme.typography.titleMedium,
+                style = if (featured) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleMedium,
                 color = palette.onBackground,
-                maxLines = 1,
+                maxLines = if (featured) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(

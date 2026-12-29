@@ -950,6 +950,12 @@ private fun SoraeApp(
     val homeRecentlyPlayedLoading by viewModel.homeRecentlyPlayedLoading.collectAsStateWithLifecycle()
     val topPicks by viewModel.topPicks.collectAsStateWithLifecycle()
     val topPicksLoading by viewModel.topPicksLoading.collectAsStateWithLifecycle()
+    val editorialUi = com.music.sorae.ui.rememberEditorialPresentation(
+        tab = selectedTab,
+        foreground = appForeground,
+        recommendations = topPicks,
+        reducedMotion = reducePlayerMotion,
+    )
 
     // The top bar's icon is the quiet, always-there nudge; this is the
     // once-per-launch popup version of the same news. `updateDialogShown`
@@ -3762,6 +3768,7 @@ private fun SoraeApp(
                                 )
                             } else when ((destination as? AppDestination.Tab)?.index ?: selectedTab) {
                                 TAB_HOME -> HomeScreen(
+                                    editorial = editorialUi,
                                     state = if (selectedHomeChip != null) visibleHomeChipFeed else visibleHomeState,
                                     listState = homeListState,
                                     currentSong = player.song,
@@ -3873,6 +3880,7 @@ private fun SoraeApp(
                                         contentPadding = listPadding,
                                     )
                                 } ?: ExploreScreen(
+                                    editorial = editorialUi,
                                     state = exploreState,
                                     listState = exploreListState,
                                     onCategoryClick = viewModel::openMoodGenre,
@@ -3883,6 +3891,7 @@ private fun SoraeApp(
                                     contentPadding = listPadding,
                                 )
                                 TAB_SEARCH -> SearchScreen(
+                                    editorial = editorialUi,
                                     query = query,
                                     onQueryChange = viewModel::onQueryChange,
                                     filter = filter,
@@ -4066,6 +4075,7 @@ private fun SoraeApp(
                                     },
                                 )
                                 TAB_RADIO -> MixesScreen(
+                                    editorial = editorialUi,
                                     title = radioLabel,
                                     state = mixesState,
                                     signedIn = signedIn,
@@ -4091,6 +4101,7 @@ private fun SoraeApp(
                                     contentPadding = listPadding,
                                 )
                                 else -> LibraryScreen(
+                                    editorial = editorialUi,
                                     signedIn = signedIn,
                                     state = libraryState,
                                     listState = libraryListState,
