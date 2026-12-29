@@ -514,3 +514,69 @@ internal fun SocialScreen(
         SocialButton("Soraeアカウントを削除", enabled, onDelete)
     }
 }
+
+internal data class SocialShare(val kind: String, val text: String = "", val track: JSONObject? = null)
+
+/** Recipient picker in the existing poster share flow, not a second share system. */
+@Composable
+internal fun SocialRecipientPicker(client: SocialClient, payload: SocialShare, onDismiss: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var friends by remember(client) { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var playlists by remember(client) { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var loading by remember(client) { mutableStateOf(true) }
+    var failure by remember(client) { mutableStateOf<String?>(null) }
+    var note by remember { mutableStateOf("") }
+    LaunchedEffect(client) {
+        try {
+            val feed = client.call("feed")
+            friends = feed.objects("people").filter { it.optBoolean("mutual") }
+            playlists = feed.objects("playlists")
+        } catch (e: CancellationException) { throw e }
+        catch (e: Exception) { failure = socialErrorText(e) }
+        finally { loading = false }
+    }
+    fun deliver(action: suspend () -> Unit) {
+        if (loading) return
+        scope.launch {
+            loading = true; failure = null
+            try { action(); onDismiss() } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { failure = socialErrorText(e) }
+            finally { loading = false }
+        }
+    }
+    LazyColumn(Modifier.fillMaxWidth().heightIn(max = 580.dp),
+        contentPadding = PaddingValues(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item { SocialTitle("友達に共有") }
+        if (loading) item { LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER)) }
+        if (failure != null) item { SocialPanel { Text(failure.orEmpty()) } }
+        if (payload.kind == "track") item {
+            SocialPanel {
+                Text(payload.track?.optString("title").orEmpty(), fontWeight = FontWeight.Bold)
+                OutlinedTextField(note, { note = it.take(1000) }, label = { Text("メッセージ（任意）") }, modifier = Modifier.fillMaxWidth())
+            }
+        }
+        if (!loading && friends.isEmpty()) item { SocialPanel { Text("相互フォローの友達がいません。") } }
+        items(friends, key = { it.optString("id") }) { friend ->
+            SocialPanel {
+                Text(friend.optString("name") + "  @" + friend.optString("handle"))
+                SocialButton("送信", enabled = !loading) {
+                    deliver {
+                        client.call("send", JSONObject().put("target", friend.optString("id")).put("kind", payload.kind)
+                            .put("text", if (payload.kind == "track") note else payload.text)
+                            .apply { if (payload.track != null) put("track", payload.track) })
+                    }
+                }
+            }
+        }
+        if (payload.track != null && playlists.isNotEmpty()) item { SocialTitle("共同プレイリストに追加") }
+        if (payload.track != null) items(playlists, key = { "playlist:" + it.optString("id") }) { playlist ->
+            SocialPanel {
+                Text(playlist.optString("title"))
+                SocialButton("追加", enabled = !loading) {
+                    deliver { client.call("append", JSONObject().put("ref", playlist.optString("id"))
+                        .put("tracks", listOfNotNull(payload.track).socialArray())) }
+                }
+            }
+        }
+    }
+}

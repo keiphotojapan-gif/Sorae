@@ -157,7 +157,7 @@ internal fun excerptOf(lines: List<LyricLine>): String =
         .map { it.text.trim() }.filter { it.isNotBlank() }.distinct().take(2).joinToString("\n")
 
 @Composable
-fun SongShareSheet(song: Song, onDismiss: () -> Unit) {
+fun SongShareSheet(song: Song, onDismiss: () -> Unit, onShareToFriends: (() -> Unit)? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var poster by remember(song) { mutableStateOf<Bitmap?>(null) }
@@ -198,6 +198,10 @@ fun SongShareSheet(song: Song, onDismiss: () -> Unit) {
             Spacer(Modifier.height(22.dp))
             if (failed) {
                 ShareAction(stringResource(R.string.retry), Icons.Rounded.IosShare, false, true, modifier = Modifier.fillMaxWidth()) { retry++ }
+            }
+            onShareToFriends?.let { action ->
+                ShareAction("Soraeの友達に共有", Icons.Rounded.IosShare, false, !busy, modifier = Modifier.fillMaxWidth()) { action() }
+                Spacer(Modifier.height(10.dp))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 ShareAction(

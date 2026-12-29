@@ -1,5 +1,8 @@
 package com.music.sorae
 
+import com.music.sorae.ui.screens.SocialShare
+import com.music.sorae.ui.screens.SocialRecipientPicker
+
 import com.music.sorae.data.social.SocialClient
 import com.music.sorae.data.social.socialTrack
 import com.music.sorae.ui.screens.SocialScreen
@@ -778,6 +781,7 @@ private fun SoraeApp(
     var explorePageColor by remember { mutableStateOf<Color?>(null) }
     var intelligencePageColor by remember { mutableStateOf<Color?>(null) }
     var songShare by remember { mutableStateOf<Song?>(null) }
+    var socialShare by remember { mutableStateOf<SocialShare?>(null) }
     var showLyricsOffset by remember { mutableStateOf(false) }
     /**
      * Whether the track menu that is up was opened from the player.
@@ -5541,6 +5545,17 @@ private fun SoraeApp(
                         memberSince = replay.memberSince,
                         page = replaySharePage,
                         onDismiss = { showReplayShare = false },
+                        onShareToFriends = if (social.token != null) {
+                            {
+                                val card = summary.cards(context).let { cards ->
+                                    cards.firstOrNull { it.page == replaySharePage } ?: cards.firstOrNull()
+                                }
+                                if (card != null) {
+                                    socialShare = SocialShare("replay", listOf(card.label, card.value, card.detail.orEmpty()).joinToString("\n"))
+                                    showReplayShare = false
+                                }
+                            }
+                        } else null,
                     )
                 }
             }
@@ -5553,7 +5568,18 @@ private fun SoraeApp(
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 containerColor = MaterialTheme.colorScheme.background,
             ) {
-                SongShareSheet(song = song, onDismiss = { songShare = null })
+                SongShareSheet(song = song, onDismiss = { songShare = null },
+                    onShareToFriends = song.socialTrack()?.takeIf { social.token != null }?.let { track ->
+                        { socialShare = SocialShare("track", track = track); songShare = null }
+                    })
+            }
+        }
+
+        socialShare?.let { payload ->
+            ModalBottomSheet(onDismissRequest = { socialShare = null },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                containerColor = MaterialTheme.colorScheme.background) {
+                SocialRecipientPicker(social, payload, onDismiss = { socialShare = null })
             }
         }
 

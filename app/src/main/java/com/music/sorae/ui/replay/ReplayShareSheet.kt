@@ -84,6 +84,7 @@ fun ReplayShareSheet(
     /** The card being sent, or null for the whole Replay. */
     page: ReplayStoryPage?,
     onDismiss: () -> Unit,
+    onShareToFriends: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -168,6 +169,10 @@ fun ReplayShareSheet(
         // appear a second after the sheet does are buttons that get tapped at
         // exactly the moment they move.
         val ready = poster != null
+        onShareToFriends?.let { action ->
+            ShareAction("Soraeの友達に共有", Icons.Rounded.IosShare, false, true, modifier = Modifier.fillMaxWidth()) { action() }
+            Spacer(Modifier.height(10.dp))
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             ShareAction(
                 label = if (saved) stringResource(R.string.saved) else stringResource(R.string.save),
