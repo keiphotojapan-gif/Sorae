@@ -235,15 +235,16 @@ fun HomeScreen(
     // Top Picks' pictures and motion wait for the feed — see LocalArtworkImages.
     val feedReady = state !is UiState.Loading
     var ambientArtwork by remember(topPicks) { mutableStateOf(topPicks?.firstOrNull()?.images?.firstOrNull()) }
-    val ambientVisible by remember(listState) { derivedStateOf {
-        listState.firstVisibleItemIndex <= 1 || listState.layoutInfo.visibleItemsInfo.any {
-            it.key == EditorialLayout.chapterKey("top-picks")
-        }
+    val leadFeature = editorial != null && !chipFeed && onTopPickClick != null &&
+        homeLayout.isVisible(HomeLayout.TOP_PICKS) && (!topPicks.isNullOrEmpty() || topPicksLoading)
+    val tintProgress by remember(listState) { derivedStateOf {
+        featureTintProgress(listState, EditorialLayout.chapterKey("top-picks"))
     } }
     val onFeatureArtwork: (String?) -> Unit = { ambientArtwork = it }
-    val activeArt = ambientArtwork.takeIf { editorial != null && feedReady && ambientVisible && !chipFeed &&
-        onTopPickClick != null && homeLayout.isVisible(HomeLayout.TOP_PICKS) }
-    val pagePalette = rememberArtworkPalette(activeArt)
+    val activeArt = ambientArtwork.takeIf { leadFeature && feedReady }
+    val rawPalette = rememberArtworkPalette(activeArt)
+    val tint = if (activeArt != null) tintProgress else 0f
+    val pagePalette = rememberClearEditorialPalette(rawPalette, tint, editorial?.reducedMotion == true)
     SideEffect { onPageColorChanged(pagePalette.wash.takeIf { editorial != null }) }
     EditorialArtworkTheme(pagePalette, editorial != null) {
     CompositionLocalProvider(
@@ -264,6 +265,7 @@ fun HomeScreen(
         visible = activeArt != null,
         presentation = editorial,
         immersive = true,
+        strength = tint,
     )
     PullToRefresh(
         refreshing = refreshing,
@@ -278,8 +280,22 @@ fun HomeScreen(
             contentPadding = contentPadding,
             flingBehavior = editorialFlingBehavior(listState, editorial),
         ) {
+            // Top Picks is the first editorial chapter. The listener can still
+            // hide it; chip feeds and legacy layouts keep the original order.
+            if (leadFeature) {
+                when {
+                    !topPicks.isNullOrEmpty() && onTopPickClick != null -> item(key = EditorialLayout.chapterKey("top-picks")) {
+                        TopPicksShelf(
+                            picks = topPicks, listenerName = listenerName, onClick = onTopPickClick,
+                            onLongPress = onTopPickLongPress, editorial = editorial,
+                            onArtworkChanged = onFeatureArtwork, leadingFeature = true,
+                        )
+                    }
+                    topPicksLoading -> topPicksSkeleton(editorial, leadingFeature = true)
+                }
+            }
             if (title != null) {
-                item { HomeTitle(title, replayYear, onSantaCapTap = capTap) }
+                item(key = "home-title") { HomeTitle(title, replayYear, onSantaCapTap = capTap, compact = leadFeature) }
             }
             if (!signedIn && onSignIn != null) {
                 item {
@@ -308,7 +324,7 @@ fun HomeScreen(
             // Top Picks can paint before the feed lands. Once it has, every
             // row — Top Picks, moods and shelves alike — is drawn in the
             // listener's own order by [homeRows].
-            if (state !is UiState.Success && onTopPickClick != null && !chipFeed &&
+            if (!leadFeature && state !is UiState.Success && onTopPickClick != null && !chipFeed &&
                 homeLayout.isVisible(HomeLayout.TOP_PICKS)
             ) {
                 when {
@@ -351,7 +367,7 @@ fun HomeScreen(
                         topPicks = topPicks,
                         topPicksLoading = topPicksLoading,
                         listenerName = listenerName,
-                        onTopPickClick = onTopPickClick.takeUnless { chipFeed },
+                        onTopPickClick = onTopPickClick.takeUnless { chipFeed || leadFeature },
                         onTopPickLongPress = onTopPickLongPress,
                         onMoodClick = onMoodClick.takeUnless { chipFeed },
                         onMoodsShowAll = onMoodsShowAll,
@@ -746,12 +762,14 @@ private fun HomeTitle(
     replayYear: ReplayYearBadge? = null,
     onSantaCapTap: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     Column(
         modifier = modifier.fillMaxWidth()
             .padding(start = PAGE_GUTTER, end = PAGE_GUTTER,
-                top = PrimaryTabLayout.titleTop, bottom = PrimaryTabLayout.titleBottom),
+                top = if (compact) 4.dp else PrimaryTabLayout.titleTop,
+                bottom = if (compact) 8.dp else PrimaryTabLayout.titleBottom),
         verticalArrangement = Arrangement.spacedBy(PrimaryTabLayout.titleGap),
     ) {
         Row(
@@ -768,7 +786,7 @@ private fun HomeTitle(
                 // reserves space for Replay, instead of splitting title width in two.
                 Text(
                     text = "Sorae",
-                    style = primaryTabTitleStyle(),
+                    style = if (compact) MaterialTheme.typography.titleMedium else primaryTabTitleStyle(),
                     color = scheme.onBackground,
                     modifier = Modifier.weight(1f, fill = false).semantics { heading() },
                     maxLines = 2,
@@ -780,7 +798,7 @@ private fun HomeTitle(
                     val wobble = remember { Animatable(0f) }
                     val label = stringResource(Res.string.santa_cap_play)
                     SantaCap(
-                        Modifier.size(width = 38.dp, height = 34.dp)
+                        Modifier.size(width = if (compact) 24.dp else 38.dp, height = if (compact) 22.dp else 34.dp)
                             .graphicsLayer { rotationZ = -12f + wobble.value }
                             .clickable(onClickLabel = label) {
                                 if (HapticsSettings.enabled) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -795,7 +813,7 @@ private fun HomeTitle(
             }
             if (replayYear != null) ReplayYearButton(replayYear, height = 26.dp)
         }
-        Text(
+        if (!compact) Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
             color = scheme.onSurfaceVariant,

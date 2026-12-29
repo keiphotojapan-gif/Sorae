@@ -1,5 +1,14 @@
 package com.music.sorae.ui.replay
 
+import kotlinx.coroutines.ensureActive
+
+import com.music.sorae.data.lyrics.EmbeddedLyrics
+import com.music.sorae.data.lyrics.LyricLine
+import com.music.sorae.data.lyrics.LyricsRepository
+import com.music.sorae.data.model.durationMillis
+import com.music.sorae.data.settings.AppSettings
+import kotlinx.coroutines.withTimeoutOrNull
+
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -62,7 +71,7 @@ internal const val SONG_POSTER_WIDTH = 1080
 internal const val SONG_POSTER_HEIGHT = 1920
 
 /** Exactly one still picture: reuse Replay's actual palette, art, type and mark. */
-internal suspend fun renderSongPoster(context: Context, song: Song): Bitmap {
+internal suspend fun renderSongPoster(context: Context, song: Song, excerpt: String = ""): Bitmap {
     val artwork = withContext(Dispatchers.IO) {
         song.thumbnailUrl?.takeIf { it.isNotBlank() }?.let { loadBitmap(context, it) }
     }
@@ -71,19 +80,40 @@ internal suspend fun renderSongPoster(context: Context, song: Song): Bitmap {
         val canvas = Canvas(result)
         val fonts = Fonts(context)
         drawBackdrop(canvas, artwork, 0f)
-        drawArtwork(canvas, artwork, song.title, 108f, 224f, 864f, false)
-        drawPosterText(canvas, song.title, fonts.heading(96f, Color.WHITE), 108f, 1180f, 864, 3)
-        drawPosterText(canvas, song.artist, fonts.body(54f, 0xD9FFFFFF.toInt()), 108f, 1550f, 864, 2)
-        canvas.drawText("Sorae", 108f, 1804f, fonts.heading(50f, Color.WHITE))
-        drawLogo(canvas, context, 972f, 1804f)
+        // Story safe area: brand, sleeve and all text stay away from the
+        // account header at the top and reply/share controls at the bottom.
+        val brand = fonts.heading(72f, Color.WHITE)
+        val brandWidth = brand.measureText("Sorae")
+        val logoScale = 1.48f
+        val logoWidth = 66f * logoScale
+        val groupWidth = brandWidth + 24f + logoWidth
+        val brandX = (SONG_POSTER_WIDTH - groupWidth) / 2f
+        canvas.drawText("Sorae", brandX, 296f, brand)
+        drawLogo(canvas, context, brandX + groupWidth, 297f, scale = logoScale)
+
+        val artTop = if (excerpt.isBlank()) 388f else 344f
+        drawArtwork(canvas, artwork, song.title, 180f, artTop, 720f, false)
+        val titleBottom = drawPosterText(canvas, song.title, fonts.heading(76f, Color.WHITE), 108f, artTop + 764f, 864, 2)
+        val artistBottom = drawPosterText(canvas, song.artist, fonts.body(50f, 0xE6FFFFFF.toInt()), 108f, titleBottom + 10f, 864, 2)
+        if (excerpt.isNotBlank()) {
+            // Use measured text height, not separate fixed baselines that
+            // leave a hole after a one-line title or overlap a long title.
+            val lyricTop = artistBottom + 44f
+            if (lyricTop < 1550f) {
+                canvas.save()
+                canvas.clipRect(108f, lyricTop, 972f, 1630f)
+                drawPosterText(canvas, excerpt, fonts.body(43f, 0xE6FFFFFF.toInt(), bold = true), 108f, lyricTop, 864, 3)
+                canvas.restore()
+            }
+        }
         result
     }
 }
 
 /** StaticLayout keeps Japanese, RTL, emoji and long titles inside the safe area. */
-private fun drawPosterText(canvas: Canvas, text: String, paint: Paint, x: Float, y: Float, width: Int, lines: Int) {
+private fun drawPosterText(canvas: Canvas, text: String, paint: Paint, x: Float, y: Float, width: Int, lines: Int): Float {
     val layout = StaticLayout.Builder.obtain(text, 0, text.length, TextPaint(paint), width)
-        .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+        .setAlignment(Layout.Alignment.ALIGN_CENTER)
         .setIncludePad(false)
         .setMaxLines(lines)
         .setEllipsize(TextUtils.TruncateAt.END)
@@ -92,7 +122,39 @@ private fun drawPosterText(canvas: Canvas, text: String, paint: Paint, x: Float,
     canvas.translate(x, y)
     layout.draw(canvas)
     canvas.restore()
+    return y + layout.height
 }
+
+/** A short excerpt from the actual track, never sample or guessed words.
+ * The playback lyrics job and its current UI state are not mutated. */
+private suspend fun songShareExcerpt(context: Context, song: Song): String {
+    if (!AppSettings.syncedLyrics.value) return ""
+    val sources = AppSettings.lyricsSources.value
+    if (sources.isEmpty()) return ""
+    val embedded = song.localUri?.let { EmbeddedLyrics.forUri(context, it) }
+    if (!embedded.isNullOrEmpty()) return excerptOf(embedded)
+    val recent = LyricsRepository.recent(song.videoId)?.let { pending ->
+        try { withTimeoutOrNull(900L) { pending.await() } }
+        catch (cancel: CancellationException) {
+            // A provider's old shared lookup can be cancelled independently.
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            null
+        }
+    }?.takeIf { it.source in sources }
+    val result = recent ?: song.durationMillis().takeIf { it > 0L }?.let { duration ->
+        withTimeoutOrNull(6500L) {
+            LyricsRepository.lyrics(
+                song.videoId, song.title, song.artist, duration, song.albumName,
+                sources, AppSettings.lyricsSourceOrder.value, AppSettings.prioritizeSyllableSync.value,
+            )
+        }
+    }
+    return excerptOf(result?.lines.orEmpty())
+}
+
+internal fun excerptOf(lines: List<LyricLine>): String =
+    lines.asSequence().filter { !it.isGap && it.timingSource == null }
+        .map { it.text.trim() }.filter { it.isNotBlank() }.distinct().take(2).joinToString("\n")
 
 @Composable
 fun SongShareSheet(song: Song, onDismiss: () -> Unit) {
@@ -106,7 +168,10 @@ fun SongShareSheet(song: Song, onDismiss: () -> Unit) {
     LaunchedEffect(song, retry) {
         failed = false
         try {
-            poster = renderSongPoster(context, song)
+            val excerpt = try { songShareExcerpt(context, song) }
+                catch (cancel: CancellationException) { throw cancel }
+                catch (_: Exception) { "" }
+            poster = renderSongPoster(context, song, excerpt)
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (_: Exception) {

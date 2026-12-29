@@ -1,5 +1,7 @@
 package com.music.sorae.ui.screens
 
+import androidx.compose.ui.graphics.Color
+
 import androidx.compose.ui.unit.dp
 import com.music.sorae.data.model.MoodGenre
 import com.music.sorae.data.model.ShelfItem
@@ -111,6 +113,29 @@ class EditorialLayoutTest {
         assertEquals(-1f, EditorialLayout.flowProgress(0f, 100f, 50f), .001f)
         assertEquals(1f, EditorialLayout.flowProgress(200f, 100f, 50f), .001f)
         assertEquals(.5f, EditorialLayout.flowProgress(125f, 100f, 50f), .001f)
+    }
+
+    @Test fun heroTintReturnsToNativeThemeAsHeaderLeavesViewport() {
+        assertEquals(1f, EditorialLayout.tintProgress(-30, 400), .001f)
+        assertEquals(1f, EditorialLayout.tintProgress(0, 400), .001f)
+        assertEquals(.5f, EditorialLayout.tintProgress(200, 400), .001f)
+        assertEquals(0f, EditorialLayout.tintProgress(400, 400), .001f)
+        assertEquals(0f, EditorialLayout.tintProgress(900, 400), .001f)
+    }
+
+    @Test fun heroLeadSpaceKeepsCoverNearUpperCenter() {
+        val height = 500.dp
+        val cover = EditorialLayout.flowCoverSize(360.dp, height, 5)
+        val space = EditorialLayout.flowLeadSpace(height, cover)
+        assertTrue(space >= 0.dp && space <= 64.dp)
+        assertTrue(36.dp + space + cover / 2 < height / 2)
+    }
+
+    @Test fun foregroundFallsBackWhenArtworkColorsAreUnreadable() {
+        val gray = Color(0xFF999999)
+        assertEquals(Color.Black, readableEditorialColor(gray, Color.White, Color.Black))
+        assertEquals(Color.Black, readableEditorialColor(gray, Color(0xFF777777), Color.White))
+        assertTrue(editorialContrast(Color.Black, Color.White) >= 4.5f)
     }
 
     @Test fun compactShelvesNeverAcquireFeatureSnap() {

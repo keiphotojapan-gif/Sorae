@@ -4205,9 +4205,11 @@ private fun SoraeApp(
                         ?.takeIf { isDetailVisible && it.type == BrowseType.ARTIST }
                         ?.let { detailListStates.getOrPut(it.browseId) { LazyListState() } }
                     val homeHeadingVisible = route == null && detail == null && selectedTab == TAB_HOME
-                    val headerListState = artistListState ?: homeListState.takeIf { homeHeadingVisible }
-                    val fadeStart = if (artistListState != null) TOP_FADE_START else 0f
-                    val fadeRamp = if (artistListState != null) TOP_FADE_RAMP else 1f
+                    val searchHeroVisible = route == null && detail == null && selectedTab == TAB_SEARCH && searchPageColor != null
+                    val headerListState = artistListState ?: searchListState.takeIf { searchHeroVisible }
+                        ?: homeListState.takeIf { homeHeadingVisible }
+                    val fadeStart = if (artistListState != null || searchHeroVisible) TOP_FADE_START else 0f
+                    val fadeRamp = if (artistListState != null || searchHeroVisible) TOP_FADE_RAMP else 1f
                     val topFadeAlpha by remember(headerListState, fadeStart, fadeRamp) {
                         derivedStateOf {
                             val list = headerListState ?: return@derivedStateOf 1f

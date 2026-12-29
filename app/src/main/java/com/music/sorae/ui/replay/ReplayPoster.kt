@@ -699,14 +699,14 @@ private fun drawRuns(
  * on every version this app supports, so there is nothing to be gained by
  * keeping a second copy of the logo around at a fixed size.
  */
-internal fun drawLogo(canvas: Canvas, context: Context, right: Float, baseline: Float) {
+internal fun drawLogo(canvas: Canvas, context: Context, right: Float, baseline: Float, scale: Float = 1f) {
     val logo = runCatching {
         ResourcesCompat.getDrawable(context.resources, R.drawable.ic_logo, null)
     }.getOrNull() ?: return
-    val left = right - LOGO_W
-    val top = baseline - LOGO_H
+    val left = right - LOGO_W * scale
+    val top = baseline - LOGO_H * scale
     logo.setTint(0xE6FFFFFF.toInt())
-    logo.setBounds(left.toInt(), top.toInt(), (left + LOGO_W).toInt(), (top + LOGO_H).toInt())
+    logo.setBounds(left.toInt(), top.toInt(), right.toInt(), baseline.toInt())
     logo.draw(canvas)
 }
 

@@ -169,6 +169,7 @@ internal fun TopPicksShelf(
     onLongPress: ((TopPick) -> Unit)?,
     editorial: EditorialPresentation? = null,
     onArtworkChanged: (String?) -> Unit = {},
+    leadingFeature: Boolean = false,
 ) {
     val rowState = rememberLazyListState()
     // Which cards turned out to have a clip, by index, and which one plays.
@@ -195,12 +196,16 @@ internal fun TopPicksShelf(
     val centered by remember(rowState) { androidx.compose.runtime.derivedStateOf {
         centeredFlowIndex(rowState.layoutInfo) ?: 0
     } }
-    Column(Modifier.fillMaxWidth().padding(bottom = if (editorial != null) EditorialLayout.sectionGap else 26.dp)) {
+    Column(Modifier.fillMaxWidth()
+        .then(if (immersive && leadingFeature) Modifier.heightIn(min = featureHeight) else Modifier)
+        .padding(bottom = if (editorial != null) EditorialLayout.sectionGap else 26.dp)) {
         SectionHeader(stringResource(Res.string.top_picks_for_you), large = true)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val cardWidth = if (immersive) EditorialLayout.flowCoverSize(maxWidth, featureHeight, picks.size) else if (editorial != null) EditorialLayout.coverWidth(maxWidth) else topPickWidth(maxWidth)
             val inset = if (immersive) EditorialLayout.flowInset(maxWidth, cardWidth) else PAGE_GUTTER
+            val leadSpace = if (immersive && leadingFeature) EditorialLayout.flowLeadSpace(featureHeight, cardWidth) else 0.dp
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (leadSpace > 0.dp) Spacer(Modifier.height(leadSpace))
             PausedWhileScrolling(rowState) {
                 ShelfRow(
                     contentPadding = PaddingValues(horizontal = inset),
@@ -239,9 +244,12 @@ internal fun TopPicksShelf(
 }
 
 /** Stands in for the row while it is being built, at the same size, so the feed doesn't jump. */
-fun LazyListScope.topPicksSkeleton(editorial: EditorialPresentation? = null) {
-    item(key = "skeleton:top-picks") {
-        Column(Modifier.padding(bottom = if (editorial != null) EditorialLayout.sectionGap else 26.dp)) {
+fun LazyListScope.topPicksSkeleton(editorial: EditorialPresentation? = null, leadingFeature: Boolean = false) {
+    item(key = if (leadingFeature) EditorialLayout.chapterKey("top-picks") else "skeleton:top-picks") {
+        val stage = LocalEditorialFeatureHeight.current
+        Column(Modifier.fillMaxWidth()
+            .then(if (leadingFeature && stage > 0.dp) Modifier.heightIn(min = stage) else Modifier)
+            .padding(bottom = if (editorial != null) EditorialLayout.sectionGap else 26.dp)) {
             SectionHeaderSkeleton()
             BoxWithConstraints {
                 val featureHeight = LocalEditorialFeatureHeight.current
@@ -250,7 +258,9 @@ fun LazyListScope.topPicksSkeleton(editorial: EditorialPresentation? = null) {
                 // Read BoxWithConstraintsScope before entering ColumnScope
                 // (both use LayoutScopeMarker). Match the loaded flow's inset.
                 val inset = if (immersive) EditorialLayout.flowInset(maxWidth, cardWidth) else PAGE_GUTTER
+                val leadSpace = if (immersive && leadingFeature) EditorialLayout.flowLeadSpace(featureHeight, cardWidth) else 0.dp
                 Column {
+                    if (leadSpace > 0.dp) Spacer(Modifier.height(leadSpace))
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = inset),
                         horizontalArrangement = Arrangement.spacedBy(if (immersive) 6.dp else 14.dp),

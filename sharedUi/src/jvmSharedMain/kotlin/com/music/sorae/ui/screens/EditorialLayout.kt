@@ -1,5 +1,11 @@
 package com.music.sorae.ui.screens
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.unit.sp
+
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.ui.graphics.Color
@@ -150,6 +156,13 @@ internal object EditorialLayout {
 
     fun flowProgress(center: Float, viewportCenter: Float, stride: Float): Float =
         ((center - viewportCenter) / stride.coerceAtLeast(1f)).coerceIn(-1f, 1f)
+
+    /** Keep the album a little above the available stage's midpoint. */
+    fun flowLeadSpace(height: Dp, cover: Dp): Dp =
+        (height * .45f - cover / 2 - 36.dp).coerceIn(0.dp, 64.dp)
+
+    fun tintProgress(offset: Int, extent: Int): Float =
+        (1f - offset.coerceAtLeast(0).toFloat() / extent.coerceAtLeast(1)).coerceIn(0f, 1f)
 
     fun isSnapFeature(key: Any): Boolean {
         val value = key as? String ?: return false
@@ -320,11 +333,49 @@ internal fun EditorialFlowCaption(
     }
 }
 
+/** Use measured hero displacement, not the index of an unrelated shelf. */
+internal fun featureTintProgress(state: LazyListState, key: String): Float {
+    val layout = state.layoutInfo
+    val hero = layout.visibleItemsInfo.firstOrNull { it.key == key }
+    if (hero == null) return if (state.firstVisibleItemIndex == 0) 1f else 0f
+    val top = layout.viewportStartOffset + layout.beforeContentPadding
+    return EditorialLayout.tintProgress(top - hero.offset, hero.size)
+}
+
+/** Keep clean native surfaces and neutral, contrast-checked foregrounds.
+ * The artwork is a tint, not a grey film over the entire UI. */
+internal fun editorialContrast(foreground: Color, background: Color): Float {
+    val fg = foreground.compositeOver(background).luminance()
+    val bg = background.luminance()
+    return (maxOf(fg, bg) + .05f) / (minOf(fg, bg) + .05f)
+}
+
+internal fun readableEditorialColor(candidate: Color, background: Color, fallback: Color): Color =
+    if (editorialContrast(candidate, background) >= 4.5f) candidate
+    else if (editorialContrast(fallback, background) >= 4.5f) fallback
+    else if (editorialContrast(Color.Black, background) >= editorialContrast(Color.White, background)) Color.Black else Color.White
+
+@Composable
+internal fun rememberClearEditorialPalette(artwork: ArtworkPalette, fraction: Float, reducedMotion: Boolean): ArtworkPalette {
+    val scheme = MaterialTheme.colorScheme
+    val mix = fraction.coerceIn(0f, 1f)
+    val spec = if (reducedMotion) snap<Color>() else tween<Color>(180)
+    val wash by animateColorAsState(lerp(scheme.background, artwork.wash, mix * .36f), spec, label = "editorial-clean-wash")
+    val elevated by animateColorAsState(lerp(scheme.surfaceVariant, artwork.elevated, mix * .24f), spec, label = "editorial-clean-controls")
+    val primary = readableEditorialColor(scheme.onBackground, wash, artwork.onBackground)
+    val secondary = readableEditorialColor(lerp(scheme.onSurfaceVariant, artwork.onBackgroundVariant, mix * .22f), wash, primary)
+    return artwork.copy(
+        background = wash, wash = wash, elevated = elevated,
+        onBackground = primary, onBackgroundVariant = secondary,
+        divider = lerp(scheme.outline, artwork.divider, mix * .3f),
+    )
+}
+
 /** The very same artist-page palette is applied to existing row components. */
 @Composable
 internal fun EditorialArtworkTheme(palette: ArtworkPalette, enabled: Boolean, content: @Composable () -> Unit) {
-    if (!enabled) { content(); return }
     val scheme = MaterialTheme.colorScheme
+    if (!enabled || palette.wash == scheme.background) { content(); return }
     MaterialTheme(
         colorScheme = scheme.copy(
             background = palette.wash, onBackground = palette.onBackground,
@@ -349,10 +400,11 @@ internal fun EditorialAmbientArtwork(
     presentation: EditorialPresentation,
     modifier: Modifier = Modifier,
     immersive: Boolean = false,
+    strength: Float = 1f,
 ) {
     val background = MaterialTheme.colorScheme.background
     val opacity by animateFloatAsState(
-        targetValue = if (visible && artwork != null) 1f else 0f,
+        targetValue = if (visible && artwork != null) strength.coerceIn(0f, 1f) else 0f,
         animationSpec = if (presentation.reducedMotion) snap() else tween(280),
         label = "editorial-ambient-visibility",
     )
@@ -388,10 +440,10 @@ internal fun EditorialAmbientArtwork(
                     Box(
                         Modifier.fillMaxSize().background(
                             Brush.verticalGradient(
-                                0f to background.copy(alpha = .86f),
-                                .35f to background.copy(alpha = if (immersive) .76f else .82f),
-                                .64f to background.copy(alpha = .88f),
-                                .85f to background.copy(alpha = .96f),
+                                0f to background.copy(alpha = .88f),
+                                .35f to background.copy(alpha = if (immersive) .80f else .86f),
+                                .64f to background.copy(alpha = .90f),
+                                .85f to background.copy(alpha = .98f),
                                 1f to background,
                             ),
                         ),

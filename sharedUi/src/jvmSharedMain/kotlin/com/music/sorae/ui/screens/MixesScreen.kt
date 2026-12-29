@@ -122,11 +122,13 @@ fun MixesScreen(
     val stationHero = if (editorial != null && personal.isEmpty()) sections?.stations?.firstOrNull() else null
     val moodHero = if (editorial != null && personal.isEmpty() && stationHero == null) sections?.moods?.firstOrNull()?.items?.firstOrNull() else null
     var ambient by remember(sections, editorial?.taste) { mutableStateOf((editorial?.taste?.rankShelf(personal)?.firstOrNull() ?: stationHero ?: moodHero)?.thumbnailUrl) }
-    val ambientVisible by remember(listState) { derivedStateOf {
-        listState.firstVisibleItemIndex == 0 || listState.layoutInfo.visibleItemsInfo.any { it.key == EditorialLayout.chapterKey("radio:personal") }
+    val progress by remember(listState) { derivedStateOf {
+        featureTintProgress(listState, EditorialLayout.chapterKey("radio:personal"))
     } }
-    val activeArt = ambient.takeIf { editorial != null && signedIn && state is UiState.Success && ambientVisible }
-    val pagePalette = rememberArtworkPalette(activeArt)
+    val activeArt = ambient.takeIf { editorial != null && signedIn && state is UiState.Success }
+    val tint = if (activeArt != null) progress else 0f
+    val rawPalette = rememberArtworkPalette(activeArt)
+    val pagePalette = rememberClearEditorialPalette(rawPalette, tint, editorial?.reducedMotion == true)
     SideEffect { onPageColorChanged(pagePalette.wash.takeIf { editorial != null }) }
     EditorialArtworkTheme(pagePalette, editorial != null) {
     BoxWithConstraints(modifier.fillMaxSize().then(if (editorial != null) Modifier.background(pagePalette.wash) else Modifier)) {
@@ -139,6 +141,7 @@ fun MixesScreen(
         visible = activeArt != null,
         presentation = editorial,
         immersive = true,
+        strength = tint,
     )
     PullToRefresh(
         refreshing = refreshing,

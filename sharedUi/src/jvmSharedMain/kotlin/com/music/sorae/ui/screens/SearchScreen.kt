@@ -1,5 +1,11 @@
 package com.music.sorae.ui.screens
 
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.graphicsLayer
+
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.style.TextAlign
@@ -231,13 +237,47 @@ fun SearchScreen(
     val promotedTrack = promotedRows.filterIsInstance<SearchResult.TopTrack>().firstOrNull()
     val promotedBrowse = if (promotedTrack == null) promotedRows.firstOrNull() as? SearchResult.Browse else null
     val ambientArtwork = promotedTrack?.song?.thumbnailUrl ?: promotedBrowse?.item?.thumbnailUrl
-    val pagePalette = rememberArtworkPalette(ambientArtwork, artPx = com.music.sorae.data.model.HEADER_ART_PX)
+    val rawPalette = rememberArtworkPalette(ambientArtwork, artPx = com.music.sorae.data.model.HEADER_ART_PX)
     val immersive = editorial != null && (promotedTrack != null || promotedBrowse != null)
+    val artistHero = promotedBrowse?.item?.type == BrowseType.ARTIST
+    val heroProgress by remember(listState) { derivedStateOf {
+        if (listState.firstVisibleItemIndex > 0) 0f
+        else EditorialLayout.tintProgress(listState.firstVisibleItemScrollOffset,
+            listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 0 }?.size ?: 1)
+    } }
+    val tint = if (immersive) heroProgress else 0f
+    val pagePalette = rememberClearEditorialPalette(rawPalette, tint, editorial?.reducedMotion == true)
     val resultSurface = if (immersive) pagePalette.wash else MaterialTheme.colorScheme.background
-    SideEffect { onPageColorChanged(resultSurface.takeIf { immersive }) }
+    SideEffect { onPageColorChanged(resultSurface.takeIf { immersive && tint > 0f }) }
     EditorialArtworkTheme(pagePalette, immersive) {
     BoxWithConstraints(modifier.fillMaxSize().background(resultSurface)) {
-    val heroHeight = minOf(maxWidth * .86f, maxHeight * .48f).coerceAtLeast(1.dp)
+    val heroHeight = minOf(maxWidth / .95f, maxHeight * .60f).coerceAtLeast(1.dp)
+    var controlsPx by remember { mutableIntStateOf(0) }
+    val controlsHeight = with(LocalDensity.current) { if (controlsPx > 0) controlsPx.toDp() else topPadding + 48.dp }
+    val heroSpace = (heroHeight - controlsHeight).coerceAtLeast(0.dp)
+    // The artwork starts at the window's first pixel, behind the fixed
+    // search controls and floating account pill. No second image in the list.
+    if (artistHero && ambientArtwork != null) {
+        Box(Modifier.fillMaxWidth().height(heroHeight).graphicsLayer {
+            translationY = if (listState.firstVisibleItemIndex == 0)
+                -listState.firstVisibleItemScrollOffset.toFloat() else -size.height
+        }) {
+            AsyncImage(
+                model = ambientArtwork.artworkAt(com.music.sorae.data.model.HEADER_ART_PX),
+                contentDescription = null, contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().background(pagePalette.elevated),
+            )
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                0f to resultSurface.copy(alpha = .10f),
+                .26f to resultSurface.copy(alpha = .04f),
+                .45f to Color.Transparent,
+                .65f to resultSurface.copy(alpha = .30f),
+                .82f to resultSurface.copy(alpha = .72f),
+                .94f to resultSurface.copy(alpha = .95f),
+                1f to resultSurface,
+            )))
+        }
+    }
     Column(modifier = Modifier.fillMaxSize()) {
         // Search field and filter tabs stay fixed at the top, outside the
         // scrolling list, so they're always reachable rather than scrolling
@@ -245,7 +285,7 @@ fun SearchScreen(
         // The FrostedTopBar is visible on this tab (showing "Search"), so we
         // clear it fully — status bar inset + bar height + breathing gap — so
         // the search field sits cleanly below the bar instead of overlapping it.
-        Column(modifier = Modifier.padding(top = topPadding)) {
+        Column(modifier = Modifier.fillMaxWidth().onSizeChanged { controlsPx = it.height }.padding(top = topPadding)) {
             if (showField) {
                 SearchField(
                     query = query,
@@ -390,7 +430,8 @@ fun SearchScreen(
                                 onClick = { onBrowseClick(featuredBrowse.item) },
                                 onLongPress = onBrowseLongPress?.let { { it(featuredBrowse.item) } },
                                 palette = pagePalette,
-                                heroHeight = heroHeight,
+                                heroHeight = if (artistHero) heroSpace else heroHeight,
+                                externalHero = artistHero,
                             )
                         }
                     }
@@ -694,6 +735,7 @@ private fun FeaturedBrowseCard(
     onLongPress: (() -> Unit)?,
     palette: ArtworkPalette,
     heroHeight: Dp,
+    externalHero: Boolean = false,
 ) {
     val isArtist = item.type == BrowseType.ARTIST
     Column(
@@ -702,12 +744,14 @@ private fun FeaturedBrowseCard(
             .contextClick(onLongPress),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(
+        if (!externalHero) Text(
             text = stringResource(Res.string.editorial_top_result),
             style = MaterialTheme.typography.labelLarge, color = palette.onBackground,
             modifier = Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER, vertical = 12.dp),
         )
-        if (isArtist) {
+        if (externalHero) {
+            Spacer(Modifier.fillMaxWidth().height(heroHeight))
+        } else if (isArtist) {
             // Same edge-to-edge hero and eased foot mask as DetailScreen's
             // artist page; the last pixel is exactly the list's wash.
             Box(Modifier.fillMaxWidth().height(heroHeight)) {
