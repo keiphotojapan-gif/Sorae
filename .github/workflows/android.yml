@@ -40,6 +40,23 @@ jobs:
           python3 -m unittest discover -s tools -p test_prepare_release_signing.py
           python3 -m unittest discover -s tools -p test_apk_signature_verifier.py
 
+      - name: Determine stable publication eligibility
+        id: release_mode
+        env:
+          PUBLISH_REQUESTED: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
+        run: |
+          python3 - <<'PY'
+          import os, sys
+          sys.path.insert(0, 'tools')
+          from prepare_sorae_release import source_version
+          name, _ = source_version(allow_beta=True)
+          stable = '-beta' not in name
+          if not stable and os.environ.get('PUBLISH_REQUESTED') == 'true':
+              raise SystemExit('Beta builds are artifact-only; stable publication refused')
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+              f.write('stable=' + str(stable).lower() + '\n')
+          PY
+
       - name: Validate release signing credentials
         id: signing
         env:
@@ -86,13 +103,13 @@ jobs:
         run: ./gradlew :app:assembleProdRelease :wearos:assembleProdRelease :tv:assembleProdRelease --stacktrace
 
       - name: Stage signed, versioned update assets
-        if: steps.signing.outputs.signed == 'true'
+        if: steps.signing.outputs.signed == 'true' && steps.release_mode.outputs.stable == 'true'
         env:
           EXPECTED_SIGNER_SHA256: ${{ steps.signing.outputs.certificate_sha256 }}
         run: python3 tools/prepare_sorae_release.py stage release-staging
 
       - name: Upload verified release package
-        if: steps.signing.outputs.signed == 'true'
+        if: steps.signing.outputs.signed == 'true' && steps.release_mode.outputs.stable == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: sorae-verified-release

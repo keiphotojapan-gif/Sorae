@@ -1,4 +1,6 @@
 import unittest
+from unittest.mock import patch
+from pathlib import Path
 from prepare_sorae_release import verify_progress, version_tuple, source_version, next_generation_version
 
 class ReleaseTests(unittest.TestCase):
@@ -33,6 +35,17 @@ class ReleaseTests(unittest.TestCase):
                 verify_progress(previous, wrong)
 
     def test_source_version(self):
-        name, code = source_version()
-        self.assertTrue(name)
+        name, code = source_version(allow_beta=True)
+        version_tuple(name.split('-beta', 1)[0])
         self.assertGreater(code, 0)
+
+    def test_beta_is_buildable_but_not_publishable(self):
+        source = ('extra["soraeVersionName"] = "0A-200"\n'
+                  'extra["soraeVersionCode"] = 58\n'
+                  'extra["soraeBetaSuffix"] = "beta1"\n')
+        with patch.object(Path, "read_text", return_value=source):
+            self.assertEqual(source_version(allow_beta=True), ("0A-200-beta1", 58))
+            with self.assertRaises(ValueError):
+                source_version()
+        with patch.object(Path, "read_text", return_value=source.replace('"beta1"', '""')):
+            self.assertEqual(source_version(), ("0A-200", 58))

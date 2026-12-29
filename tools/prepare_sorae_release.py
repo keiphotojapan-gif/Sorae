@@ -65,13 +65,17 @@ def next_generation_version(value, level):
     require(letter != "Z", "Version space exhausted; define a new scheme")
     return f"1{chr(ord(letter) + 1)}-000"
 
-def source_version():
+def source_version(*, allow_beta=False):
     text = (ROOT / "build.gradle.kts").read_text()
     name = re.search(r'extra\["soraeVersionName"\]\s*=\s*"([^"]+)"', text).group(1)
     code = int(re.search(r'extra\["soraeVersionCode"\]\s*=\s*(\d+)', text).group(1))
     suffix = re.search(r'extra\["soraeBetaSuffix"\]\s*=\s*"([^"]*)"', text).group(1)
     version_tuple(name)
-    require(0 < code <= 2100000000 and not suffix, "Stable version name/code and empty beta suffix required")
+    require(0 < code <= 2100000000, "Invalid version code")
+    if suffix:
+        require(allow_beta and re.fullmatch(r"beta[1-9][0-9]{0,5}", suffix),
+                "Stable version name/code and empty beta suffix required")
+        name += "-" + suffix
     return name, code
 
 def verify_progress(previous, current):
