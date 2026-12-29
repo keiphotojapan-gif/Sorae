@@ -92,8 +92,8 @@ fun PillSegmentedControl(
         modifier = modifier
             .fillMaxWidth()
             .then(trackSurface)
-            .clip(TrackShape)
-            .then(if (floating) Modifier else Modifier.background(trackColor)),
+            .then(if (floating) Modifier else Modifier.contentGlassPanel(TrackShape, trackColor))
+            .clip(TrackShape),
     ) {
         val inset = with(density) { TRACK_PADDING.toPx() }
         val labelPadding = with(density) { LABEL_PADDING.toPx() }

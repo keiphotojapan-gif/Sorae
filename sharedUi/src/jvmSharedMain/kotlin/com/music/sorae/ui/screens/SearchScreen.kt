@@ -1,5 +1,9 @@
 package com.music.sorae.ui.screens
 
+import com.music.sorae.ui.components.EditorialActionSpec
+import com.music.sorae.ui.components.EditorialPlayCircle
+import com.music.sorae.ui.components.EditorialSideCircle
+
 import com.music.sorae.ui.components.contentGlassRim
 
 import androidx.compose.ui.zIndex
@@ -198,6 +202,8 @@ fun SearchScreen(
     onPageColorChanged: (Color?) -> Unit = {},
     externalFilterHeight: Dp? = null,
     externalControlsHeight: Dp? = null,
+    onTopBrowsePlay: ((BrowseItem) -> Unit)? = null,
+    onTopBrowsePlaylist: ((BrowseItem) -> Unit)? = null,
 ) {
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -263,6 +269,10 @@ fun SearchScreen(
     var controlsPx by remember { mutableIntStateOf(0) }
     val controlsHeight = if (externalControlsHeight != null && !showField) topPadding + externalControlsHeight
         else with(LocalDensity.current) { if (controlsPx > 0) controlsPx.toDp() else topPadding + 48.dp }
+    // Only the floating mobile chrome permits a truly edge-to-edge photo.
+    val fullBleedArtist = artistHero && externalControlsHeight != null && !showField
+    val artistImageHeight = if (fullBleedArtist) heroHeight + controlsHeight else heroHeight
+    val resultTopInset = if (fullBleedArtist) 0.dp else controlsHeight
     // The full-window list owns the photo and all rows. Top padding places
     // the first result below the controls at rest, but is not a clip boundary:
     // on scroll artwork and text travel behind the floating glass as one layer.
@@ -323,7 +333,7 @@ fun SearchScreen(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = controlsHeight, bottom = contentPadding.calculateBottomPadding()),
+            contentPadding = PaddingValues(top = resultTopInset, bottom = contentPadding.calculateBottomPadding()),
         ) {
             when {
                 searchingLibrary || searchingAddons -> librarySearchResults(
@@ -421,8 +431,11 @@ fun SearchScreen(
                                 onClick = { onBrowseClick(featuredBrowse.item) },
                                 onLongPress = onBrowseLongPress?.let { { it(featuredBrowse.item) } },
                                 palette = pagePalette,
-                                heroHeight = heroHeight,
+                                heroHeight = if (artistHero) artistImageHeight else heroHeight,
                                 hideEyebrow = artistHero,
+                                fullBleedArtist = fullBleedArtist,
+                                onPlay = onTopBrowsePlay?.takeIf { featuredBrowse.item.type == BrowseType.ALBUM || featuredBrowse.item.type == BrowseType.PLAYLIST }?.let { play -> { play(featuredBrowse.item) } },
+                                onPlaylist = onTopBrowsePlaylist?.takeIf { featuredBrowse.item.type == BrowseType.ALBUM || featuredBrowse.item.type == BrowseType.PLAYLIST }?.let { add -> { add(featuredBrowse.item) } },
                             )
                         }
                     }
@@ -629,111 +642,57 @@ private fun TopResultCard(
     modifier: Modifier = Modifier,
     editorial: Boolean = false,
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .then(if (editorial) Modifier else Modifier.background(MaterialTheme.colorScheme.background))
-            .padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 12.dp, bottom = PrimaryTabLayout.controlGap)
-            .longPressMenuClickable(onClick = onPlay, onLongClick = onLongPress)
-            .contextClick(onLongPress),
+    Column(modifier.fillMaxWidth()
+        .padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 12.dp, bottom = 12.dp)
+        .longPressMenuClickable(onClick = onPlay, onLongClick = onLongPress)
+        .contextClick(onLongPress),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(
-            text = stringResource(Res.string.editorial_top_result),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        Spacer(Modifier.height(10.dp))
-        if (editorial) {
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val artWidth = EditorialLayout.featureWidth(maxWidth)
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(EditorialLayout.gap),
-                ) {
-                    AsyncImage(
-                        model = song.thumbnailUrl?.artworkAt(com.music.sorae.data.model.HEADER_ART_PX),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.width(artWidth)
-                            .aspectRatio(if (song.isVideo) VIDEO_ASPECT else 1f)
-                            .clip(RoundedCornerShape(10.dp)),
-                    )
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = song.title,
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = song.artist,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    RowMoreButton(onClick = onLongPress,
-                        tint = MaterialTheme.colorScheme.onSurface, iconSize = 24.dp)
-                }
-            }
-        } else {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                AsyncImage(
-                    model = song.thumbnailUrl?.artworkAt(ROW_ART_PX),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.trackArtSize(72.dp, song.isVideo).clip(RoundedCornerShape(10.dp)),
-                )
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = song.title,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = song.artist,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                RowMoreButton(
-                    onClick = onLongPress,
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    iconSize = 24.dp,
-                )
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(PrimaryTabLayout.controlGap),
-            verticalArrangement = Arrangement.spacedBy(PrimaryTabLayout.controlGap),
-        ) {
-            OutlinedButton(
-                onClick = onPlay,
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-            ) {
-                Icon(Icons.Rounded.PlayArrow, contentDescription = null)
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(Res.string.play))
-            }
-            OutlinedButton(
-                onClick = onPlaylist,
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-            ) {
-                Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = null)
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(Res.string.playlist_action))
-            }
-        }
+        SearchResultEyebrow()
+        SearchResultCover(song.thumbnailUrl, if (song.isVideo) VIDEO_ASPECT else 1f)
+        SearchResultHeading(song.title, song.artist)
+        SearchResultActions(onPlay, onPlaylist, onLongPress)
+    }
+}
+
+@Composable
+private fun SearchResultEyebrow() {
+    Text(stringResource(Res.string.editorial_top_result), style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp))
+}
+
+@Composable
+private fun SearchResultCover(url: String?, aspect: Float = 1f) {
+    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val width = minOf(maxWidth * .72f, 280.dp)
+        val shape = RoundedCornerShape(12.dp)
+        AsyncImage(model = url?.artworkAt(com.music.sorae.data.model.HEADER_ART_PX),
+            contentDescription = null, contentScale = ContentScale.Crop,
+            modifier = Modifier.width(width).aspectRatio(aspect).clip(shape)
+                .contentGlassRim(shape).background(MaterialTheme.colorScheme.surfaceVariant))
+    }
+}
+
+@Composable
+private fun SearchResultHeading(title: String, subtitle: String) {
+    Text(title, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onBackground, maxLines = 3, overflow = TextOverflow.Ellipsis,
+        textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER, vertical = 6.dp))
+    Text(subtitle, style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis,
+        textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER, vertical = 4.dp))
+}
+
+@Composable
+private fun SearchResultActions(play: () -> Unit, playlist: (() -> Unit)?, more: (() -> Unit)?) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(EditorialActionSpec.gap, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically) {
+        EditorialSideCircle(Icons.Rounded.MoreVert, stringResource(Res.string.more), onClick = { more?.invoke() }, enabled = more != null)
+        EditorialPlayCircle(stringResource(Res.string.play), play)
+        EditorialSideCircle(Icons.AutoMirrored.Rounded.PlaylistAdd, stringResource(Res.string.playlist_action),
+            onClick = { playlist?.invoke() }, enabled = playlist != null)
     }
 }
 
@@ -747,6 +706,9 @@ private fun FeaturedBrowseCard(
     palette: ArtworkPalette,
     heroHeight: Dp,
     hideEyebrow: Boolean = false,
+    fullBleedArtist: Boolean = false,
+    onPlay: (() -> Unit)? = null,
+    onPlaylist: (() -> Unit)? = null,
 ) {
     val isArtist = item.type == BrowseType.ARTIST
     Column(
@@ -755,11 +717,7 @@ private fun FeaturedBrowseCard(
             .contextClick(onLongPress),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (!hideEyebrow) Text(
-            text = stringResource(Res.string.editorial_top_result),
-            style = MaterialTheme.typography.labelLarge, color = palette.onBackground,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER, vertical = 12.dp),
-        )
+        if (!hideEyebrow) SearchResultEyebrow()
         if (isArtist) {
             // Same edge-to-edge hero and eased foot mask as DetailScreen's
             // artist page; the last pixel is exactly the list's wash.
@@ -770,9 +728,9 @@ private fun FeaturedBrowseCard(
                     modifier = Modifier.fillMaxSize().background(palette.elevated),
                 )
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                    0f to palette.wash.copy(alpha = .75f),
-                    .10f to palette.wash.copy(alpha = .10f),
-                    .22f to Color.Transparent,
+                    0f to palette.wash.copy(alpha = if (fullBleedArtist) .24f else .75f),
+                    .16f to palette.wash.copy(alpha = if (fullBleedArtist) .12f else .10f),
+                    .28f to Color.Transparent,
                     .45f to Color.Transparent,
                     .65f to palette.wash.copy(alpha = .30f),
                     .82f to palette.wash.copy(alpha = .72f),
@@ -781,25 +739,12 @@ private fun FeaturedBrowseCard(
                 )))
             }
         } else {
-            AsyncImage(
-                model = item.thumbnailUrl.artworkAt(com.music.sorae.data.model.HEADER_ART_PX),
-                contentDescription = null, contentScale = ContentScale.Fit,
-                modifier = Modifier.size(minOf(heroHeight, 280.dp)).clip(RoundedCornerShape(12.dp))
-                    .contentGlassRim(RoundedCornerShape(12.dp)).background(palette.elevated),
-            )
+            SearchResultCover(item.thumbnailUrl)
         }
-        Text(
-            item.title, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold,
-            color = palette.onBackground, maxLines = 3, overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER),
-        )
-        Text(
-            item.subtitle.ifBlank { item.type.name.lowercase(Locale.ROOT).replaceFirstChar { it.uppercase(Locale.ROOT) } },
-            style = MaterialTheme.typography.bodyMedium, color = palette.onBackgroundVariant,
-            maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
-        )
+        SearchResultHeading(item.title, item.subtitle.ifBlank {
+            item.type.name.lowercase(Locale.ROOT).replaceFirstChar { it.uppercase(Locale.ROOT) }
+        })
+        if (!isArtist && onPlay != null) SearchResultActions(onPlay, onPlaylist, onLongPress)
         Spacer(Modifier.height(8.dp))
     }
 }

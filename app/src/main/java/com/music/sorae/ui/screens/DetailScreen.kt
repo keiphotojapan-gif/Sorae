@@ -1,5 +1,9 @@
 package com.music.sorae.ui.screens
 
+import com.music.sorae.ui.components.EditorialActionSpec
+import com.music.sorae.ui.components.EditorialPlayCircle
+import com.music.sorae.ui.components.EditorialSideCircle
+
 import com.music.sorae.ui.components.contentGlassRim
 
 import com.music.sorae.ui.screens.LocalFocusedEditorialArtwork
@@ -267,12 +271,12 @@ private val HEADER_DROP = 44.dp
 private val ARTIST_HEADER_LIFT = 64.dp
 
 /** The artist action row: a large Play flanked by two smaller glass circles. */
-private val ARTIST_PLAY_BUTTON = 70.dp
+private val ARTIST_PLAY_BUTTON = EditorialActionSpec.playSize
 
 /** A larger share of a smaller circle than the release headers' 0.44. */
-private const val ARTIST_PLAY_ICON_SCALE = 0.56f
-private val ARTIST_SIDE_BUTTON = 52.dp
-private val ARTIST_ACTION_GAP = 24.dp
+private const val ARTIST_PLAY_ICON_SCALE = EditorialActionSpec.playIconScale
+private val ARTIST_SIDE_BUTTON = EditorialActionSpec.sideSize
+private val ARTIST_ACTION_GAP = EditorialActionSpec.gap
 
 /** The title logo's widest share of the page, and tallest share of the photo. */
 private const val ARTIST_LOGO_WIDTH = 0.82f
@@ -1754,44 +1758,8 @@ private fun PlayCircle(
     containerColor: Color,
 ) {
     val haptics = rememberHaptics()
-    val description = stringResource(R.string.play)
-    Box(
-        modifier = Modifier
-            .size(size)
-            .clip(CircleShape)
-            .clickable {
-                haptics.play(Haptic.Resume)
-                onClick()
-            }
-            // Offscreen so the clear below cuts the circle drawn under it,
-            // not whatever the page has behind.
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-            .drawWithContent {
-                drawCircle(containerColor)
-                val box = this.size.minDimension * iconScale
-                val unit = box / 24f
-                val origin = Offset((this.size.width - box) / 2f, (this.size.height - box) / 2f)
-                val triangle = androidx.compose.ui.graphics.Path().apply {
-                    moveTo(origin.x + 6.8f * unit, origin.y + 4.8f * unit)
-                    lineTo(origin.x + 19.2f * unit, origin.y + 12f * unit)
-                    lineTo(origin.x + 6.8f * unit, origin.y + 19.2f * unit)
-                    close()
-                }
-                drawPath(triangle, Color.Black, blendMode = BlendMode.Clear)
-                // The same round-joined pen the icon is drawn with.
-                drawPath(
-                    triangle,
-                    Color.Black,
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(
-                        width = 2f * unit,
-                        cap = androidx.compose.ui.graphics.StrokeCap.Round,
-                        join = androidx.compose.ui.graphics.StrokeJoin.Round,
-                    ),
-                    blendMode = BlendMode.Clear,
-                )
-            }
-            .semantics { contentDescription = description },
-    )
+    EditorialPlayCircle(stringResource(R.string.play), { haptics.play(Haptic.Resume); onClick() },
+        size = size, iconScale = iconScale, containerColor = containerColor)
 }
 
 /**
@@ -1814,29 +1782,7 @@ private fun CircleIconButton(
     enabled: Boolean = true,
 ) {
     val haptics = rememberHaptics()
-    Box(
-        modifier = Modifier
-            .size(size)
-            .alpha(if (enabled) 1f else DISABLED_ACTION_ALPHA)
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = LIGHT_FILL_ALPHA), CircleShape)
-            // The glass rim the floating bars wear, with Liquid Glass on. Rim
-            // only: over the page's flat tint a blurred fill would look the same.
-            .liquidGlassRim(CircleShape)
-            .border(1.dp, Color.White.copy(alpha = TOP_RELEASE_EDGE_ALPHA), CircleShape)
-            .clickable(enabled = enabled) {
-                haptics.play(haptic)
-                onClick()
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.size(size * 0.44f),
-        )
-    }
+    EditorialSideCircle(icon, contentDescription, { haptics.play(haptic); onClick() }, size = size, enabled = enabled)
 }
 
 /** "1.2M subscribers" and "3.4M monthly listeners", off the artist header. */

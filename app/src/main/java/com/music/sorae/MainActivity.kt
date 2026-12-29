@@ -3988,6 +3988,24 @@ private fun SoraeApp(
                                         viewModel.loadPlaylists()
                                         playlistTarget = song
                                     },
+                                    onTopBrowsePlay = { item ->
+                                        val target = BrowseTarget(browseId = item.browseId, title = item.title,
+                                            subtitle = item.subtitle, thumbnailUrl = item.thumbnailUrl, type = item.type)
+                                        withBrowseSongs(target) { songs ->
+                                            if (songs.isNotEmpty()) {
+                                                QueueShuffle.disableForNextQueue()
+                                                play(songs, 0)
+                                            }
+                                        }
+                                    },
+                                    onTopBrowsePlaylist = if (signedIn) { item ->
+                                        val target = BrowseTarget(browseId = item.browseId, title = item.title,
+                                            subtitle = item.subtitle, thumbnailUrl = item.thumbnailUrl, type = item.type)
+                                        viewModel.loadPlaylists()
+                                        withBrowseSongs(target) { songs ->
+                                            if (songs.isNotEmpty()) albumPlaylistTarget = target.copy(songs = songs)
+                                        }
+                                    } else null,
                                     onBrowseClick = { item ->
                                         viewModel.recordEntity(SearchHistoryEntity(
                                             id = item.browseId ?: "",

@@ -451,15 +451,17 @@ fun LazyListScope.intelligenceMoodItems(
     onMood: ((TopPickMood, String) -> Unit)?, onShowMoods: () -> Unit,
     editorial: EditorialPresentation?,
 ) {
-    if (chips.isNotEmpty()) {
-        item(key = "intelligence:mood-chips") {
-            SectionHeader(stringResource(Res.string.find_your_mood), consistentSize = true)
-            HomeChipRow(chips, selected, onSelect)
+    if (chips.isNotEmpty() || onMood != null) {
+        item(key = "intelligence:mood-heading") {
+            SectionHeader(stringResource(Res.string.find_your_mood),
+                onShowAll = onShowMoods.takeIf { onMood != null && selected == null },
+                large = true, pageTitle = true)
+            if (chips.isNotEmpty()) HomeChipRow(chips, selected, onSelect)
         }
     }
     if (selected == null) {
         if (onMood != null) item(key = "intelligence:mood-stations") {
-            FindYourMoodShelf(onMood, onShowMoods, editorial = editorial)
+            FindYourMoodShelf(onMood, onShowMoods, editorial = editorial, showHeading = false)
         }
         return
     }
@@ -952,6 +954,7 @@ internal fun SectionHeader(
     onShowAll: (() -> Unit)? = null,
     large: Boolean = false,
     consistentSize: Boolean = false,
+    pageTitle: Boolean = false,
 ) {
     val displayTitle = localizeShelfTitle(title)
     val displaySubtitle = localizeShelfSubtitle(subtitle)
@@ -969,7 +972,7 @@ internal fun SectionHeader(
             ) {
                 Text(
                     text = displayTitle,
-                    style = if (large || consistentSize) largeSectionTitleStyle() else MaterialTheme.typography.titleMedium,
+                    style = if (pageTitle) primaryTabTitleStyle() else if (large || consistentSize) largeSectionTitleStyle() else MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
