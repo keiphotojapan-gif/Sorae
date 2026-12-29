@@ -127,6 +127,15 @@ class EditorialLayoutTest {
         assertTrue(kotlin.math.abs(EditorialLayout.flowRotation(.001f)) < .001f)
     }
 
+    @Test fun artworkFocusFadesWhenShelfLeavesViewport() {
+        assertEquals(1f, editorialFocusStrength(200f, 200f, 0f, 600f), .001f)
+        assertEquals(0f, editorialFocusStrength(0f, 200f, 0f, 600f), .001f)
+        assertEquals(.5f, editorialFocusStrength(100f, 200f, 0f, 600f), .001f)
+        assertEquals(0f, editorialFocusStrength(200f, 200f, 600f, 600f), .001f)
+        assertTrue(editorialFocusStrength(200f, 200f, 100f, 600f) <
+            editorialFocusStrength(200f, 200f, 0f, 600f))
+    }
+
     @Test fun coverFlowCentersEndItemsAndLeavesNeighborRoom() {
         for (width in listOf(320, 360, 412, 600, 1000)) {
             val cover = EditorialLayout.flowCoverSize(width.dp, 500.dp, 5)

@@ -1,5 +1,9 @@
 package com.music.sorae.ui.screens
 
+import com.music.sorae.ui.components.GlassArtworkFrame
+import com.music.sorae.ui.components.contentGlassRim
+import com.music.sorae.ui.components.artworkOverlayGlass
+
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.snap
@@ -238,6 +242,7 @@ internal fun TopPicksShelf(
                                 modifier = Modifier.width(cardWidth).then(if (immersive) Modifier.aspectRatio(1f)
                                     .coverFlowTransform(rowState, index, editorial?.reducedMotion == true, rtl) else Modifier),
                                 immersive = immersive,
+                                centered = index == centered,
                             )
                         }
                     }
@@ -354,41 +359,43 @@ private fun TopPickCard(
     onLongPress: ((TopPick) -> Unit)?,
     modifier: Modifier,
     immersive: Boolean = false,
+    centered: Boolean = false,
 ) {
     val text = cardText(pick, listenerName)
     val longPress = onLongPress?.let { { it(pick) } }
-    Box(
+    val branded = pick.kind == TopPickKind.PERSONAL_STATION || pick.kind == TopPickKind.DISCOVERY_STATION ||
+        pick.kind == TopPickKind.MOOD || pick.kind == TopPickKind.ARTIST_AND_SIMILAR
+    val eyebrowColor = when (pick.kind) {
+        TopPickKind.PERSONAL_STATION -> Color(0xFFFFD2DA)
+        TopPickKind.DISCOVERY_STATION -> Color(0xFFCDBDFF)
+        TopPickKind.MOOD -> (pick.mood ?: TopPickMood.FEEL_GOOD).style().eyebrow
+        TopPickKind.ARTIST_AND_SIMILAR -> collagePalette(pick.artistName.orEmpty()).eyebrow
+        else -> PhotoEyebrow
+    }
+    GlassArtworkFrame(
         modifier = modifier
             .then(if (immersive) Modifier.clip(TopPickShape).semantics { contentDescription = text.title }
                 else Modifier.aspectRatio(TOP_PICK_RATIO).clip(TopPickShape).thumbnailBorder(TopPickShape))
+            .contentGlassRim(TopPickShape)
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .longPressMenuClickable(onClick = { onClick(pick, text.title) }, onLongClick = longPress)
             .contextClick(longPress),
-    ) {
-        val eyebrowColor: Color
-        val branded: Boolean
+        live = branded && centered,
+        artwork = {
         when (pick.kind) {
             TopPickKind.PERSONAL_STATION -> {
                 PersonalStationArt(Modifier.fillMaxSize())
-                eyebrowColor = Color(0xFFFFD2DA)
-                branded = true
             }
             TopPickKind.DISCOVERY_STATION -> {
                 DiscoveryStationArt(Modifier.fillMaxSize())
-                eyebrowColor = Color(0xFFCDBDFF)
-                branded = true
             }
             TopPickKind.MOOD -> {
                 val style = (pick.mood ?: TopPickMood.FEEL_GOOD).style()
                 MoodArt(pick.mood ?: TopPickMood.FEEL_GOOD, style, Modifier.fillMaxSize())
-                eyebrowColor = style.eyebrow
-                branded = true
             }
             TopPickKind.ARTIST_AND_SIMILAR -> {
                 val palette = collagePalette(pick.artistName.orEmpty())
                 ArtistCollageArt(pick.images, palette, Modifier.fillMaxSize())
-                eyebrowColor = palette.eyebrow
-                branded = true
             }
             TopPickKind.LATEST_RELEASE, TopPickKind.NEW_RELEASE_MIX -> {
                 ReleaseArt(
@@ -402,8 +409,6 @@ private fun TopPickCard(
                         }
                     },
                 )
-                eyebrowColor = PhotoEyebrow
-                branded = false
             }
             TopPickKind.FEATURED_ARTIST -> {
                 AsyncImage(
@@ -427,24 +432,26 @@ private fun TopPickCard(
                             ),
                         ),
                 )
-                eyebrowColor = PhotoEyebrow
-                branded = false
             }
         }
+        },
+        overlay = {
         if (branded) {
+            Box(
+                Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp)
+                    .artworkOverlayGlass(CircleShape).padding(horizontal = 8.dp, vertical = 6.dp),
+            ) {
             Icon(
                 painter = painterResource(Res.drawable.ic_logo),
                 contentDescription = null,
                 tint = Color.White,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 12.dp, end = 12.dp)
-                    .height(15.dp)
-                    .aspectRatio(730f / 484f),
+                modifier = Modifier.height(15.dp).aspectRatio(730f / 484f),
             )
+            }
         }
         if (!immersive) CardCaption(text, eyebrowColor, Modifier.align(Alignment.BottomStart))
-    }
+        },
+    )
 }
 
 @Composable
@@ -1724,7 +1731,8 @@ private fun MoodTile(mood: TopPickMood, onClick: (TopPickMood, String) -> Unit, 
                 .fillMaxWidth()
                 .aspectRatio(1f)
                 .clip(RoundedCornerShape(12.dp))
-                .thumbnailBorder(RoundedCornerShape(12.dp)),
+                .thumbnailBorder(RoundedCornerShape(12.dp))
+                .contentGlassRim(RoundedCornerShape(12.dp)),
         ) {
             // Still. A shelf of tiles each breathing on its own loop kept the
             // page under the glass bars redrawing — and the bars' blur with

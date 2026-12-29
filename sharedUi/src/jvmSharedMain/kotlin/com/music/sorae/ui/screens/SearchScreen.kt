@@ -1,5 +1,7 @@
 package com.music.sorae.ui.screens
 
+import com.music.sorae.ui.components.contentGlassRim
+
 import androidx.compose.ui.zIndex
 
 import androidx.compose.runtime.mutableIntStateOf
@@ -453,6 +455,7 @@ fun SearchScreen(
                                         AsyncImage(model = browse.thumbnailUrl.artworkAt(com.music.sorae.data.model.HEADER_ART_PX),
                                             contentDescription = null, contentScale = ContentScale.Crop,
                                             modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(if (browse.type == BrowseType.ARTIST) CircleShape else RoundedCornerShape(12.dp))
+                                                .contentGlassRim(if (browse.type == BrowseType.ARTIST) CircleShape else RoundedCornerShape(12.dp))
                                                 .background(MaterialTheme.colorScheme.surfaceVariant))
                                         Text(browse.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground,
                                             modifier = Modifier.padding(top = 8.dp), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
@@ -778,7 +781,8 @@ private fun FeaturedBrowseCard(
             AsyncImage(
                 model = item.thumbnailUrl.artworkAt(com.music.sorae.data.model.HEADER_ART_PX),
                 contentDescription = null, contentScale = ContentScale.Fit,
-                modifier = Modifier.size(minOf(heroHeight, 280.dp)).clip(RoundedCornerShape(12.dp)).background(palette.elevated),
+                modifier = Modifier.size(minOf(heroHeight, 280.dp)).clip(RoundedCornerShape(12.dp))
+                    .contentGlassRim(RoundedCornerShape(12.dp)).background(palette.elevated),
             )
         }
         Text(

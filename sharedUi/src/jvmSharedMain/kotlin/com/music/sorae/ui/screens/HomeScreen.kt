@@ -1,5 +1,10 @@
 package com.music.sorae.ui.screens
 
+import com.music.sorae.ui.components.GlassArtworkFrame
+import com.music.sorae.ui.components.artworkOverlayGlass
+import com.music.sorae.ui.components.contentGlassRim
+import com.music.sorae.ui.components.contentGlassPanel
+
 import androidx.compose.ui.text.style.TextAlign
 
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -267,7 +272,8 @@ fun HomeScreen(
 
     BoxWithConstraints(modifier.fillMaxSize().then(if (editorial != null) Modifier.background(pagePalette.wash) else Modifier)) {
     val featureHeight = if (editorial != null) EditorialLayout.featureHeight(
-        maxHeight, contentPadding.calculateTopPadding(), contentPadding.calculateBottomPadding() + (if (leadFeature && title != null) 52.dp else 0.dp),
+        maxHeight, contentPadding.calculateTopPadding(), contentPadding.calculateBottomPadding() + (if (leadFeature && title != null) 52.dp else 0.dp) +
+            (if (leadFeature && intelligenceEntry != null) 32.dp else 0.dp),
     ) else 0.dp
     CompositionLocalProvider(LocalEditorialFeatureHeight provides featureHeight) {
     if (editorial != null) EditorialAmbientArtwork(
@@ -519,8 +525,8 @@ private fun HomeChipItem(title: String, selected: Boolean, onClick: () -> Unit) 
     Box(
         modifier = Modifier
             .heightIn(min = PrimaryTabLayout.minimumTouchHeight)
-            .clip(CircleShape)
-            .background(fill)
+            .contentGlassPanel(CircleShape, fill)
+            .then(if (selected) Modifier.background(fill.copy(alpha = .84f), CircleShape) else Modifier)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
@@ -923,7 +929,9 @@ fun HomeFeatureEntry(
     subtitle: String,
     onClick: () -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER, vertical = 4.dp)
+        .contentGlassPanel(RoundedCornerShape(20.dp), MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .5f))
+        .padding(vertical = 4.dp)) {
         SectionHeader(title = title, onShowAll = onClick, large = true)
         Text(
             text = subtitle,
@@ -1268,6 +1276,7 @@ fun VideoShelfCard(
                 .aspectRatio(VIDEO_ASPECT)
                 .clip(RoundedCornerShape(12.dp))
                 .thumbnailBorder(RoundedCornerShape(12.dp))
+                .contentGlassRim(RoundedCornerShape(12.dp))
                 .background(placeholderColor),
         ) {
             AsyncImage(
@@ -1333,8 +1342,7 @@ internal fun NewShelfCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+                .contentGlassPanel(RoundedCornerShape(12.dp), MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center,
         ) {
             if (logo != null) {
@@ -1435,7 +1443,8 @@ internal fun ShelfCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
-                        .clip(RoundedCornerShape(12.dp)),
+                        .clip(RoundedCornerShape(12.dp))
+                        .contentGlassRim(RoundedCornerShape(12.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
                     MeshGradientBackground(
@@ -1473,22 +1482,29 @@ internal fun ShelfCard(
                 icon = Icons.Rounded.Storage,
             )
             else -> {
-                Box(
+                GlassArtworkFrame(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
                         .clip(RoundedCornerShape(12.dp))
                         .thumbnailBorder(RoundedCornerShape(12.dp))
+                        .contentGlassRim(RoundedCornerShape(12.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant),
-                ) {
+                    live = isCurrent && isPlaying,
+                    artwork = {
                     AsyncImage(
                         model = item.thumbnailUrl.artworkAt(if (featured) com.music.sorae.data.model.HEADER_ART_PX else CARD_ART_PX),
                         contentDescription = null,
                         contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
                     )
-                    if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
-                }
+                    },
+                    overlay = {
+                        if (isCurrent && isPlaying) Box(
+                            Modifier.align(Alignment.Center).artworkOverlayGlass(CircleShape).padding(10.dp),
+                        ) { SearchPlayingBars() }
+                    },
+                )
             }
         }
         Spacer(Modifier.height(10.dp))

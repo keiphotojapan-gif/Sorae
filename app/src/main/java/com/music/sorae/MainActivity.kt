@@ -1,5 +1,8 @@
 package com.music.sorae
 
+import com.music.sorae.ui.components.AndroidContentGlass
+import com.music.sorae.ui.components.LocalContentGlassMaterial
+
 import com.music.sorae.ui.screens.intelligenceMoodItems
 
 import com.music.sorae.ui.screens.EditorialArtworkFocusHost
@@ -507,6 +510,7 @@ class MainActivity : AppCompatActivity() {
                 CompositionLocalProvider(
                     LocalOverscrollFactory provides iosOverscrollFactory,
                     LocalLiquidGlassEnabled provides liquidGlassEnabled,
+                    LocalContentGlassMaterial provides AndroidContentGlass,
                     LocalAppBackdrop provides appBackdrop,
                 ) {
                 // The window's width, measured rather than asked for.

@@ -1,5 +1,7 @@
 package com.music.sorae.ui.screens
 
+import com.music.sorae.ui.components.contentGlassRim
+
 import com.music.sorae.ui.screens.LocalFocusedEditorialArtwork
 import com.music.sorae.ui.screens.EditorialArtwork
 import androidx.compose.ui.graphics.lerp
@@ -1034,7 +1036,8 @@ private fun ReleaseHeader(
                 .size(sleeveSize)
                 .shadow(SLEEVE_SHADOW, SLEEVE_SHAPE)
                 .background(palette.elevated)
-                .thumbnailBorder(SLEEVE_SHAPE),
+                .thumbnailBorder(SLEEVE_SHAPE)
+                .contentGlassRim(SLEEVE_SHAPE),
         ) {
             // A cover that isn't there, or wouldn't load — a device folder, a
             // playlist with nothing on it yet, files with no picture — gets a
@@ -2412,6 +2415,7 @@ private fun SectionCard(
                 .aspectRatio(1f)
                 .clip(RoundedCornerShape(10.dp))
                 .thumbnailBorder(RoundedCornerShape(10.dp))
+                .contentGlassRim(RoundedCornerShape(10.dp))
                 .background(palette.elevated),
         )
         Spacer(Modifier.height(8.dp))

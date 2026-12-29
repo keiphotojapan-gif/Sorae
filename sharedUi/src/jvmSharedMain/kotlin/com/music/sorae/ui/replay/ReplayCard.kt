@@ -1,5 +1,7 @@
 package com.music.sorae.ui.replay
 
+import com.music.sorae.ui.components.contentGlassRim
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -105,6 +107,7 @@ fun ReplayCreditCard(
             .aspectRatio(CARD_RATIO)
             .shadow(16.dp, CardShape, clip = false)
             .clip(CardShape)
+            .contentGlassRim(CardShape)
             .clickable(onClick = onClick),
     ) {
         MeshGradientBackground(

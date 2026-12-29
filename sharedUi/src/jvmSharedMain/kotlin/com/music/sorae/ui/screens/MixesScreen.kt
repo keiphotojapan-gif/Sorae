@@ -1,5 +1,7 @@
 package com.music.sorae.ui.screens
 
+import com.music.sorae.ui.components.contentGlassRim
+
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -306,6 +308,7 @@ private fun StationTile(
     Box(
         modifier = modifier
             .then(if (immersive) Modifier.clip(shape) else Modifier.aspectRatio(1f).clip(shape).thumbnailBorder(shape))
+            .contentGlassRim(shape)
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress),
@@ -470,6 +473,7 @@ private fun FeatureCard(
         modifier = modifier
             .clip(shape)
             .thumbnailBorder(shape)
+            .contentGlassRim(shape)
             .background(palette.wash)
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress),

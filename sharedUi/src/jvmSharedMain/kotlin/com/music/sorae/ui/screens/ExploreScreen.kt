@@ -1,5 +1,7 @@
 package com.music.sorae.ui.screens
 
+import com.music.sorae.ui.components.contentGlassRim
+
 import com.music.sorae.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
@@ -160,6 +162,7 @@ private fun MoodGenreCard(
             .then(if (featured) Modifier.height(136.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.6f))
                 else Modifier.aspectRatio(MOOD_CARD_ASPECT))
             .clip(MOOD_CARD_SHAPE)
+            .contentGlassRim(MOOD_CARD_SHAPE)
             .clickable(onClick = onClick),
     )
 }
