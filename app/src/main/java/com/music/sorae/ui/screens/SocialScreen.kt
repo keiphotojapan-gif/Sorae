@@ -90,8 +90,8 @@ internal fun SocialScreen(
     }
     fun perform(work: suspend () -> Unit) {
         if (busy) return
+        busy = true; error = null
         scope.launch {
-            busy = true; error = null
             try { work() } catch (e: CancellationException) { throw e }
             catch (e: Exception) { error = socialErrorText(e) }
             finally { busy = false }
@@ -102,8 +102,8 @@ internal fun SocialScreen(
     }
     fun back() {
         when {
-            conversation -> conversation = false
             list != null -> list = null
+            conversation -> conversation = false
             edit -> edit = false
             else -> { selected = null; person = null; blend = null }
         }
@@ -153,6 +153,32 @@ internal fun SocialScreen(
         }
     }
     LaunchedEffect(selected, conversation, edit, list?.optString("id")) { listState.scrollToItem(0) }
+    // Refresh the same server-owned list while either collaborator has it
+    // open. Revoked access immediately removes the previously loaded screen.
+    LaunchedEffect(client, client.token, list?.optString("id"), active) {
+        val id = list?.optString("id") ?: return@LaunchedEffect
+        if (!active || client.token == null) return@LaunchedEffect
+        while (true) {
+            delay(8_000)
+            if (busy) continue
+            try {
+                list = client.call("playlist", JSONObject().put("ref", id)).getJSONObject("playlist")
+            } catch (e: CancellationException) { throw e }
+            catch (e: SocialFailure) {
+                if (e.status == 401 || e.status == 403) list = null
+                error = socialErrorText(e)
+                break
+            } catch (e: Exception) { error = socialErrorText(e); break }
+        }
+    }
+    LaunchedEffect(conversation, messages.lastOrNull()?.optString("id")) {
+        if (conversation && list == null && messages.isNotEmpty()) {
+            val count = listState.layoutInfo.totalItemsCount
+            if (count > 0 && (listState.firstVisibleItemIndex == 0 ||
+                    (listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= count - 3))
+                listState.scrollToItem(count - 1)
+        }
+    }
 
     val profile = person?.optJSONObject("profile")
     val target = selected
@@ -192,7 +218,7 @@ internal fun SocialScreen(
             item {
                 SocialPanel {
                     Text("音楽で、つながる。", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                    Text("GoogleでSorae IDを作成します。プロフィールは承認済みフォロワーにのみ公開され、再生状況は初期状態では非公開です。")
+                    Text("GoogleでSorae IDを作成します。検索には名前とIDのみ表示されます。プロフィールは承認済みフォロワーにのみ公開され、再生状況と好みは初期状態では非公開です。")
                     SocialButton("Googleでログイン", enabled = !busy) {
                         perform {
                             val id = client.clientId()
@@ -368,6 +394,19 @@ internal fun SocialScreen(
             items(members, key = { "person:" + it.optString("id") }) { user ->
                 PersonRow(user) { openPerson(user.optString("id")) }
             }
+            me.optJSONObject("song")?.let { track ->
+                item { SocialTitle("プロフィール曲"); SocialPanel { SocialTrackRow(track, { track.socialSong()?.let { onPlay(listOf(it), 0) } }) } }
+            }
+            replaySummary?.let { summary ->
+                item {
+                    SocialTitle("My Replay")
+                    val parts = summary.split("\n", limit = 3)
+                    ReplayCreditCard(label = parts.first(), value = parts.getOrNull(1).orEmpty(),
+                        detail = parts.getOrNull(2), artworkUrl = currentSong?.thumbnailUrl,
+                        holder = me.optString("name"), memberSince = null, onClick = null,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER))
+                }
+            }
             val favorites = me.objects("favorites")
             if (favorites.isNotEmpty()) item { SocialTitle("Favorite Music"); FavoriteFlow(favorites, reducedMotion, onPlay) }
             val lists = feed?.objects("playlists").orEmpty()
@@ -537,8 +576,8 @@ internal fun SocialRecipientPicker(client: SocialClient, payload: SocialShare, o
     }
     fun deliver(action: suspend () -> Unit) {
         if (loading) return
+        loading = true; failure = null
         scope.launch {
-            loading = true; failure = null
             try { action(); onDismiss() } catch (e: CancellationException) { throw e }
             catch (e: Exception) { failure = socialErrorText(e) }
             finally { loading = false }
