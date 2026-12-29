@@ -1,5 +1,7 @@
 package com.music.sorae.ui.screens
 
+import androidx.compose.ui.zIndex
+
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.onSizeChanged
@@ -255,43 +257,17 @@ fun SearchScreen(
     val heroHeight = minOf(maxWidth / .95f, maxHeight * .48f).coerceAtLeast(1.dp)
     var controlsPx by remember { mutableIntStateOf(0) }
     val controlsHeight = with(LocalDensity.current) { if (controlsPx > 0) controlsPx.toDp() else topPadding + 48.dp }
-    val heroSpace = heroHeight
-    // The artwork starts at the window's first pixel, behind the fixed
-    // search controls and floating account pill. No second image in the list.
-    if (artistHero && ambientArtwork != null) {
-        // Full-width photography is clipped to the body below the measured
-        // controls; the edge-to-edge palette still reaches the status bar.
-        Box(Modifier.fillMaxSize().padding(top = controlsHeight).clipToBounds()) {
-        Box(Modifier.fillMaxWidth().height(heroHeight).graphicsLayer {
-            translationY = if (listState.firstVisibleItemIndex == 0)
-                -listState.firstVisibleItemScrollOffset.toFloat() else -size.height
-        }) {
-            AsyncImage(
-                model = ambientArtwork.artworkAt(com.music.sorae.data.model.HEADER_ART_PX),
-                contentDescription = null, contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().background(pagePalette.elevated),
-            )
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                0f to resultSurface,
-                .12f to resultSurface.copy(alpha = .06f),
-                .26f to Color.Transparent,
-                .45f to Color.Transparent,
-                .65f to resultSurface.copy(alpha = .30f),
-                .82f to resultSurface.copy(alpha = .72f),
-                .94f to resultSurface.copy(alpha = .95f),
-                1f to resultSurface,
-            )))
-        }
-        }
-    }
-    Column(modifier = Modifier.fillMaxSize()) {
+    // The full-window list owns the photo and all rows. Top padding places
+    // the first result below the controls at rest, but is not a clip boundary:
+    // on scroll artwork and text travel behind the floating glass as one layer.
+    Box(modifier = Modifier.fillMaxSize()) {
         // Search field and filter tabs stay fixed at the top, outside the
         // scrolling list, so they're always reachable rather than scrolling
         // away with the results or recent searches beneath them.
         // The FrostedTopBar is visible on this tab (showing "Search"), so we
         // clear it fully — status bar inset + bar height + breathing gap — so
         // the search field sits cleanly below the bar instead of overlapping it.
-        Column(modifier = Modifier.fillMaxWidth().onSizeChanged { controlsPx = it.height }.padding(top = topPadding)) {
+        Column(modifier = Modifier.fillMaxWidth().zIndex(1f).onSizeChanged { controlsPx = it.height }.padding(top = topPadding)) {
             if (showField) {
                 SearchField(
                     query = query,
@@ -339,8 +315,8 @@ fun SearchScreen(
 
         LazyColumn(
             state = listState,
-            modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds(),
-            contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(top = controlsHeight, bottom = contentPadding.calculateBottomPadding()),
         ) {
             when {
                 searchingLibrary || searchingAddons -> librarySearchResults(
@@ -438,8 +414,8 @@ fun SearchScreen(
                                 onClick = { onBrowseClick(featuredBrowse.item) },
                                 onLongPress = onBrowseLongPress?.let { { it(featuredBrowse.item) } },
                                 palette = pagePalette,
-                                heroHeight = if (artistHero) heroSpace else heroHeight,
-                                externalHero = artistHero,
+                                heroHeight = heroHeight,
+                                hideEyebrow = artistHero,
                             )
                         }
                     }
@@ -762,7 +738,7 @@ private fun FeaturedBrowseCard(
     onLongPress: (() -> Unit)?,
     palette: ArtworkPalette,
     heroHeight: Dp,
-    externalHero: Boolean = false,
+    hideEyebrow: Boolean = false,
 ) {
     val isArtist = item.type == BrowseType.ARTIST
     Column(
@@ -771,14 +747,12 @@ private fun FeaturedBrowseCard(
             .contextClick(onLongPress),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (!externalHero) Text(
+        if (!hideEyebrow) Text(
             text = stringResource(Res.string.editorial_top_result),
             style = MaterialTheme.typography.labelLarge, color = palette.onBackground,
             modifier = Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER, vertical = 12.dp),
         )
-        if (externalHero) {
-            Spacer(Modifier.fillMaxWidth().height(heroHeight))
-        } else if (isArtist) {
+        if (isArtist) {
             // Same edge-to-edge hero and eased foot mask as DetailScreen's
             // artist page; the last pixel is exactly the list's wash.
             Box(Modifier.fillMaxWidth().height(heroHeight)) {
@@ -788,6 +762,9 @@ private fun FeaturedBrowseCard(
                     modifier = Modifier.fillMaxSize().background(palette.elevated),
                 )
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                    0f to palette.wash.copy(alpha = .75f),
+                    .10f to palette.wash.copy(alpha = .10f),
+                    .22f to Color.Transparent,
                     .45f to Color.Transparent,
                     .65f to palette.wash.copy(alpha = .30f),
                     .82f to palette.wash.copy(alpha = .72f),

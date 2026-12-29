@@ -191,6 +191,11 @@ fun Modifier.liquidGlassRim(shape: CornerBasedShape): Modifier {
     )
 }
 
+/** One exact material path for the floating navigation and search chrome. */
+@Composable
+internal fun navigationLiquidGlass(shape: CornerBasedShape): Modifier =
+    Modifier.liquidGlass(shape = shape)
+
 /**
  * Renders this composable as a liquid glass surface sampling [LocalAppBackdrop]:
  * vibrancy, blur and lens refraction, then a theme-adaptive surface tint (light

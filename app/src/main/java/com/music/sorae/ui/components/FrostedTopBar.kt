@@ -473,13 +473,11 @@ fun SearchGlassFilters(
     val shape = remember { SquirclePillShape() }
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val glass = LocalLiquidGlassEnabled.current && isGlassSupported() && !reduceDynamicBlur
-    val light = MaterialTheme.colorScheme.surface.luminance() > .5f
     PillSegmentedControl(
         options = options, selectedIndex = selectedIndex, onSelect = onSelect, modifier = modifier,
         trackSurface = searchControlSurface(shape, hazeState), floating = true,
         floatingLabelColor = if (glass) glassContentColor() else MaterialTheme.colorScheme.onSurface,
-        floatingIndicatorColor = if (light) Color.White.copy(alpha = .94f) else Color.White.copy(alpha = .19f),
-        floatingIndicatorBorderColor = if (light) Color.Black.copy(alpha = .09f) else Color.White.copy(alpha = .16f),
+        floatingIndicatorColor = if (glass) glassIndicatorColor() else MaterialTheme.colorScheme.surfaceVariant,
     )
 }
 
@@ -504,24 +502,12 @@ private fun Modifier.artworkActionEdgePadding(): Modifier = layout { measurable,
     }
 }
 
-/**
- * Search remains recognizably glass over white or black pages as well as over
- * album artwork. Sample the same live backdrop as the player and tab bar,
- * with a restrained contrast tint and a hairline that does not disappear on
- * white. Respect the user's blur/animation preferences and platform support.
- */
+/** Same live material factory as GlassNavBar and its mini-player. No custom
+ * tint, opaque fill, duplicate shadow, or extra pre-clip on the glass path. */
 @Composable
 private fun searchControlSurface(shape: CornerBasedShape, hazeState: HazeState?): Modifier {
-    val light = MaterialTheme.colorScheme.surface.luminance() > .5f
-    val reduceBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    val live = LocalLiquidGlassEnabled.current && isGlassSupported() && !reduceBlur
-    val tint = if (light) Color(0xFFE9EBEF).copy(alpha = .63f) else Color(0xFF24262B).copy(alpha = .75f)
-    val edge = if (light) Color.Black.copy(alpha = .13f) else Color.White.copy(alpha = .22f)
-    val fallback = if (light) Color(0xFFECEEF1) else Color(0xFF292B30)
-    return Modifier.shadow(2.dp, shape, clip = false)
-        .then(if (live) Modifier.clip(shape).liquidGlass(shape, surfaceTint = tint)
-            else Modifier.lightweightLiquidGlass(shape, fallback))
-        .border(.8.dp, edge, shape)
+    val live = LocalLiquidGlassEnabled.current && isGlassSupported()
+    return if (live) navigationLiquidGlass(shape) else artworkPageSurface(shape, hazeState)
 }
 
 /** The source chooser and result filters live outside the recorded backdrop,
