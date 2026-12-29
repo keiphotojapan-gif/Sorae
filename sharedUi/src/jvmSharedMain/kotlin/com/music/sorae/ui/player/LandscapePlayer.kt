@@ -442,6 +442,8 @@ internal fun LandscapeArtwork(
                 // portrait sleeve's note on TextureView stacking order.
                 modifier = Modifier
                     .fillMaxSize()
+                    .spatialRecordBox(enabled = canvas == null && canvasPair == null && clipEndFade == 0f,
+                        strength = shadowFraction)
                     .drawWithContent {
                         val underFeatheredClip = clipEndFade > 0f && !hideCanvas && clipCover.floatValue >= 1f
                         if ((artLoaded || !canvasRendered) && !underFeatheredClip) drawContent()

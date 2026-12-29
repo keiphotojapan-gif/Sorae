@@ -387,6 +387,7 @@ fun DetailScreen(
      * [ArtworkPalette] so it reads as this page rather than a sheet over it.
      */
     reorder: (@Composable (ArtworkPalette) -> Unit)? = null,
+    reviewScope: String = "",
 ) {
     val rawSongs = (page.songs as? UiState.Success)?.data.orEmpty()
     // A folder keeps its own sort — the one its top bar menu sets — rather
@@ -639,6 +640,9 @@ fun DetailScreen(
                 }
             }
 
+            if (page.type == BrowseType.ALBUM && !searching && folder == null) {
+                item(key = "album-review") { AlbumReviewSection(page.browseId, reviewScope) }
+            }
             if (searching) {
                 item(key = "search") {
                     DetailSearchField(

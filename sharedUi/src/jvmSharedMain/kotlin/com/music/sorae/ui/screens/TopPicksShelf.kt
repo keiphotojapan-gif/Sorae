@@ -1727,6 +1727,7 @@ private fun MoodTile(mood: TopPickMood, onClick: (TopPickMood, String) -> Unit, 
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
+                .spatialRecordBox(enabled = LocalCenteredArtworkFlow.current)
                 .clip(RoundedCornerShape(12.dp))
                 .thumbnailBorder(RoundedCornerShape(12.dp))
                 .contentGlassRim(RoundedCornerShape(12.dp)),

@@ -69,7 +69,7 @@ fun Modifier.spatialRecordBox(
             val y = geometry.top.coerceAtMost((size.height - fh).coerceAtLeast(0f))
             // Rear plane offset is opposite to the apparent angle. At the
             // center the box has two small, balanced side faces.
-            val rearLeft = if (turn >= 0f) 0f else size.width - fw
+            val rearLeft = (d - x).coerceIn(0f, (size.width - fw).coerceAtLeast(0f))
             val rearRight = rearLeft + fw
             val topFace = Path().apply {
                 moveTo(x, y); lineTo(rearLeft, 0f); lineTo(rearRight, 0f); lineTo(x + fw, y); close()

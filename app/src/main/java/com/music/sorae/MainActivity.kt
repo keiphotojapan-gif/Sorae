@@ -645,6 +645,7 @@ private fun SoraeApp(
     val navBarScroll = rememberFloatingTabBarScrollConnection()
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var exploreFriends by rememberSaveable { mutableStateOf(false) }
+    var openDaylist by rememberSaveable { mutableStateOf(false) }
     var searchPeople by rememberSaveable { mutableStateOf(false) }
     var socialQuery by rememberSaveable { mutableStateOf("") }
     // Explore loads the first time it's shown, not at launch beside Home.
@@ -3332,6 +3333,7 @@ private fun SoraeApp(
                         val pageContent: @Composable () -> Unit = {
                             if (pageRoute == AppRoute.Intelligence) {
                                 com.music.sorae.ui.screens.SoraeIntelligenceScreen(
+                                    startDaylist = openDaylist,
                                     contentPadding = listPadding,
                                     active = route == AppRoute.Intelligence && appForeground && !showNowPlaying && selectedHomeChip == null,
                                     showMoodFeed = selectedHomeChip != null && !hideHomeChips,
@@ -3765,6 +3767,7 @@ private fun SoraeApp(
                                 // This page's songs being rearranged, drawn in place of its list.
                                 val reordering = reorderTarget?.takeIf { it.browseId == page.browseId }
                                 DetailScreen(
+                                    reviewScope = activeAccountId.orEmpty(),
                                     page = page,
                                     currentSong = player.song,
                                     isPlaying = player.isPlaying,
@@ -3931,11 +3934,25 @@ private fun SoraeApp(
                                     homeLayout = homeLayout,
                                     onSantaCapTap = playChristmas,
                                     intelligenceEntry = {
-                                        com.music.sorae.ui.screens.HomeFeatureEntry(
-                                            title = stringResource(R.string.intelligence_title),
-                                            subtitle = stringResource(R.string.intelligence_entry),
-                                            onClick = { navigator.push(AppRoute.Intelligence) },
-                                        )
+                                        Column {
+                                            com.music.sorae.ui.screens.HomeFeatureEntry(
+                                                title = "Daylist",
+                                                subtitle = "時間帯に合わせた端末内の楽曲ミックス",
+                                                onClick = { openDaylist = true; navigator.push(AppRoute.Intelligence) },
+                                            )
+                                            topPicks?.firstOrNull { it.kind == TopPickKind.NEW_RELEASE_MIX }?.let { mix ->
+                                                com.music.sorae.ui.screens.HomeFeatureEntry(
+                                                    title = "Release Radar",
+                                                    subtitle = mix.title,
+                                                    onClick = { openTopPick(mix, "Release Radar") },
+                                                )
+                                            }
+                                            com.music.sorae.ui.screens.HomeFeatureEntry(
+                                                title = stringResource(R.string.intelligence_title),
+                                                subtitle = stringResource(R.string.intelligence_entry),
+                                                onClick = { openDaylist = false; navigator.push(AppRoute.Intelligence) },
+                                            )
+                                        }
                                     },
                                     onTopPickLongPress = { pick ->
                                         pick.browseId?.let { browseId ->
@@ -5905,8 +5922,8 @@ private fun SoraeApp(
             // Device playlists and directories have nowhere on the Library
             // page to be pinned to that would still mean anything off-device.
             val pinnableId = target.browseId?.takeIf {
-                target.type == BrowseType.PLAYLIST &&
-                    !it.startsWith(OfflinePlaylists.PREFIX) && !it.startsWith(LocalGroups.PREFIX)
+                (target.type == BrowseType.PLAYLIST || target.type == BrowseType.ALBUM || target.type == BrowseType.ARTIST) &&
+                    !it.startsWith("local:") && !it.startsWith(OfflinePlaylists.PREFIX) && !it.startsWith(LocalGroups.PREFIX)
             }
             // One of the offline player's own playlists, which are the user's
             // to rename and delete — all but Liked, which is the app's.

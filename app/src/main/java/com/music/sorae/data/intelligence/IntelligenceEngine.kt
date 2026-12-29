@@ -18,8 +18,24 @@ object IntelligenceEngine {
         val preferredArtists: Set<String> = emptySet(),
         val excludedArtists: Set<String> = emptySet(),
         val excludedTracks: Set<String> = emptySet(),
+        val discovery: Int = 0,
     )
     data class Pick(val song: Song, val score: Double)
+    data class ArtistShare(val name: String, val milliseconds: Long)
+
+    /** Only eligible local tracks and consented listening history are counted. */
+    fun artistShares(catalog: List<Song>, history: List<Listen>, taste: Taste): List<ArtistShare> {
+        if (!taste.learn) return emptyList()
+        val known = catalog.filter(::eligible).associateBy { it.videoId }
+        return history.mapNotNull { entry ->
+            val song = known[entry.id] ?: return@mapNotNull null
+            if (entry.milliseconds <= 0 || song.artist.isBlank() ||
+                song.videoId in taste.excludedTracks || artistKey(song.artist) in taste.excludedArtists) null
+            else ArtistShare(song.artist, entry.milliseconds)
+        }.groupBy { artistKey(it.name) }.values.map { rows ->
+            ArtistShare(rows.first().name, rows.sumOf { it.milliseconds })
+        }.sortedWith(compareByDescending<ArtistShare> { it.milliseconds }.thenBy { artistKey(it.name) })
+    }
 
     fun artistKey(artist: String): String = artist.trim().lowercase(Locale.ROOT)
 
@@ -65,8 +81,13 @@ object IntelligenceEngine {
             .filter { it.isNotBlank() }.take(12)
         val slot = now.toLocalDate().toEpochDay() * 4L + now.hour / 6
         fun rotation(id: String): Double {
-            val value = (id + ":" + slot).hashCode().toLong() and 0xffffffffL
-            return value / 4294967296.0
+            // Avalanche adjacent slots, rather than relying on the low
+            // bits of String.hashCode (which change only slightly by hour).
+            var value = (id + ":" + slot).hashCode()
+            value = (value xor (value ushr 16)) * 0x45d9f3b
+            value = (value xor (value ushr 16)) * 0x45d9f3b
+            value = value xor (value ushr 16)
+            return (value.toLong() and 0xffffffffL) / 4294967296.0
         }
         val ranked = allowed.asSequence().filter { song ->
             val haystack = IntelligenceCommand.normalize(when (field) {
@@ -83,7 +104,8 @@ object IntelligenceEngine {
                 val favorite = if (song.localUri in liked) 3.0 else 0.0
                 val history = (recentScore[song.videoId] ?: 0.0) +
                     ln(1.0 + (affinity[artist] ?: 0.0))
-                val base = preference + favorite + history
+                val novelty = if (taste.learn && song.videoId !in listened) taste.discovery.coerceIn(0, 100) / 100.0 else 0.0
+                val base = preference + favorite + history + novelty * 14.0
                 val score = when (mode) {
                     Mode.PERSONAL -> base
                     Mode.TIME_MIX -> base * 0.4 + rotation(song.videoId) * 10.0

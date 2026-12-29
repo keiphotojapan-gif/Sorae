@@ -61,6 +61,13 @@ class IntelligenceEngineTest {
         assertEquals(setOf(b, c), IntelligenceEngine.suggestedInsertions(queue, picks()).toSet())
         assertEquals(listOf(a), queue)
     }
+    @Test fun tasteSharesAndDiscoveryUseOnlyConsentedLocalHistory() {
+        val history = listOf(IntelligenceEngine.Listen(a.videoId, 10, 120000),
+            IntelligenceEngine.Listen(c.videoId, 1, 60000), IntelligenceEngine.Listen("remote", 99, 999999))
+        assertEquals(listOf("Artist A", "Artist C"), IntelligenceEngine.artistShares(listOf(a,b,c), history, IntelligenceEngine.Taste()).map { it.name })
+        assertTrue(IntelligenceEngine.artistShares(listOf(a,b,c), history, IntelligenceEngine.Taste(learn = false)).isEmpty())
+        assertEquals(b, picks(taste = IntelligenceEngine.Taste(discovery = 100), history = history).first().song)
+    }
     @Test fun recentAdditionIsNotReleaseDate() {
         val newer = a.copy(localDateAddedSeconds = 300)
         val older = c.copy(localDateAddedSeconds = 100)

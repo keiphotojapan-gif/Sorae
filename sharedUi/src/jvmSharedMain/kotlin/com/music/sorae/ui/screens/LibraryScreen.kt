@@ -152,7 +152,7 @@ fun LibraryScreen(
                     LibraryFilterChips(
                         shelves = state.data.shelves,
                         onOpen = { shelf ->
-                            onShowAll(if (shelf.title == PLAYLISTS) shelf.pinnedFirst(pinnedPlaylists) else shelf)
+                            onShowAll(shelf.pinnedFirst(pinnedPlaylists))
                         },
                     )
                 }
@@ -160,7 +160,8 @@ fun LibraryScreen(
             if (featuredShelf != null) {
                 item(key = EditorialLayout.chapterKey("library:${featuredShelf.title}")) {
                     LibraryGridShelf(
-                        shelf = featuredShelf,
+                        shelf = featuredShelf.pinnedFirst(pinnedPlaylists),
+                        pinnedPlaylists = pinnedPlaylists,
                         onItemClick = onShelfItemClick,
                         onItemLongPress = onShelfItemLongPress,
                         onShowAll = { onShowAll(featuredShelf) },
@@ -247,10 +248,11 @@ fun LibraryScreen(
                                 )
                             } else {
                                 LibraryGridShelf(
-                                    shelf = shelf,
+                                    shelf = shelf.pinnedFirst(pinnedPlaylists),
                                     onItemClick = onShelfItemClick,
                                     onItemLongPress = onShelfItemLongPress,
-                                    onShowAll = { onShowAll(shelf) },
+                                    onShowAll = { onShowAll(shelf.pinnedFirst(pinnedPlaylists)) },
+                                    pinnedPlaylists = pinnedPlaylists,
                                     editorial = editorial,
                                 )
                             }
@@ -494,7 +496,7 @@ fun LibraryGridPage(
     // Pinning wins over the default order, but an explicit sort is a stronger,
     // more deliberate signal than a pin and is left to reorder the whole grid,
     // pinned cards included.
-    val sortedShelf = shelf.pinnedFirst(pinnedPlaylists).sortedForLibrary(librarySort)
+    val sortedShelf = shelf.sortedForLibrary(librarySort).pinnedFirst(pinnedPlaylists)
     if (usesSpotifyStylePage(shelf)) {
         SpotifyStyleLibraryPage(
             shelf = sortedShelf,

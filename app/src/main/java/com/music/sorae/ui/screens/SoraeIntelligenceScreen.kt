@@ -1,5 +1,8 @@
 package com.music.sorae.ui.screens
 
+import androidx.compose.material3.Slider
+import kotlinx.coroutines.delay
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.lazy.LazyListScope
 
@@ -76,6 +79,7 @@ fun SoraeIntelligenceScreen(
     moodSelectionKey: Any? = null,
     onExitMoodFeed: () -> Unit = {},
     moodItems: LazyListScope.() -> Unit = {},
+    startDaylist: Boolean = false,
 ) {
     val context = LocalContext.current
     val prefs = remember(context) { context.applicationContext.getSharedPreferences("sorae_intelligence", Context.MODE_PRIVATE) }
@@ -84,6 +88,7 @@ fun SoraeIntelligenceScreen(
         preferredArtists = prefs.getStringSet("preferred", emptySet()).orEmpty().toSet(),
         excludedArtists = prefs.getStringSet("excluded_artists", emptySet()).orEmpty().toSet(),
         excludedTracks = prefs.getStringSet("excluded_tracks", emptySet()).orEmpty().toSet(),
+        discovery = prefs.getInt("discovery", 0).coerceIn(0, 100),
     )
     var taste by remember { mutableStateOf(readTaste()) }
     fun update(value: IntelligenceEngine.Taste) {
@@ -91,7 +96,8 @@ fun SoraeIntelligenceScreen(
         prefs.edit().putBoolean("learn", value.learn)
             .putStringSet("preferred", value.preferredArtists)
             .putStringSet("excluded_artists", value.excludedArtists)
-            .putStringSet("excluded_tracks", value.excludedTracks).apply()
+            .putStringSet("excluded_tracks", value.excludedTracks)
+            .putInt("discovery", value.discovery.coerceIn(0, 100)).apply()
     }
     var permission by remember { mutableStateOf(LocalMediaRepository.hasStoragePermission(context)) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -112,8 +118,16 @@ fun SoraeIntelligenceScreen(
     var favoritesOnly by remember { mutableStateOf(false) }
     var hourOverride by remember { mutableStateOf<Int?>(null) }
     var name by remember { mutableStateOf("") }
-    var mode by remember { mutableStateOf(IntelligenceEngine.Mode.PERSONAL) }
+    var mode by remember { mutableStateOf(if (startDaylist) IntelligenceEngine.Mode.TIME_MIX else IntelligenceEngine.Mode.PERSONAL) }
     var now by remember { mutableStateOf(LocalDateTime.now()) }
+    LaunchedEffect(active, mode, hourOverride) {
+        if (!active || mode != IntelligenceEngine.Mode.TIME_MIX || hourOverride != null) return@LaunchedEffect
+        while (true) {
+            val current = LocalDateTime.now()
+            if (current.toLocalDate() != now.toLocalDate() || current.hour / 6 != now.hour / 6) now = current
+            delay(60_000)
+        }
+    }
     val liked by OfflinePlaylists.liked.collectAsState()
     LaunchedEffect(permission, taste.learn, refresh) {
         loading = true
@@ -192,7 +206,10 @@ fun SoraeIntelligenceScreen(
     val playable = active && canPlay && songs.isNotEmpty() && !speaking
     val canSave = active && songs.isNotEmpty() && !speaking
     val currentRow = playingRowMatcher(songs, currentSong)
-    val modeTitles = modeLabels.map { stringResource(it) }
+    val modeTitles = modeLabels.mapIndexed { index, label ->
+        if (index == IntelligenceEngine.Mode.TIME_MIX.ordinal) "Daylist" else stringResource(label)
+    }
+    val shares = remember(catalog, recent, taste) { IntelligenceEngine.artistShares(catalog, recent, taste) }
     val submit: () -> Unit = {
         val request = IntelligenceCommand.parse(prompt)
         if (request == null || !permission || loading ||
@@ -325,7 +342,7 @@ fun SoraeIntelligenceScreen(
                         enabled = playable, onClick = { if (playable) onPlay(songs, 0) })
                     RowDivider()
                     SettingsRow(icon = SoraeIcons.Queue,
-                        title = stringResource(R.string.intelligence_add_queue),
+                        title = "Smart Shuffle · " + stringResource(R.string.intelligence_add_queue),
                         enabled = canSave && canAdd, onClick = { if (canSave && canAdd) onAddRecommendations(songs) })
                     RowDivider()
                     SettingsRow(icon = SoraeIcons.Plus,
@@ -366,6 +383,21 @@ fun SoraeIntelligenceScreen(
                             taste.preferredArtists.size, taste.excludedTracks.size + taste.excludedArtists.size),
                         onClick = { showSettings = !showSettings })
                     if (showSettings) {
+                        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Taste Profile", style = MaterialTheme.typography.titleLarge)
+                            Text("端末内の楽曲・今月の再生履歴のみ。学習を無効にすると集計しません。",
+                                style = MaterialTheme.typography.bodySmall)
+                            val total = shares.sumOf { it.milliseconds }.coerceAtLeast(1L)
+                            shares.take(5).forEach { share ->
+                                Text(share.name + "  " + (100.0 * share.milliseconds / total).toInt() + "%",
+                                    style = MaterialTheme.typography.bodyMedium)
+                            }
+                            if (shares.isEmpty()) Text("集計対象の聴取履歴がありません。", style = MaterialTheme.typography.bodySmall)
+                            Text("未再生曲の推薦を強める  " + taste.discovery + "%")
+                            Slider(value = taste.discovery.toFloat(), onValueChange = { update(taste.copy(discovery = it.toInt())) },
+                                valueRange = 0f..100f, steps = 19, enabled = taste.learn)
+                        }
                         RowDivider()
                         SettingsRow(title = stringResource(R.string.intelligence_learn),
                             trailing = {
