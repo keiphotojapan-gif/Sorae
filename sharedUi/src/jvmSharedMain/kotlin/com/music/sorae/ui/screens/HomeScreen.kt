@@ -430,6 +430,60 @@ fun HomeScreen(
  * faint fill that scroll sideways, the selected one solid. There is no "All":
  * tapping the selected chip again clears it, back to the whole feed.
  */
+/**
+ * The original online mood feed and Find Your Mood stations, now owned by
+ * Intelligence. Reuse their real data, callbacks and pagination; the local
+ * intelligence engine is not asked to invent mood classifications.
+ */
+fun LazyListScope.intelligenceMoodItems(
+    chips: List<HomeChip>, selected: HomeChip?, onSelect: (HomeChip?) -> Unit,
+    feed: UiState<List<HomeShelf>>, loadingMore: Boolean, onLoadMore: () -> Unit,
+    onOpen: (ShelfItem, String) -> Unit, onLongPress: ((ShelfItem) -> Unit)?,
+    currentSong: Song?, isPlaying: Boolean,
+    onMood: ((TopPickMood, String) -> Unit)?, onShowMoods: () -> Unit,
+    editorial: EditorialPresentation?,
+) {
+    if (chips.isNotEmpty()) {
+        item(key = "intelligence:mood-chips") {
+            SectionHeader(stringResource(Res.string.find_your_mood), consistentSize = true)
+            HomeChipRow(chips, selected, onSelect)
+        }
+    }
+    if (selected == null) {
+        if (onMood != null) item(key = "intelligence:mood-stations") {
+            FindYourMoodShelf(onMood, onShowMoods, editorial = editorial)
+        }
+        return
+    }
+    when (feed) {
+        is UiState.Loading -> feedSkeleton(centered = editorial != null)
+        is UiState.Error -> item(key = "intelligence:mood-error") {
+            MessageState(feed.message, actionLabel = stringResource(Res.string.retry), onAction = { onSelect(selected) })
+        }
+        is UiState.Success -> {
+            if (feed.data.isEmpty()) item(key = "intelligence:mood-empty") {
+                MessageState(stringResource(Res.string.home_chip_empty))
+            }
+            homeRows(
+                shelves = feed.data, layout = HomeLayout.Default, topPicks = null,
+                topPicksLoading = false, listenerName = null, onTopPickClick = null,
+                onTopPickLongPress = null, onMoodClick = null, onMoodsShowAll = {},
+                moodSeed = 0, onItemClick = onOpen, onItemLongPress = onLongPress,
+                currentSong = currentSong, isPlaying = isPlaying, speedDialGrid = false,
+                editorial = editorial, onFeatureArtwork = {},
+            )
+            if (loadingMore) feedMoreSkeleton(centered = editorial != null)
+            if (feed.data.isNotEmpty()) item(key = "intelligence:mood-tail") {
+                val loadMore by rememberUpdatedState(onLoadMore)
+                LaunchedEffect(selected, feed.data.size, loadingMore) {
+                    if (!loadingMore) loadMore()
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+        }
+    }
+}
+
 @Composable
 private fun HomeChipRow(
     chips: List<HomeChip>,

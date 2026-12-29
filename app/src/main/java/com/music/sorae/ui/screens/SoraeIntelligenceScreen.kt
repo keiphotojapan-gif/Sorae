@@ -1,5 +1,8 @@
 package com.music.sorae.ui.screens
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.lazy.LazyListScope
+
 import android.Manifest
 import android.content.Context
 import android.os.Build
@@ -69,6 +72,10 @@ fun SoraeIntelligenceScreen(
     onAddRecommendations: (List<Song>) -> Unit,
     onDjPlay: (List<Song>) -> Unit,
     hazeState: dev.chrisbanes.haze.HazeState,
+    showMoodFeed: Boolean = false,
+    moodSelectionKey: Any? = null,
+    onExitMoodFeed: () -> Unit = {},
+    moodItems: LazyListScope.() -> Unit = {},
 ) {
     val context = LocalContext.current
     val prefs = remember(context) { context.applicationContext.getSharedPreferences("sorae_intelligence", Context.MODE_PRIVATE) }
@@ -174,6 +181,9 @@ fun SoraeIntelligenceScreen(
         R.string.intelligence_unplayed, R.string.intelligence_recent)
     val focus = LocalFocusManager.current
     val listState = rememberLazyListState()
+    BackHandler(enabled = showMoodFeed, onBack = onExitMoodFeed)
+    LaunchedEffect(moodSelectionKey) { listState.scrollToItem(0) }
+    LaunchedEffect(showMoodFeed) { if (showMoodFeed) dj?.cancel() }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showSaveName by rememberSaveable { mutableStateOf(false) }
     var menuSong by remember { mutableStateOf<Song?>(null) }
@@ -242,6 +252,8 @@ fun SoraeIntelligenceScreen(
             modifier = Modifier.fillMaxSize(),
             contentPadding = contentPadding,
         ) {
+            moodItems()
+            if (!showMoodFeed) {
             item(key = "intelligence:request") {
                 Column(Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER),
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -417,9 +429,10 @@ fun SoraeIntelligenceScreen(
                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
                 )
             }
+            }
         }
         IosMenuPopover(
-            item = menuSong.takeIf { active },
+            item = menuSong.takeIf { active && !showMoodFeed },
             anchor = menuAnchor,
             onDismiss = { menuSong = null },
             hazeState = hazeState,

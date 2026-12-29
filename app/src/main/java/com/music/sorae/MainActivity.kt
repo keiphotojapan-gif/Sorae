@@ -1,5 +1,7 @@
 package com.music.sorae
 
+import com.music.sorae.ui.screens.intelligenceMoodItems
+
 import com.music.sorae.ui.screens.EditorialArtworkFocusHost
 
 import com.music.sorae.ui.components.SearchGlassControls
@@ -3266,7 +3268,34 @@ private fun SoraeApp(
                             if (pageRoute == AppRoute.Intelligence) {
                                 com.music.sorae.ui.screens.SoraeIntelligenceScreen(
                                     contentPadding = listPadding,
-                                    active = route == AppRoute.Intelligence && appForeground && !showNowPlaying,
+                                    active = route == AppRoute.Intelligence && appForeground && !showNowPlaying && selectedHomeChip == null,
+                                    showMoodFeed = selectedHomeChip != null && !hideHomeChips,
+                                    moodSelectionKey = selectedHomeChip,
+                                    onExitMoodFeed = { viewModel.selectHomeChip(null) },
+                                    moodItems = {
+                                        intelligenceMoodItems(
+                                            chips = homeChips.takeUnless { hideHomeChips }.orEmpty(),
+                                            selected = selectedHomeChip.takeUnless { hideHomeChips },
+                                            onSelect = viewModel::selectHomeChip,
+                                            feed = visibleHomeChipFeed,
+                                            loadingMore = homeChipLoadingMore,
+                                            onLoadMore = viewModel::loadMoreHomeChip,
+                                            onOpen = { item, shelfTitle ->
+                                                val song = shelfSong(item)
+                                                val browseId = item.browseId
+                                                when {
+                                                    song != null -> playRadio(song, QueueSource(shelfTitle, PlaybackSourceType.HOME))
+                                                    browseId != null -> viewModel.openDetail(browseId = browseId,
+                                                        title = item.title, subtitle = item.subtitle, thumbnailUrl = item.thumbnailUrl)
+                                                }
+                                            },
+                                            onLongPress = onShelfLongPress,
+                                            currentSong = player.song, isPlaying = player.isPlaying,
+                                            onMood = playMood.takeUnless { hideHomeMoods },
+                                            onShowMoods = { navigator.push(AppRoute.Moods) },
+                                            editorial = editorialUi,
+                                        )
+                                    },
                                     currentSong = player.song,
                                     isPlaying = player.isPlaying,
                                     hazeState = hazeState,
@@ -3789,7 +3818,7 @@ private fun SoraeApp(
                                     editorial = editorialUi,
                                     onPageColorChanged = { homePageColor = it },
                                     topPicksRowState = homeTopPicksState,
-                                    state = if (selectedHomeChip != null) visibleHomeChipFeed else visibleHomeState,
+                                    state = visibleHomeState,
                                     listState = homeListState,
                                     currentSong = player.song,
                                     isPlaying = player.isPlaying,
@@ -3816,29 +3845,20 @@ private fun SoraeApp(
                                         }
                                     },
                                     onItemLongPress = onShelfLongPress,
-                                    onRetry = {
-                                        selectedHomeChip?.let(viewModel::selectHomeChip) ?: viewModel.loadHome()
-                                    },
+                                    onRetry = viewModel::loadHome,
                                     refreshing = MainViewModel.Feed.HOME in refreshing,
                                     onRefresh = { viewModel.refresh(MainViewModel.Feed.HOME) },
                                     pullState = homePull,
                                     contentPadding = listPadding,
-                                    onLoadMore = if (selectedHomeChip != null) viewModel::loadMoreHomeChip else viewModel::loadMoreHome,
-                                    loadingMore = if (selectedHomeChip != null) homeChipLoadingMore else homeLoadingMore,
-                                    chips = homeChips,
-                                    selectedChip = selectedHomeChip,
-                                    onChipSelect = if (hideHomeChips) null else { chip ->
-                                        viewModel.selectHomeChip(chip)
-                                        // The chip row is at the head of the feed; a new feed starts there.
-                                        scope.launch { homeListState.scrollToItem(0) }
-                                    },
+                                    onLoadMore = viewModel::loadMoreHome,
+                                    loadingMore = homeLoadingMore,
                                     recentlyPlayedLoading = homeRecentlyPlayedLoading && !hideRecents,
                                     topPicks = topPicks,
                                     topPicksLoading = topPicksLoading,
                                     listenerName = account?.name,
                                     // Neither shelf is drawn without its callback.
                                     onTopPickClick = openTopPick.takeUnless { hideTopPicks },
-                                    onMoodClick = playMood.takeUnless { hideHomeMoods },
+                                    onMoodClick = null,
                                     onMoodsShowAll = { navigator.push(AppRoute.Moods) },
                                     // Nothing on Home is seen while the greeting covers it.
                                     artworkMotion = artworkMotion,
