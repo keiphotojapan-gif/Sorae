@@ -67,6 +67,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -226,7 +227,8 @@ fun SearchScreen(
     val ambientVisible by remember(listState) { derivedStateOf {
         listState.firstVisibleItemIndex == 0
     } }
-    Box(modifier = modifier.fillMaxSize()) {
+    val resultSurface = MaterialTheme.colorScheme.background
+    Box(modifier = modifier.fillMaxSize().background(resultSurface)) {
     if (editorial != null) EditorialAmbientArtwork(
         artwork = ambientArtwork,
         visible = ambientVisible,
@@ -285,7 +287,7 @@ fun SearchScreen(
 
         LazyColumn(
             state = listState,
-            modifier = Modifier.weight(1f).fillMaxWidth(),
+            modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds(),
             contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
         ) {
             when {
@@ -392,12 +394,14 @@ fun SearchScreen(
                             item(key = "search-section:$title") {
                                 Text(
                                     text = title,
-                                    modifier = Modifier.padding(
-                                        start = PAGE_GUTTER,
-                                        end = PAGE_GUTTER,
-                                        top = 16.dp,
-                                        bottom = 6.dp,
-                                    ),
+                                    modifier = Modifier.fillMaxWidth()
+                                        .background(resultSurface)
+                                        .padding(
+                                            start = PAGE_GUTTER,
+                                            end = PAGE_GUTTER,
+                                            top = 16.dp,
+                                            bottom = 6.dp,
+                                        ),
                                     style = if (editorial != null) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleSmall,
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
@@ -413,6 +417,9 @@ fun SearchScreen(
                                 }
                             },
                         ) { index, row ->
+                            // The feature can show the ambient artwork, but ordinary
+                            // rows and their dividers belong to one opaque surface.
+                            Column(Modifier.fillMaxWidth().background(resultSurface)) {
                             when (row) {
                                 is SearchResult.TopTrack -> Unit
                                 is SearchResult.Track -> SongRow(
@@ -438,6 +445,7 @@ fun SearchScreen(
                                     thickness = 0.5.dp,
                                     color = MaterialTheme.colorScheme.outline,
                                 )
+                            }
                             }
                         }
                     }
