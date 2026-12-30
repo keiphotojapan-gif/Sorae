@@ -649,7 +649,6 @@ private fun SoraeApp(
     val navBarScroll = rememberFloatingTabBarScrollConnection()
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var exploreFriends by rememberSaveable { mutableStateOf(false) }
-    var openDaylist by rememberSaveable { mutableStateOf(false) }
     var searchPeople by rememberSaveable { mutableStateOf(false) }
     var socialQuery by rememberSaveable { mutableStateOf("") }
     // Explore loads the first time it's shown, not at launch beside Home.
@@ -3338,7 +3337,6 @@ private fun SoraeApp(
                         val pageContent: @Composable () -> Unit = {
                             if (pageRoute == AppRoute.Intelligence) {
                                 com.music.sorae.ui.screens.SoraeIntelligenceScreen(
-                                    startDaylist = openDaylist,
                                     contentPadding = listPadding,
                                     active = route == AppRoute.Intelligence && appForeground && !showNowPlaying && selectedHomeChip == null,
                                     showMoodFeed = selectedHomeChip != null && !hideHomeChips,
@@ -3941,11 +3939,6 @@ private fun SoraeApp(
                                     onSantaCapTap = playChristmas,
                                     intelligenceEntry = {
                                         Column {
-                                            com.music.sorae.ui.screens.HomeFeatureEntry(
-                                                title = "Daylist",
-                                                subtitle = "時間帯に合わせた端末内の楽曲ミックス",
-                                                onClick = { openDaylist = true; navigator.push(AppRoute.Intelligence) },
-                                            )
                                             topPicks?.firstOrNull { it.kind == TopPickKind.NEW_RELEASE_MIX }?.let { mix ->
                                                 com.music.sorae.ui.screens.HomeFeatureEntry(
                                                     title = "Release Radar",
@@ -3954,14 +3947,9 @@ private fun SoraeApp(
                                                 )
                                             }
                                             com.music.sorae.ui.screens.HomeFeatureEntry(
-                                                title = "Artist Discovery",
-                                                subtitle = "公式Clips・発売予定・アーティスト特集",
-                                                onClick = { discoveryTarget = DiscoveryTarget(initial = DiscoveryMode.CLIPS) },
-                                            )
-                                            com.music.sorae.ui.screens.HomeFeatureEntry(
                                                 title = stringResource(R.string.intelligence_title),
                                                 subtitle = stringResource(R.string.intelligence_entry),
-                                                onClick = { openDaylist = false; navigator.push(AppRoute.Intelligence) },
+                                                onClick = { navigator.push(AppRoute.Intelligence) },
                                             )
                                         }
                                     },
@@ -4025,7 +4013,7 @@ private fun SoraeApp(
                                         Column {
                                             SocialExploreSelector(false) { exploreFriends = it }
                                             com.music.sorae.ui.screens.HomeFeatureEntry(
-                                                title = "Music Discovery", subtitle = "公演・Clips・チャート・公式特集",
+                                                title = "Music Discovery", subtitle = "公演・チャート",
                                                 onClick = { discoveryTarget = DiscoveryTarget() },
                                             )
                                         }

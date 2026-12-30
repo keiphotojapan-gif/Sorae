@@ -642,13 +642,6 @@ fun DetailScreen(
                 }
             }
 
-            if (isArtist && !searching && onOpenDiscovery != null) {
-                item(key = "artist-discovery") {
-                    com.music.sorae.ui.screens.HomeFeatureEntry(title = "Artist Discovery",
-                        subtitle = "公式Clips・公演・発売予定・特集",
-                        onClick = { onOpenDiscovery(page.browseId, page.title) })
-                }
-            }
             if (page.type == BrowseType.ALBUM && !searching && folder == null) {
                 item(key = "album-review") { AlbumReviewSection(page.browseId, reviewScope) }
             }
@@ -677,6 +670,17 @@ fun DetailScreen(
                         onToggleSubscription = onToggleSubscription,
                         bottomSpace = 22.dp,
                         playColor = appleArt?.keyColor?.let { Color(it) },
+                    )
+                }
+            }
+
+            // Artist-specific discovery sits below the primary playback controls.
+            if (isArtist && !searching && onOpenDiscovery != null) {
+                item(key = "artist-discovery") {
+                    com.music.sorae.ui.screens.CompactArtistDiscoveryEntry(
+                        title = "Artist Discovery",
+                        subtitle = "公式Clips・公演・発売予定・特集",
+                        onClick = { onOpenDiscovery(page.browseId, page.title) },
                     )
                 }
             }

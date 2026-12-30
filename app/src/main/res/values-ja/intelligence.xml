@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="intelligence_entry">端末内の音楽からおすすめやプレイリストを作成</string>
+    <string name="intelligence_entry">Daylist・おすすめ・プレイリスト作成</string>
     <string name="intelligence_privacy">端末内のルールベース推薦です。生成AIではありません。この機能は取り込んだローカル音源だけを使用し、再生履歴を外部送信しません。</string>
     <string name="intelligence_permission">端末内の音楽へのアクセスを許可</string>
     <string name="intelligence_learn">再生履歴を推薦に使用する</string>

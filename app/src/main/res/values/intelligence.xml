@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="intelligence_entry">Personal mixes and playlist creation from music on your device</string>
+    <string name="intelligence_entry">Daylist, personal mixes and playlist creation from music on your device</string>
     <string name="intelligence_privacy">Offline recommendations, not generative AI. Uses your imported local music only. No listening history is sent by this feature.</string>
     <string name="intelligence_permission">Allow access to local music</string>
     <string name="intelligence_learn">Use listening history for recommendations</string>

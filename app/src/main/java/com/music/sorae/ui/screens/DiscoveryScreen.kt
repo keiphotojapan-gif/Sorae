@@ -55,7 +55,13 @@ private fun openOfficial(context: android.content.Context, raw: String) {
 @Composable
 internal fun DiscoveryScreen(target: DiscoveryTarget) {
     val context = LocalContext.current
-    var mode by remember(target) { mutableStateOf(target.initial) }
+    // The unscoped Music Discovery entry is public events/charts only.
+    // Artist editorial modes require a real artist identity.
+    val modes = remember(target) {
+        if (target.artistId.isBlank()) listOf(DiscoveryMode.EVENTS, DiscoveryMode.CHARTS)
+        else DiscoveryMode.entries.filter { it != DiscoveryMode.CHARTS }
+    }
+    var mode by remember(target) { mutableStateOf(target.initial.takeIf { it in modes } ?: modes.first()) }
     var query by remember(target) { mutableStateOf(target.artistName) }
     var country by remember(target) { mutableStateOf("JP") }
     var city by remember(target) { mutableStateOf("") }
@@ -95,7 +101,7 @@ internal fun DiscoveryScreen(target: DiscoveryTarget) {
                 fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp))
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = PAGE_GUTTER),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DiscoveryMode.entries.forEach { tab ->
+                modes.forEach { tab ->
                     FilterChip(selected = mode == tab, onClick = { mode = tab }, label = { Text(tab.label) })
                 }
             }
