@@ -1,5 +1,7 @@
 package com.music.sorae.ui.screens
 
+import com.music.sorae.ui.components.recordSurface
+
 import com.music.sorae.ui.components.contentGlassRim
 
 import com.music.sorae.sharedui.resources.*
@@ -157,15 +159,16 @@ private fun MoodGenreCard(
     modifier: Modifier = Modifier,
     featured: Boolean = false,
 ) {
+    val flow = LocalCenteredArtworkFlow.current
+    val click = flowCardClick(onClick)
     MoodGenreSleeve(
         item = item,
         titleStyle = if (featured) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium,
         modifier = modifier
-            .then(if (featured) Modifier.height(136.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.6f))
-                else Modifier.aspectRatio(MOOD_CARD_ASPECT))
-            .clip(MOOD_CARD_SHAPE)
-            .contentGlassRim(MOOD_CARD_SHAPE)
-            .clickable(onClick = onClick),
+            .then(if (flow) Modifier.aspectRatio(1f).recordSurface(edge = moodTone(item).stripe)
+                else (if (featured) Modifier.height(136.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.6f))
+                else Modifier.aspectRatio(MOOD_CARD_ASPECT)).clip(MOOD_CARD_SHAPE).contentGlassRim(MOOD_CARD_SHAPE))
+            .clickable(onClick = click),
     )
 }
 

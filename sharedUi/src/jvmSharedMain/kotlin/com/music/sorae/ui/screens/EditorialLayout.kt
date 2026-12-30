@@ -2,6 +2,7 @@ package com.music.sorae.ui.screens
 
 import com.music.sorae.ui.components.LocalRecordPose
 import com.music.sorae.ui.components.LocalRecordSelected
+import com.music.sorae.ui.components.LocalRecordDistance
 import com.music.sorae.ui.components.LocalSpatialQuality
 import com.music.sorae.ui.components.SpatialQuality
 
@@ -32,6 +33,12 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.AnimationState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import kotlinx.coroutines.launch
 import androidx.compose.animation.core.animateTo
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -142,6 +149,28 @@ data class EditorialPresentation(
 internal val LocalEditorialFeatureHeight = staticCompositionLocalOf { 0.dp }
 internal val LocalTopPicksRowState = staticCompositionLocalOf<LazyListState?> { null }
 val LocalCenteredArtworkFlow = staticCompositionLocalOf { false }
+/** All media rows use a single caption below the stack, never a caption on
+ * every overlapping item. The gate also keeps side-card taps as selection. */
+private val LocalFlowSelection = staticCompositionLocalOf<((() -> Unit) -> Unit)?> { null }
+
+@Composable
+fun flowCardClick(action: () -> Unit): () -> Unit {
+    val gate = LocalFlowSelection.current
+    val current by rememberUpdatedState(action)
+    return { if (gate == null) current() else gate { current() } }
+}
+
+internal object SpatialStackLayout {
+    const val OVERLAP = .42f
+    const val CAMERA_DISTANCE = 2.65f
+    const val NEIGHBOR_DISTANCE = 1.05f
+    fun depth(progress: Float): Float = NEIGHBOR_DISTANCE * EditorialLayout.flowEase(progress)
+    fun scale(progress: Float): Float = CAMERA_DISTANCE / (CAMERA_DISTANCE + depth(progress))
+    fun brightness(progress: Float): Float = 1f - .23f * EditorialLayout.flowEase(progress)
+    fun vertical(progress: Float): Float = -.075f * EditorialLayout.flowEase(progress)
+    fun opacity(progress: Float): Float = ((1.55f - kotlin.math.abs(progress)) / .28f).coerceIn(0f,1f)
+}
+
 
 /** Stable across recommendation reordering; duplicates remain distinct. */
 fun flowStableKeys(ids: List<String>): List<String> {
@@ -317,28 +346,63 @@ fun <T> CenteredArtworkRow(
     modifier: Modifier = Modifier,
     state: LazyListState = rememberLazyListState(),
     artwork: (T) -> EditorialArtwork? = { artworkFor(it) },
+    stageHeight: Dp = 0.dp,
+    caption: @Composable (T) -> Unit = { entry ->
+        when (entry) {
+            is ShelfItem -> EditorialFlowCaption(entry.title, localizeCardSubtitle(entry.subtitle))
+            is MoodGenre -> EditorialFlowCaption(entry.title, "")
+        }
+    },
     card: @Composable (T, Modifier) -> Unit,
 ) {
     if (entries.isEmpty()) return
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    BoxWithConstraints(modifier.fillMaxWidth()) {
-        val width = EditorialLayout.shelfFlowWidth(maxWidth, entries.size, wide)
-        val inset = EditorialLayout.flowInset(maxWidth, width)
-        ShelfRow(
-            state = state,
-            modifier = Modifier.reportEditorialArtwork(state, entries, artwork),
-            contentPadding = PaddingValues(horizontal = inset),
-            horizontalArrangement = Arrangement.spacedBy(-(width * .50f)),
-            flingBehavior = rememberSnapFlingBehavior(state, snapPosition = SnapPosition.Center),
-        ) {
-            itemsIndexed(entries, key = { index, _ -> itemKeys[index] }) { index, item ->
-                CompositionLocalProvider(LocalCenteredArtworkFlow provides true,
-                    LocalRecordPose provides { if (reducedMotion) 0f else recordFlowPose(state, index, rtl) },
-                    LocalRecordSelected provides { !reducedMotion && !state.isScrollInProgress && centeredFlowIndex(state.layoutInfo) == index }) {
-                    card(item, Modifier.width(width).coverFlowTransform(state, index, reducedMotion, rtl, stack = true))
+    val scope = rememberCoroutineScope()
+    val centered by remember(state) { derivedStateOf { centeredFlowIndex(state.layoutInfo) ?: 0 } }
+    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val width = if (stageHeight > 0.dp) EditorialLayout.flowCoverSize(maxWidth, stageHeight, entries.size)
+                else EditorialLayout.shelfFlowWidth(maxWidth, entries.size, wide)
+            val inset = EditorialLayout.flowInset(maxWidth, width)
+            ShelfRow(
+                state = state,
+                modifier = Modifier.reportEditorialArtwork(state, entries, artwork),
+                contentPadding = PaddingValues(horizontal = inset),
+                horizontalArrangement = Arrangement.spacedBy(-(width * SpatialStackLayout.OVERLAP)),
+                flingBehavior = rememberSnapFlingBehavior(state, snapPosition = SnapPosition.Center),
+            ) {
+                itemsIndexed(entries, key = { index, _ -> itemKeys[index] }) { index, item ->
+                    CompositionLocalProvider(
+                        LocalCenteredArtworkFlow provides true,
+                        LocalRecordPose provides { if (reducedMotion) 0f else recordFlowPose(state,index,rtl) },
+                        LocalRecordSelected provides { !reducedMotion && !state.isScrollInProgress && centeredFlowIndex(state.layoutInfo) == index },
+                        LocalRecordDistance provides { recordFlowPose(state,index,rtl) },
+                        LocalFlowSelection provides { action ->
+                            if (centeredFlowIndex(state.layoutInfo) == index) action()
+                            else scope.launch { state.animateScrollToItem(index) }.let { Unit }
+                        },
+                    ) {
+                        card(item, Modifier.width(width).coverFlowTransform(state,index,reducedMotion,rtl,stack=true))
+                    }
                 }
             }
         }
+        // Compose only the selected item's metadata. It is measured outside the
+        // overlapping row, so long titles can never spill over adjacent cards.
+        val index = centered.coerceIn(0,entries.lastIndex)
+        SingleFlowCaption(itemKeys[index], reducedMotion) { caption(entries[index]) }
+    }
+}
+
+/** A single live caption, not a Crossfade that draws old and new text together. */
+@Composable
+internal fun SingleFlowCaption(identity: Any, reducedMotion: Boolean, content: @Composable () -> Unit) {
+    key(identity) {
+        val alpha = remember { Animatable(if (reducedMotion) 1f else 0f) }
+        LaunchedEffect(reducedMotion) {
+            if (reducedMotion) alpha.snapTo(1f) else alpha.animateTo(1f, tween(150))
+        }
+        Box(Modifier.fillMaxWidth().graphicsLayer { this.alpha = alpha.value }) { content() }
     }
 }
 
@@ -383,11 +447,11 @@ internal fun Modifier.coverFlowTransform(state: LazyListState, index: Int, reduc
                 // stacked slots; do not rotate the projected texture a second time.
                 rotationX = 0f
                 rotationY = 0f
-                scaleX = 1f - eased * .18f
+                scaleX = SpatialStackLayout.scale(signed)
                 scaleY = scaleX
-                translationY = -eased * item.size * .06f
-                translationX = -(if (rtl) -signed else signed) * item.size * .12f
-                alpha = ((1.5f - abs(raw)) / .25f).coerceIn(0f, 1f)
+                translationY = SpatialStackLayout.vertical(signed) * item.size
+                translationX = -(if (rtl) -signed else signed) * item.size * .045f
+                alpha = SpatialStackLayout.opacity(raw)
                 return@graphicsLayer
             }
             val direction = if (rtl) -signed else signed
@@ -417,7 +481,7 @@ internal fun EditorialFlowCaption(
 ) {
     // Reserve the whole caption, rather than inserting empty lines between
     // the title and artist/year. Single-line content stays tightly grouped.
-    val reserve = (if (eyebrow.isEmpty()) 96.dp else 112.dp) * LocalDensity.current.fontScale
+    val reserve = (if (eyebrow.isEmpty()) 84.dp else 104.dp) * LocalDensity.current.fontScale
     Column(
         modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER, vertical = 12.dp).heightIn(min = reserve),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -433,7 +497,7 @@ internal fun EditorialFlowCaption(
             color = MaterialTheme.colorScheme.onBackground, maxLines = 2,
             overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
         )
-        Text(
+        if (subtitle.isNotBlank()) Text(
             subtitle, style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2,
             overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,

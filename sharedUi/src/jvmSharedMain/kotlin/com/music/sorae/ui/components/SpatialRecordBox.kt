@@ -9,6 +9,8 @@ import androidx.compose.ui.graphics.Color
 enum class SpatialQuality { LIGHT, BALANCED, ULTRA }
 val LocalSpatialQuality = staticCompositionLocalOf { SpatialQuality.ULTRA }
 val LocalRecordPose = staticCompositionLocalOf<() -> Float> { { 0f } }
+/** Signed stack distance, independent of reduced-motion rotation. */
+val LocalRecordDistance = staticCompositionLocalOf<() -> Float> { { 0f } }
 /** Only a settled, selected Cover Flow entry extracts its vinyl. */
 val LocalRecordSelected = staticCompositionLocalOf<() -> Boolean> { { false } }
 

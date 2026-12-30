@@ -13,6 +13,7 @@ import com.music.sorae.ui.screens.EditorialArtwork
 import androidx.compose.ui.graphics.lerp
 
 import com.music.sorae.ui.screens.LocalCenteredArtworkFlow
+import com.music.sorae.ui.screens.flowCardClick
 
 import com.music.sorae.ui.screens.CenteredArtworkRow
 import com.music.sorae.ui.screens.flowStableKeys
@@ -2350,6 +2351,7 @@ private fun SectionCard(
     onLongPress: (() -> Unit)? = null,
 ) {
     val flow = LocalCenteredArtworkFlow.current
+    val click = flowCardClick(onClick)
     // An artist's Videos shelf: widescreen, as on the web player.
     if (item.isVideo) {
         VideoShelfCard(
@@ -2365,7 +2367,7 @@ private fun SectionCard(
     }
     Column(
         modifier = modifier
-            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress),
+            .longPressMenuClickable(onClick = click, onLongClick = onLongPress),
     ) {
         SpatialRecordArtwork(
             model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
@@ -2375,6 +2377,7 @@ private fun SectionCard(
                     .thumbnailBorder(RoundedCornerShape(10.dp)).contentGlassRim(RoundedCornerShape(10.dp))
                     .background(palette.elevated)),
         )
+        if (!flow) {
         Spacer(Modifier.height(8.dp))
         Text(
             text = item.title,
@@ -2396,6 +2399,7 @@ private fun SectionCard(
             modifier = if (flow) Modifier.fillMaxWidth() else Modifier,
             overflow = TextOverflow.Ellipsis,
         )
+        }
     }
 }
 

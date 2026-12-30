@@ -1273,9 +1273,10 @@ fun VideoShelfCard(
     placeholderColor: Color = MaterialTheme.colorScheme.surfaceVariant,
 ) {
     val flow = LocalCenteredArtworkFlow.current
+    val click = flowCardClick(onClick)
     Column(
         modifier = modifier
-            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
+            .longPressMenuClickable(onClick = click, onLongClick = onLongPress)
             .contextClick(onLongPress),
     ) {
         Box(
@@ -1295,6 +1296,7 @@ fun VideoShelfCard(
             )
             if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
         }
+        if (!flow) {
         Spacer(Modifier.height(10.dp))
         Text(
             text = item.title,
@@ -1316,6 +1318,7 @@ fun VideoShelfCard(
             modifier = if (flow) Modifier.fillMaxWidth() else Modifier,
             overflow = TextOverflow.Ellipsis,
         )
+        }
     }
 }
 
@@ -1341,8 +1344,9 @@ internal fun NewShelfCard(
     logo: DrawableResource? = null,
 ) {
     val flow = LocalCenteredArtworkFlow.current
+    val click = flowCardClick(onClick)
     Column(
-        modifier = modifier.clickable(onClick = onClick),
+        modifier = modifier.clickable(onClick = click),
     ) {
         Box(
             modifier = Modifier
@@ -1370,6 +1374,7 @@ internal fun NewShelfCard(
                 )
             }
         }
+        if (!flow) {
         Spacer(Modifier.height(10.dp))
         Text(
             text = label,
@@ -1391,6 +1396,7 @@ internal fun NewShelfCard(
             modifier = if (flow) Modifier.fillMaxWidth() else Modifier,
             overflow = TextOverflow.Ellipsis,
         )
+        }
     }
 }
 
@@ -1439,9 +1445,10 @@ internal fun ShelfCard(
     featured: Boolean = false,
 ) {
     val flow = LocalCenteredArtworkFlow.current
+    val click = flowCardClick(onClick)
     Column(
         modifier = modifier
-            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
+            .longPressMenuClickable(onClick = click, onLongClick = onLongPress)
             .contextClick(onLongPress),
     ) {
         when (item.browseId) {
@@ -1509,6 +1516,8 @@ internal fun ShelfCard(
                     )
                     },
                     overlay = {
+                        if (flow && isPinned) Icon(SoraeIcons.Pin, contentDescription = stringResource(Res.string.pinned),
+                            modifier = Modifier.align(Alignment.TopStart).padding(12.dp).size(18.dp), tint = Color.White)
                         if (isCurrent && isPlaying) Box(
                             Modifier.align(Alignment.Center).artworkOverlayGlass(CircleShape).padding(10.dp),
                         ) { SearchPlayingBars() }
@@ -1516,6 +1525,7 @@ internal fun ShelfCard(
                 )
             }
         }
+        if (!flow) {
         Spacer(Modifier.height(10.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1553,5 +1563,6 @@ internal fun ShelfCard(
             modifier = if (flow) Modifier.fillMaxWidth() else Modifier,
             overflow = TextOverflow.Ellipsis,
         )
+        }
     }
 }

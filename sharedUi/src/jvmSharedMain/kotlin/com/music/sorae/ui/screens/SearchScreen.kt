@@ -466,18 +466,16 @@ fun SearchScreen(
                         if (editorial != null && filter == SearchFilter.ALL && browseItems.isNotEmpty() && browseItems.size == section.rows.size) {
                             item(key = "search-flow:" + section.title) {
                                 CenteredArtworkRow(browseItems, remember(browseItems) { flowStableKeys(browseItems.map { it.browseId ?: it.title }) }, editorial.reducedMotion,
-                                    modifier = Modifier.padding(bottom = 12.dp)) { browse, modifier ->
-                                    Column(modifier.longPressMenuClickable(onClick = { onBrowseClick(browse) },
+                                    modifier = Modifier.padding(bottom = 12.dp),
+                                    caption = { browse -> EditorialFlowCaption(browse.title, browse.subtitle) }) { browse, modifier ->
+                                    val click = flowCardClick { onBrowseClick(browse) }
+                                    Column(modifier.longPressMenuClickable(onClick = click,
                                         onLongClick = onBrowseLongPress?.let { { it(browse) } }).contextClick(onBrowseLongPress?.let { { it(browse) } }),
                                         horizontalAlignment = Alignment.CenterHorizontally) {
                                         SpatialRecordArtwork(model = browse.thumbnailUrl.artworkAt(com.music.sorae.data.model.HEADER_ART_PX),
                                             contentDescription = null, contentScale = ContentScale.Crop,
                                             title = browse.title, artist = browse.subtitle, enabled = true,
                                             modifier = Modifier.fillMaxWidth().aspectRatio(1f))
-                                        Text(browse.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground,
-                                            modifier = Modifier.padding(top = 8.dp), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-                                        Text(browse.subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                                     }
                                 }
                             }

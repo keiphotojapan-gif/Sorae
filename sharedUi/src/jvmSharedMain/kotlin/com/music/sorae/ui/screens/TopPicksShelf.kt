@@ -6,6 +6,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import com.music.sorae.ui.components.LocalRecordPose
 import com.music.sorae.ui.components.LocalRecordSelected
+import com.music.sorae.ui.components.LocalRecordDistance
 
 import com.music.sorae.ui.components.ArtworkBrandBadge
 
@@ -212,7 +213,7 @@ internal fun TopPicksShelf(
         }
     }
     val featureHeight = LocalEditorialFeatureHeight.current
-    val immersive = editorial != null && featureHeight > 0.dp
+    val immersive = editorial != null
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val selectionScope = rememberCoroutineScope()
     val centered by remember(rowState) { androidx.compose.runtime.derivedStateOf {
@@ -223,7 +224,7 @@ internal fun TopPicksShelf(
         .padding(bottom = if (editorial != null) EditorialLayout.sectionGap else 26.dp)) {
         SectionHeader(stringResource(Res.string.top_picks_for_you), large = true)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val cardWidth = if (immersive) EditorialLayout.flowCoverSize(maxWidth, featureHeight, picks.size) else if (editorial != null) EditorialLayout.coverWidth(maxWidth) else topPickWidth(maxWidth)
+            val cardWidth = if (immersive && featureHeight > 0.dp) EditorialLayout.flowCoverSize(maxWidth, featureHeight, picks.size) else if (immersive) EditorialLayout.shelfFlowWidth(maxWidth,picks.size,false) else if (editorial != null) EditorialLayout.coverWidth(maxWidth) else topPickWidth(maxWidth)
             val inset = if (immersive) EditorialLayout.flowInset(maxWidth, cardWidth) else PAGE_GUTTER
             val leadSpace = if (immersive && leadingFeature) EditorialLayout.flowLeadSpace(featureHeight, cardWidth) else 0.dp
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -232,7 +233,7 @@ internal fun TopPicksShelf(
                 ShelfRow(
                     modifier = if (editorial != null) Modifier.reportEditorialArtwork(rowState, picks, ::topPickEditorialArtwork) else Modifier,
                     contentPadding = PaddingValues(horizontal = inset),
-                    horizontalArrangement = Arrangement.spacedBy(if (immersive) -(cardWidth * .50f) else 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(if (immersive) -(cardWidth * SpatialStackLayout.OVERLAP) else 14.dp),
                     state = rowState,
                     flingBehavior = if (editorial?.reducedMotion == true && !immersive) ScrollableDefaults.flingBehavior()
                         else rememberSnapFlingBehavior(rowState, snapPosition = SnapPosition.Center),
@@ -240,6 +241,7 @@ internal fun TopPicksShelf(
                     itemsIndexed(picks, key = { index, _ -> pickKeys[index] }) { index, pick ->
                         CompositionLocalProvider(
                             LocalRecordPose provides { if (editorial?.reducedMotion == true) 0f else recordFlowPose(rowState, index, rtl) },
+                            LocalRecordDistance provides { if (immersive) recordFlowPose(rowState,index,rtl) else 0f },
                             LocalRecordSelected provides { immersive && editorial?.reducedMotion != true && !rowState.isScrollInProgress && centeredFlowIndex(rowState.layoutInfo) == index },
                             LocalClipSlot provides ClipSlot(
                                 mayPlay = index == owner,
@@ -263,13 +265,9 @@ internal fun TopPicksShelf(
                     }
                 }
             }
-            if (immersive) Crossfade(
-                targetState = picks.getOrNull(centered),
-                animationSpec = if (editorial?.reducedMotion == true) snap() else tween(180),
-                label = "cover-flow-caption",
-            ) { pick ->
-                pick?.let {
-                    val text = cardText(it, listenerName)
+            if (immersive) picks.getOrNull(centered)?.let { pick ->
+                SingleFlowCaption(pickKeys[centered], editorial?.reducedMotion == true) {
+                    val text = cardText(pick, listenerName)
                     EditorialFlowCaption(text.title, text.subtitle, text.eyebrow)
                 }
             }
@@ -288,8 +286,8 @@ fun LazyListScope.topPicksSkeleton(editorial: EditorialPresentation? = null, lea
             SectionHeaderSkeleton()
             BoxWithConstraints {
                 val featureHeight = LocalEditorialFeatureHeight.current
-                val immersive = editorial != null && featureHeight > 0.dp
-                val cardWidth = if (immersive) EditorialLayout.flowCoverSize(maxWidth, featureHeight, 2) else if (editorial != null) EditorialLayout.coverWidth(maxWidth) else topPickWidth(maxWidth)
+                val immersive = editorial != null
+                val cardWidth = if (immersive && featureHeight > 0.dp) EditorialLayout.flowCoverSize(maxWidth, featureHeight, 2) else if (immersive) EditorialLayout.shelfFlowWidth(maxWidth,2,false) else if (editorial != null) EditorialLayout.coverWidth(maxWidth) else topPickWidth(maxWidth)
                 // Read BoxWithConstraintsScope before entering ColumnScope
                 // (both use LayoutScopeMarker). Match the loaded flow's inset.
                 val inset = if (immersive) EditorialLayout.flowInset(maxWidth, cardWidth) else PAGE_GUTTER
@@ -298,7 +296,7 @@ fun LazyListScope.topPicksSkeleton(editorial: EditorialPresentation? = null, lea
                     if (leadSpace > 0.dp) Spacer(Modifier.height(leadSpace))
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = inset),
-                        horizontalArrangement = Arrangement.spacedBy(if (immersive) -(cardWidth * .50f) else 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(if (immersive) -(cardWidth * SpatialStackLayout.OVERLAP) else 14.dp),
                         userScrollEnabled = false,
                     ) {
                         items(2) {
@@ -1697,7 +1695,8 @@ internal fun FindYourMoodShelf(
         if (showHeading) SectionHeader(stringResource(Res.string.find_your_mood), onShowAll = onShowAll, large = true, pageTitle = true)
         if (editorial != null) {
             CenteredArtworkRow(moods, moods.map { it.name }, editorial.reducedMotion, state = rowState,
-                artwork = { EditorialArtwork(color = it.style().background) }) { mood, modifier ->
+                artwork = { EditorialArtwork(color = it.style().background) },
+                caption = { mood -> EditorialFlowCaption(stringResource(mood.titleRes()), "") }) { mood, modifier ->
                 MoodTile(mood, onClick, modifier)
             }
         } else ShelfRow(
@@ -1744,7 +1743,8 @@ fun MoodGridPage(
 @Composable
 private fun MoodTile(mood: TopPickMood, onClick: (TopPickMood, String) -> Unit, modifier: Modifier) {
     val title = stringResource(mood.titleRes())
-    Column(modifier.clickable { onClick(mood, title) }) {
+    val click = flowCardClick { onClick(mood,title) }
+    Column(modifier.clickable(onClick = click)) {
         GlassArtworkFrame(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1762,6 +1762,7 @@ private fun MoodTile(mood: TopPickMood, onClick: (TopPickMood, String) -> Unit, 
             },
             overlay = { ArtworkBrandBadge(Modifier.align(Alignment.TopEnd).padding(8.dp)) },
         )
+        if (!LocalCenteredArtworkFlow.current) {
         Spacer(Modifier.height(10.dp))
         Text(
             text = title,
@@ -1772,6 +1773,7 @@ private fun MoodTile(mood: TopPickMood, onClick: (TopPickMood, String) -> Unit, 
             textAlign = if (LocalCenteredArtworkFlow.current) androidx.compose.ui.text.style.TextAlign.Center else androidx.compose.ui.text.style.TextAlign.Start,
             modifier = Modifier.fillMaxWidth(),
         )
+        }
     }
 }
 

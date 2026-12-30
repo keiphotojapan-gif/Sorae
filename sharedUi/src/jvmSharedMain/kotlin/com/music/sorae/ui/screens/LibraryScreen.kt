@@ -423,7 +423,15 @@ internal fun LibraryGridShelf(
             // centered row. The action slots are distinct from real media IDs.
             val keys = shelfCardKeys(visibleItems) + actions.map { "action:" + it.key }
             CenteredArtworkRow(keys.indices.toList(), keys, editorial.reducedMotion,
-                artwork = { artworkFor(visibleItems.getOrNull(it)) }) { index, modifier ->
+                artwork = { artworkFor(visibleItems.getOrNull(it)) },
+                caption = { index ->
+                    val item = visibleItems.getOrNull(index)
+                    if (item != null) EditorialFlowCaption(item.title, localizeCardSubtitle(item.subtitle))
+                    else when (actions.getOrNull(index-visibleItems.size)?.key) {
+                        "new-playlist" -> EditorialFlowCaption(stringResource(Res.string.new_playlist), stringResource(Res.string.saved_to_youtube_music))
+                        "import-spotify" -> EditorialFlowCaption(stringResource(Res.string.import_spotify), stringResource(Res.string.import_spotify_subtitle))
+                    }
+                }) { index, modifier ->
                 val item = visibleItems.getOrNull(index)
                 if (item != null) ShelfCard(item, { onItemClick(item) }, { onItemLongPress(item) },
                     modifier = modifier, isPinned = item.browseId != null && item.browseId in pinnedPlaylists)

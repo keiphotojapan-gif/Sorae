@@ -1,6 +1,7 @@
 package com.music.sorae.ui.screens
 
-import com.music.sorae.ui.components.spatialRecordBox
+import com.music.sorae.ui.components.recordSurface
+import com.music.sorae.ui.components.SpatialRecordArtwork
 import com.music.sorae.ui.components.LocalRecordPose
 
 import com.music.sorae.ui.components.ArtworkBrandBadge
@@ -311,13 +312,15 @@ private fun StationTile(
     reducedBlur: Boolean = false,
 ) {
     val shape = RoundedCornerShape(TILE_CORNER)
+    val flow = immersive || LocalCenteredArtworkFlow.current
+    val click = flowCardClick(onClick)
+    val palette = rememberArtworkPalette(item.thumbnailUrl, artPx = TILE_BLUR_ART_PX)
     GlassArtworkFrame(
-        modifier = modifier
-            .then(if (immersive) Modifier.spatialRecordBox().clip(shape) else Modifier.aspectRatio(1f)
-                .spatialRecordBox(enabled = LocalCenteredArtworkFlow.current).clip(shape).thumbnailBorder(shape))
-            .contentGlassRim(shape)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
+        modifier = modifier.aspectRatio(1f)
+            .then(if (flow) Modifier.recordSurface(edge = palette.elevated)
+                else Modifier.clip(shape).thumbnailBorder(shape).contentGlassRim(shape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant))
+            .longPressMenuClickable(onClick = click, onLongClick = onLongPress)
             .contextClick(onLongPress),
         live = true,
         artwork = {
@@ -354,7 +357,7 @@ private fun StationTile(
                     ArtworkBrandBadge(logoHeight = (maxWidth * TILE_LOGO_FRACTION / LOGO_ASPECT).coerceIn(15.dp, 56.dp))
                 }
             }
-            Text(
+            if (!flow) Text(
                 text = item.title,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
@@ -401,42 +404,13 @@ private fun FeatureCarousel(
     val centered by remember(rowState) { derivedStateOf { centeredFlowIndex(rowState.layoutInfo) ?: 0 } }
     Column(Modifier.fillMaxWidth().padding(bottom = if (editorial != null) EditorialLayout.sectionGap else PrimaryTabLayout.sectionBottom)) {
         SectionHeader(title, consistentSize = true)
-        if (editorial != null && height > 0.dp) {
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val width = EditorialLayout.flowCoverSize(maxWidth, height, items.size)
-                ShelfRow(
-                    state = rowState,
-                    modifier = Modifier.reportEditorialArtwork(rowState, items) { artworkFor(it) },
-                    contentPadding = PaddingValues(horizontal = EditorialLayout.flowInset(maxWidth, width)),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    flingBehavior = rememberSnapFlingBehavior(rowState, snapPosition = SnapPosition.Center),
-                ) {
-                    itemsIndexed(items, key = { index, _ -> keys[index] }) { index, item ->
-                        val card = Modifier.width(width).aspectRatio(1f).coverFlowTransform(rowState, index, editorial.reducedMotion, rtl)
-                        val click = { onItemClick(item) }
-                        val long = onItemLongPress?.let { { it(item) } }
-                        CompositionLocalProvider(LocalRecordPose provides { if (editorial.reducedMotion) 0f else recordFlowPose(rowState, index, rtl) }) {
-                            if (stationFeature) StationTile(item, click, long, card, immersive = true, reducedBlur = editorial.reducedBlur)
-                            else FeatureCard(item, click, long, card, featured = true, reducedBlur = editorial.reducedBlur)
-                        }
-                    }
-                }
-            }
-            Crossfade(
-                targetState = items.getOrNull(centered),
-                animationSpec = if (editorial.reducedMotion) snap() else tween(180),
-                label = "radio-cover-caption",
-            ) { item ->
-                item?.let { EditorialFlowCaption(it.title, localizeCardSubtitle(it.subtitle)) }
-            }
-        } else if (editorial != null) {
-            EditorialCardRow(items, editorial, preferredWidth = EditorialLayout.maxMixWidth) { item, cardModifier ->
-                FeatureCard(
-                    item = item,
-                    onClick = { onItemClick(item) },
-                    onLongPress = onItemLongPress?.let { { it(item) } },
-                    modifier = cardModifier,
-                )
+        if (editorial != null) {
+            CenteredArtworkRow(items,keys,editorial.reducedMotion,
+                state=rowState,stageHeight=height) { item, card ->
+                val click = { onItemClick(item) }
+                val long = onItemLongPress?.let { { it(item) } }
+                if (stationFeature) StationTile(item,click,long,card,immersive=true,reducedBlur=editorial.reducedBlur)
+                else FeatureCard(item,click,long,card.aspectRatio(1f),featured=true,reducedBlur=editorial.reducedBlur)
             }
         } else ShelfRow(
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
@@ -465,13 +439,14 @@ private fun FeatureCard(
     reducedBlur: Boolean = false,
 ) {
     val palette = rememberArtworkPalette(item.thumbnailUrl, artPx = HEADER_ART_PX)
-    if (featured) {
-        Box(modifier.spatialRecordBox(edgeColor = palette.elevated).clip(RoundedCornerShape(FEATURE_CORNER)).background(palette.elevated)
-            .semantics { contentDescription = item.title }
-            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress).contextClick(onLongPress)) {
-            AsyncImage(
-                model = item.thumbnailUrl.artworkAt(HEADER_ART_PX), contentDescription = null,
-                contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize(),
+    if (featured || LocalCenteredArtworkFlow.current) {
+        val click = flowCardClick(onClick)
+        Box(modifier.aspectRatio(1f).semantics { contentDescription = item.title }
+            .longPressMenuClickable(onClick = click, onLongClick = onLongPress).contextClick(onLongPress)) {
+            SpatialRecordArtwork(
+                model = item.thumbnailUrl.artworkAt(HEADER_ART_PX), contentDescription = item.title,
+                title = item.title, artist = item.subtitle,
+                contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
             )
         }
         return
