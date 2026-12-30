@@ -159,7 +159,7 @@ class EditorialLayoutTest {
     @Test fun nativeRecordMeshHasCorrectDimensionsAndJoinedBevels() {
         val mesh = recordMesh()
         val vertices = mesh.flatMap { it.vertices }
-        assertEquals(.22f, vertices.maxOf { it.z } - vertices.minOf { it.z }, .00001f)
+        assertEquals(.18f, vertices.maxOf { it.z } - vertices.minOf { it.z }, .00001f)
         assertEquals(1f, vertices.maxOf { it.x } - vertices.minOf { it.x }, .00001f)
         assertEquals(1f, vertices.maxOf { it.y } - vertices.minOf { it.y }, .00001f)
         mesh.forEach { p ->
@@ -225,6 +225,22 @@ class EditorialLayoutTest {
             val outer=p.point(RecordVec(recordDiscOffset(progress)+RecordSpec.DISC_RADIUS,0f,0f))
             assertTrue(outer.x in 0f..360f)
         }
+    }
+
+    @Test fun sharedStackUsesPerspectiveDepthAndDimming() {
+        assertEquals(1f,SpatialStackLayout.scale(0f),.0001f)
+        assertEquals(1f,SpatialStackLayout.brightness(0f),.0001f)
+        assertTrue(SpatialStackLayout.scale(1f)<.8f)
+        assertEquals(SpatialStackLayout.scale(-1f),SpatialStackLayout.scale(1f),.0001f)
+        assertEquals(0f,SpatialStackLayout.opacity(2f),.0001f)
+        assertTrue(SpatialStackLayout.depth(1f)>SpatialStackLayout.depth(.5f))
+    }
+
+    @Test fun dvdAndVinylHaveDistinctGeometry() {
+        val dvd=com.music.sorae.ui.components.SpatialMediaFormat.DVD
+        val vinyl=com.music.sorae.ui.components.SpatialMediaFormat.VINYL
+        assertTrue(dvd.width<vinyl.width && dvd.depth<vinyl.depth)
+        assertEquals(.45f,(dvd.discOffset(1f)+dvd.discRadius-dvd.width/2)/(2*dvd.discRadius),.0001f)
     }
 
     @Test fun coverFlowCentersEndItemsAndLeavesNeighborRoom() {

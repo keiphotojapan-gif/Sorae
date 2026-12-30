@@ -54,18 +54,18 @@ internal class RecordProjection(
     companion object {
         /** Fit the actual projected bounds, including vinyl at any extraction
          * progress. Smooth interpolation of the pose means no abrupt resize. */
-        fun fit(width: Float,height: Float,yaw: Float,pitch: Float,extraction: Float): RecordProjection {
+        fun fit(width: Float,height: Float,yaw: Float,pitch: Float,extraction: Float, format: SpatialMediaFormat = SpatialMediaFormat.VINYL): RecordProjection {
             val unit = RecordProjection(yaw,pitch,0f,0f,1f)
-            val half = RecordSpec.DEPTH/2f
+            val half = format.depth/2f
             val contour = recordContour(segments=8)
             val points = ArrayList<RecordScreenPoint>()
             for (p in contour) for (z in listOf(-half,half))
-                points.add(unit.point(RecordVec(p.x,p.y,z)))
-            val slide = recordDiscOffset(extraction)
+                points.add(unit.point(RecordVec(p.x*format.width,p.y,z)))
+            val slide = format.discOffset(extraction)
             if (extraction>0f) for (i in 0 until 48) {
                 val a = i*2*PI/48
-                points.add(unit.point(RecordVec(slide+RecordSpec.DISC_RADIUS*cos(a).toFloat(),
-                    RecordSpec.DISC_RADIUS*sin(a).toFloat(),0f)))
+                points.add(unit.point(RecordVec(slide+format.discRadius*cos(a).toFloat(),
+                    format.discRadius*sin(a).toFloat(),0f)))
             }
             val l = points.minOf { it.x }; val r = points.maxOf { it.x }
             val t = points.minOf { it.y }; val b = points.maxOf { it.y }

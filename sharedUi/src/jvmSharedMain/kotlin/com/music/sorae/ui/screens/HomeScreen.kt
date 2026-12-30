@@ -1,6 +1,7 @@
 package com.music.sorae.ui.screens
 
 import com.music.sorae.ui.components.SpatialRecordArtwork
+import com.music.sorae.ui.components.SpatialMediaFormat
 import com.music.sorae.ui.components.recordSurface
 
 import androidx.compose.foundation.lazy.LazyListScope
@@ -1291,6 +1292,7 @@ fun VideoShelfCard(
                 // Use the actual video thumbnail as the sleeve artwork.
                 model = item.thumbnailUrl,
                 contentDescription = null, title = item.title, artist = item.subtitle, enabled = flow,
+                format = SpatialMediaFormat.DVD,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
@@ -1511,6 +1513,7 @@ internal fun ShelfCard(
                         model = item.thumbnailUrl.artworkAt(if (featured) com.music.sorae.data.model.HEADER_ART_PX else CARD_ART_PX),
                         contentDescription = null, title = item.title, artist = item.subtitle,
                         enabled = flow || featured,
+                        format = if (item.isVideo) SpatialMediaFormat.DVD else SpatialMediaFormat.VINYL,
                         contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
                     )

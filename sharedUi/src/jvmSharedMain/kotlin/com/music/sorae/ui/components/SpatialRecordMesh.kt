@@ -7,7 +7,7 @@ import kotlin.math.hypot
 
 /** Q1-Q25: unit-width, rounded collector's sleeve. All geometry is in object space. */
 internal object RecordSpec {
-    const val DEPTH = .22f
+    const val DEPTH = .18f
     const val RADIUS = .12f
     const val BEVEL = .02f
     const val YAW = 24f
@@ -68,12 +68,12 @@ internal fun recordPerimeter(points: List<RecordPoint>): FloatArray {
 
 /** One closed solid. The three primitives only split UV/material islands;
  * their positions meet exactly, and normals at both bevel boundaries agree. */
-internal fun recordMesh(segments: Int = 12): List<RecordPrimitive> {
+internal fun recordMesh(segments: Int = 12, depth: Float = RecordSpec.DEPTH): List<RecordPrimitive> {
     val outer = recordContour(segments = segments)
     val inner = recordContour(RecordSpec.BEVEL, segments)
     val u = recordPerimeter(outer)
     val n = outer.size
-    val half = RecordSpec.DEPTH / 2
+    val half = depth / 2
     fun face(sign: Float): RecordPrimitive {
         val vertices = buildList {
             add(RecordVertex(0f, 0f, sign * half, 0f, 0f, sign, .5f, .5f))
@@ -115,7 +115,7 @@ internal fun recordMesh(segments: Int = 12): List<RecordPrimitive> {
             for (i in 0..n) {
                 val p = points[i % n]
                 add(RecordVertex(p.x, p.y, ring.z, p.nx * ring.radial,
-                    p.ny * ring.radial, ring.axial, u[i], (half - ring.z) / RecordSpec.DEPTH))
+                    p.ny * ring.radial, ring.axial, u[i], (half - ring.z) / depth))
             }
         }
     }

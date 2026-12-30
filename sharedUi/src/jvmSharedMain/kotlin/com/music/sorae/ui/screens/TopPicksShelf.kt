@@ -2,6 +2,7 @@ package com.music.sorae.ui.screens
 
 import com.music.sorae.ui.components.recordSurface
 import com.music.sorae.ui.components.SpatialRecordArtwork
+import com.music.sorae.ui.components.SpatialMediaFormat
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import com.music.sorae.ui.components.LocalRecordPose
@@ -397,7 +398,8 @@ private fun TopPickCard(
     GlassArtworkFrame(
         modifier = modifier
             .then(if (immersive) Modifier.semantics { contentDescription = text.title }
-                .recordSurface(enabled = !releaseSleeve, edge = edge)
+                .recordSurface(enabled = !releaseSleeve, edge = edge,
+                    format = if (pick.kind == TopPickKind.FEATURED_ARTIST && centered) SpatialMediaFormat.DVD else SpatialMediaFormat.VINYL)
                 else Modifier.aspectRatio(TOP_PICK_RATIO).clip(TopPickShape).thumbnailBorder(TopPickShape)
                     .contentGlassRim(TopPickShape).background(MaterialTheme.colorScheme.surfaceVariant))
             .longPressMenuClickable(onClick = { onClick(pick, text.title) }, onLongClick = longPress)

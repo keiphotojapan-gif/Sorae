@@ -30,6 +30,7 @@ fun SpatialRecordArtwork(
     enabled: Boolean = true,
     contentScale: ContentScale = ContentScale.Crop,
     onState: ((AsyncImagePainter.State) -> Unit)? = null,
+    format: SpatialMediaFormat = SpatialMediaFormat.VINYL,
     frontOverlay: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     if (!enabled) {
@@ -54,12 +55,12 @@ fun SpatialRecordArtwork(
     }
     if (frontOverlay == null) {
         AsyncImage(model=request,contentDescription=contentDescription,
-            modifier=modifier.recordSurface(texture=texture),
+            modifier=modifier.recordSurface(texture=texture,format=format),
             contentScale=contentScale,onState=onImageState)
     } else {
         // The motion cover belongs to the same front plane. It cannot
         // replace the record with a separate flat image as it fades in.
-        Box(modifier.recordSurface(texture=texture)) {
+        Box(modifier.recordSurface(texture=texture,format=format)) {
             AsyncImage(model=request,contentDescription=contentDescription,
                 modifier=Modifier.fillMaxSize(),contentScale=contentScale,onState=onImageState)
             frontOverlay()
