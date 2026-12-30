@@ -44,7 +44,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 
 @Composable
-actual fun SpatialRecordArtwork(
+internal fun ExperimentalFilamentRecordArtwork(
     model: Any?, contentDescription: String?, modifier: Modifier,
     title: String, artist: String, enabled: Boolean, contentScale: ContentScale,
     onState: ((AsyncImagePainter.State) -> Unit)?,

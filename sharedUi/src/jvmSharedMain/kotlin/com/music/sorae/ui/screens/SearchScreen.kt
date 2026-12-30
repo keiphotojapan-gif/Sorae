@@ -472,11 +472,8 @@ fun SearchScreen(
                                         horizontalAlignment = Alignment.CenterHorizontally) {
                                         SpatialRecordArtwork(model = browse.thumbnailUrl.artworkAt(com.music.sorae.data.model.HEADER_ART_PX),
                                             contentDescription = null, contentScale = ContentScale.Crop,
-                                            title = browse.title, artist = browse.subtitle, enabled = browse.type != BrowseType.ARTIST,
-                                            modifier = Modifier.fillMaxWidth().aspectRatio(1f).then(
-                                                if (browse.type == BrowseType.ARTIST) Modifier.clip(CircleShape)
-                                                    .contentGlassRim(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)
-                                                else Modifier))
+                                            title = browse.title, artist = browse.subtitle, enabled = true,
+                                            modifier = Modifier.fillMaxWidth().aspectRatio(1f))
                                         Text(browse.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground,
                                             modifier = Modifier.padding(top = 8.dp), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                                         Text(browse.subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,

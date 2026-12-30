@@ -7,6 +7,8 @@ import com.music.sorae.ui.components.recordPerimeter
 import com.music.sorae.ui.components.recordContour
 import com.music.sorae.ui.components.recordYaw
 import com.music.sorae.ui.components.RecordSpec
+import com.music.sorae.ui.components.RecordProjection
+import com.music.sorae.ui.components.RecordVec
 
 import androidx.compose.ui.graphics.Color
 
@@ -201,6 +203,28 @@ class EditorialLayoutTest {
         assertEquals(.45f, exposed / (2f * RecordSpec.DISC_RADIUS), .0001f)
         assertTrue(recordDiscOffset(.5f) < recordDiscOffset(1f))
         assertTrue(RecordSpec.DEPTH > 2f * RecordSpec.DISC_HALF_DEPTH)
+    }
+
+    @Test fun projectedRecordFaceAndBandShareOnePerspective() {
+        for (yaw in listOf(12f,24f,36f)) for (progress in listOf(0f,.5f,1f)) {
+            val p=RecordProjection.fit(360f,360f,yaw,RecordSpec.PITCH,progress)
+            val o=RecordVec(-.48f,.48f,RecordSpec.DEPTH/2f)
+            val u=RecordVec(.96f/360f,0f,0f)
+            val v=RecordVec(0f,-.96f/360f,0f)
+            val m=p.plane(o,u,v)
+            for (x in listOf(0f,180f,360f)) for (y in listOf(0f,180f,360f)) {
+                val d=m[3]*x+m[7]*y+m[15]
+                val q=p.point(o+u*x+v*y)
+                assertEquals(q.x,(m[0]*x+m[4]*y+m[12])/d,.001f)
+                assertEquals(q.y,(m[1]*x+m[5]*y+m[13])/d,.001f)
+            }
+            for (point in com.music.sorae.ui.components.recordContour()) {
+                val q=p.point(RecordVec(point.x,point.y,RecordSpec.DEPTH/2f))
+                assertTrue(q.x in 0f..360f && q.y in 0f..360f)
+            }
+            val outer=p.point(RecordVec(recordDiscOffset(progress)+RecordSpec.DISC_RADIUS,0f,0f))
+            assertTrue(outer.x in 0f..360f)
+        }
     }
 
     @Test fun coverFlowCentersEndItemsAndLeavesNeighborRoom() {

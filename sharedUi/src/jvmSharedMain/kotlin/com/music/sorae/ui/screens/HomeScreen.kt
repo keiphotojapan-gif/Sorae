@@ -1,6 +1,7 @@
 package com.music.sorae.ui.screens
 
 import com.music.sorae.ui.components.SpatialRecordArtwork
+import com.music.sorae.ui.components.recordSurface
 
 import androidx.compose.foundation.lazy.LazyListScope
 
@@ -1280,17 +1281,15 @@ fun VideoShelfCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(VIDEO_ASPECT)
-                .clip(RoundedCornerShape(12.dp))
-                .thumbnailBorder(RoundedCornerShape(12.dp))
-                .contentGlassRim(RoundedCornerShape(12.dp))
-                .background(placeholderColor),
+                .aspectRatio(if (flow) 1f else VIDEO_ASPECT)
+                .then(if (flow) Modifier else Modifier.clip(RoundedCornerShape(12.dp))
+                    .thumbnailBorder(RoundedCornerShape(12.dp)).contentGlassRim(RoundedCornerShape(12.dp))
+                    .background(placeholderColor)),
         ) {
-            AsyncImage(
-                // Video stills are not resizable googleusercontent art; the
-                // largest the row listed is already about card size.
+            SpatialRecordArtwork(
+                // Use the actual video thumbnail as the sleeve artwork.
                 model = item.thumbnailUrl,
-                contentDescription = null,
+                contentDescription = null, title = item.title, artist = item.subtitle, enabled = flow,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
@@ -1349,7 +1348,8 @@ internal fun NewShelfCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .contentGlassPanel(RoundedCornerShape(12.dp), MaterialTheme.colorScheme.surfaceVariant),
+                .then(if (flow) Modifier.recordSurface(extract = false)
+                    else Modifier.contentGlassPanel(RoundedCornerShape(12.dp), MaterialTheme.colorScheme.surfaceVariant)),
             contentAlignment = Alignment.Center,
         ) {
             if (logo != null) {
@@ -1406,7 +1406,8 @@ private fun ServiceCard(colors: List<Color>, trackKey: String, icon: ImageVector
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(12.dp)),
+            .then(if (LocalCenteredArtworkFlow.current) Modifier.recordSurface(edge = colors.first())
+                else Modifier.clip(RoundedCornerShape(12.dp))),
         contentAlignment = Alignment.Center,
     ) {
         MeshGradientBackground(
@@ -1450,8 +1451,8 @@ internal fun ShelfCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .contentGlassRim(RoundedCornerShape(12.dp)),
+                        .then(if (flow) Modifier.recordSurface(edge = Color(0xFF1E3C72))
+                            else Modifier.clip(RoundedCornerShape(12.dp)).contentGlassRim(RoundedCornerShape(12.dp))),
                     contentAlignment = Alignment.Center,
                 ) {
                     MeshGradientBackground(

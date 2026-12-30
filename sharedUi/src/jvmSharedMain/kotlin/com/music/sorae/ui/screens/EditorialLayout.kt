@@ -174,10 +174,10 @@ internal object EditorialLayout {
     // Symmetric inset centers the first and last items too. Card size is
     // independent of the outer viewport and leaves neighboring sleeves visible.
     fun flowCoverSize(width: Dp, height: Dp, count: Int): Dp =
-        minOf(width * .76f, height * .66f, 420.dp).coerceAtLeast(1.dp)
+        minOf(width * .88f, height * .72f, 420.dp).coerceAtLeast(1.dp)
 
     fun shelfFlowWidth(width: Dp, count: Int, wide: Boolean): Dp =
-        minOf(width * (if (count == 1) .76f else .64f), if (wide) 360.dp else 280.dp).coerceAtLeast(1.dp)
+        minOf(width * .84f, if (wide) 420.dp else 360.dp).coerceAtLeast(1.dp)
 
     fun flowInset(width: Dp, cover: Dp): Dp = ((width - cover) / 2).coerceAtLeast(0.dp)
 
@@ -328,14 +328,14 @@ fun <T> CenteredArtworkRow(
             state = state,
             modifier = Modifier.reportEditorialArtwork(state, entries, artwork),
             contentPadding = PaddingValues(horizontal = inset),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(-(width * .50f)),
             flingBehavior = rememberSnapFlingBehavior(state, snapPosition = SnapPosition.Center),
         ) {
             itemsIndexed(entries, key = { index, _ -> itemKeys[index] }) { index, item ->
                 CompositionLocalProvider(LocalCenteredArtworkFlow provides true,
                     LocalRecordPose provides { if (reducedMotion) 0f else recordFlowPose(state, index, rtl) },
                     LocalRecordSelected provides { !reducedMotion && !state.isScrollInProgress && centeredFlowIndex(state.layoutInfo) == index }) {
-                    card(item, Modifier.width(width).coverFlowTransform(state, index, reducedMotion, rtl))
+                    card(item, Modifier.width(width).coverFlowTransform(state, index, reducedMotion, rtl, stack = true))
                 }
             }
         }
@@ -379,7 +379,7 @@ internal fun Modifier.coverFlowTransform(state: LazyListState, index: Int, reduc
             val signed = raw.coerceIn(-1f, 1f)
             if (stack) {
                 val eased = EditorialLayout.flowEase(signed)
-                // The GLB rotates in native 3D. Compose only positions the
+                // The shared record surface owns perspective. Compose only positions the
                 // stacked slots; do not rotate the projected texture a second time.
                 rotationX = 0f
                 rotationY = 0f

@@ -1,6 +1,6 @@
 package com.music.sorae.ui.screens
 
-import com.music.sorae.ui.components.spatialRecordBox
+import com.music.sorae.ui.components.recordSurface
 import com.music.sorae.ui.components.SpatialRecordArtwork
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
@@ -387,14 +387,21 @@ private fun TopPickCard(
         TopPickKind.ARTIST_AND_SIMILAR -> collagePalette(pick.artistName.orEmpty()).eyebrow
         else -> PhotoEyebrow
     }
+    // Every Top Picks kind is a sleeve, not just latest releases. Static
+    // release art supplies the texture itself; generated/live cards keep
+    // their existing face compositors and use their real theme colors.
     val releaseSleeve = immersive && (pick.kind == TopPickKind.LATEST_RELEASE || pick.kind == TopPickKind.NEW_RELEASE_MIX)
+    val edge = when (pick.kind) {
+        TopPickKind.MOOD -> (pick.mood ?: TopPickMood.FEEL_GOOD).style().background
+        TopPickKind.ARTIST_AND_SIMILAR -> collagePalette(pick.artistName.orEmpty()).bottom
+        else -> eyebrowColor
+    }
     GlassArtworkFrame(
         modifier = modifier
-            .then(if (releaseSleeve) Modifier.semantics { contentDescription = text.title }
-                else if (immersive) Modifier.clip(TopPickShape).semantics { contentDescription = text.title }
-                else Modifier.aspectRatio(TOP_PICK_RATIO).clip(TopPickShape).thumbnailBorder(TopPickShape))
-            .then(if (releaseSleeve) Modifier else Modifier.contentGlassRim(TopPickShape)
-                .background(MaterialTheme.colorScheme.surfaceVariant))
+            .then(if (immersive) Modifier.semantics { contentDescription = text.title }
+                .recordSurface(enabled = !releaseSleeve, edge = edge)
+                else Modifier.aspectRatio(TOP_PICK_RATIO).clip(TopPickShape).thumbnailBorder(TopPickShape)
+                    .contentGlassRim(TopPickShape).background(MaterialTheme.colorScheme.surfaceVariant))
             .longPressMenuClickable(onClick = { onClick(pick, text.title) }, onLongClick = longPress)
             .contextClick(longPress),
         live = branded,
@@ -528,7 +535,7 @@ private fun ReleaseArt(url: String?, modifier: Modifier, motion: CardMotionSourc
             SpatialRecordArtwork(
                 model = url.croppedAt(HEADER_ART_PX).whenArtworkReady(),
                 contentDescription = null, contentScale = ContentScale.Fit,
-                title = title, artist = artist, enabled = covered <= .001f,
+                title = title, artist = artist, enabled = true,
                 modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 1f - covered },
             )
             CardMotion(motion, Modifier.fillMaxSize(), bottomFade = 0f, onCover = { covered = it })
@@ -1742,10 +1749,9 @@ private fun MoodTile(mood: TopPickMood, onClick: (TopPickMood, String) -> Unit, 
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .spatialRecordBox(enabled = LocalCenteredArtworkFlow.current)
-                .clip(RoundedCornerShape(12.dp))
-                .thumbnailBorder(RoundedCornerShape(12.dp))
-                .contentGlassRim(RoundedCornerShape(12.dp)),
+                .then(if (LocalCenteredArtworkFlow.current) Modifier.recordSurface(edge = mood.style().background)
+                    else Modifier.clip(RoundedCornerShape(12.dp)).thumbnailBorder(RoundedCornerShape(12.dp))
+                        .contentGlassRim(RoundedCornerShape(12.dp))),
             live = true,
             artwork = {
             // Still. A shelf of tiles each breathing on its own loop kept the

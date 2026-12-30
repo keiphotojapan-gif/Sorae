@@ -1,14 +1,24 @@
 package com.music.sorae.ui.components
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.ImageBitmap
+import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
+import coil3.request.crossfade
+import com.music.sorae.ui.graphics.forPixelAccess
+import com.music.sorae.ui.graphics.toImageBitmap
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImagePainter
 
-/** Only static artwork is handed to the native renderer. Video, Canvas and
- * AutoMix layers keep their existing compositors. All callers retain hit regions. */
+/** One image request and one projected front on Android and desktop. */
 @Composable
-expect fun SpatialRecordArtwork(
+fun SpatialRecordArtwork(
     model: Any?,
     contentDescription: String?,
     modifier: Modifier = Modifier,
@@ -17,4 +27,27 @@ expect fun SpatialRecordArtwork(
     enabled: Boolean = true,
     contentScale: ContentScale = ContentScale.Crop,
     onState: ((AsyncImagePainter.State) -> Unit)? = null,
-)
+) {
+    if (!enabled) {
+        AsyncImage(model=model,contentDescription=contentDescription,modifier=modifier,
+            contentScale=contentScale,onState={ onState?.invoke(it) })
+        return
+    }
+    val context=LocalPlatformContext.current
+    // Keep the caller's data, headers, cache keys and retry policy. Do not
+    // force a 2048px decode for every visible thumbnail; Coil resolves size
+    // from the actual layout. Disable image crossfade inside the solid sleeve.
+    val request=remember(model,context) {
+        (if (model is ImageRequest) model.newBuilder() else ImageRequest.Builder(context).data(model))
+            .forPixelAccess().crossfade(false).build()
+    }
+    var texture by remember(request) { mutableStateOf<ImageBitmap?>(null) }
+    AsyncImage(model=request,contentDescription=contentDescription,
+        modifier=modifier.recordSurface(texture=texture),
+        contentScale=contentScale,onState={
+            if (it is AsyncImagePainter.State.Success) {
+                texture=runCatching { it.result.image.toImageBitmap() }.getOrNull()
+            } else if (it is AsyncImagePainter.State.Error) texture=null
+            onState?.invoke(it)
+        })
+}
