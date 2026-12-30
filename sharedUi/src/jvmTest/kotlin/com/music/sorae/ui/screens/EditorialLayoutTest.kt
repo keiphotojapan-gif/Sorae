@@ -1,6 +1,8 @@
 package com.music.sorae.ui.screens
 
 import com.music.sorae.ui.components.recordMesh
+import com.music.sorae.ui.components.recordDiscMesh
+import com.music.sorae.ui.components.recordDiscOffset
 import com.music.sorae.ui.components.recordPerimeter
 import com.music.sorae.ui.components.recordContour
 import com.music.sorae.ui.components.recordYaw
@@ -155,7 +157,7 @@ class EditorialLayoutTest {
     @Test fun nativeRecordMeshHasCorrectDimensionsAndJoinedBevels() {
         val mesh = recordMesh()
         val vertices = mesh.flatMap { it.vertices }
-        assertEquals(.12f, vertices.maxOf { it.z } - vertices.minOf { it.z }, .00001f)
+        assertEquals(.22f, vertices.maxOf { it.z } - vertices.minOf { it.z }, .00001f)
         assertEquals(1f, vertices.maxOf { it.x } - vertices.minOf { it.x }, .00001f)
         assertEquals(1f, vertices.maxOf { it.y } - vertices.minOf { it.y }, .00001f)
         mesh.forEach { p ->
@@ -185,9 +187,20 @@ class EditorialLayoutTest {
         assertEquals(0f, u.first(), .00001f)
         assertEquals(1f, u.last(), .00001f)
         assertTrue(u.asList().zipWithNext().all { (a, b) -> b > a })
-        assertEquals(15f, recordYaw(0f), .0001f)
+        assertEquals(24f, recordYaw(0f), .0001f)
         assertEquals(RecordSpec.YAW + 20f, recordYaw(0f, 100f), .0001f)
         assertTrue(kotlin.math.abs(recordYaw(.001f) - recordYaw(-.001f)) < .03f)
+    }
+
+    @Test fun vinylExtractionUsesFortyFivePercentOfDiameter() {
+        val disk = recordDiscMesh()
+        assertTrue(disk.indices.all { it in disk.vertices.indices })
+        assertTrue(disk.vertices.all { it.u in 0f..1f && it.v in 0f..1f })
+        assertEquals(0f, recordDiscOffset(0f), .0001f)
+        val exposed = recordDiscOffset(1f) + RecordSpec.DISC_RADIUS - .5f
+        assertEquals(.45f, exposed / (2f * RecordSpec.DISC_RADIUS), .0001f)
+        assertTrue(recordDiscOffset(.5f) < recordDiscOffset(1f))
+        assertTrue(RecordSpec.DEPTH > 2f * RecordSpec.DISC_HALF_DEPTH)
     }
 
     @Test fun coverFlowCentersEndItemsAndLeavesNeighborRoom() {

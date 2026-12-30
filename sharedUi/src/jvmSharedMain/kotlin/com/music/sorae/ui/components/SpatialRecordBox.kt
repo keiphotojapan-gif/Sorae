@@ -9,6 +9,8 @@ import androidx.compose.ui.graphics.Color
 enum class SpatialQuality { LIGHT, BALANCED, ULTRA }
 val LocalSpatialQuality = staticCompositionLocalOf { SpatialQuality.ULTRA }
 val LocalRecordPose = staticCompositionLocalOf<() -> Float> { { 0f } }
+/** Only a settled, selected Cover Flow entry extracts its vinyl. */
+val LocalRecordSelected = staticCompositionLocalOf<() -> Boolean> { { false } }
 
 /** Compatibility for the live/animated slots not yet migrated to the explicit
  * native artwork component. Never draw detached grey polygons as a fallback. */

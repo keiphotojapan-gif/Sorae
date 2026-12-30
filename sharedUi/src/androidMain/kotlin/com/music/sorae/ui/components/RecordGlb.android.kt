@@ -4,6 +4,9 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.Typeface
 import org.json.JSONArray
 import org.json.JSONObject
@@ -14,6 +17,38 @@ import java.nio.ByteOrder
 private fun array(vararg values: Any): JSONArray = JSONArray().apply { values.forEach { put(it) } }
 private fun obj(vararg values: Pair<String, Any>): JSONObject =
     JSONObject().apply { values.forEach { (key, value) -> put(key, value) } }
+
+internal data class RecordSignal(val contrast: Float, val chroma: Float, val coverage: Float)
+internal data class PreparedRecord(val glb: ByteBuffer, val signal: RecordSignal)
+
+/** Sample the actual cover/frame, not a placeholder flag from the resource loader. */
+internal fun recordSignal(bitmap: Bitmap, frame: Boolean = false): RecordSignal {
+    var low = 1f
+    var high = 0f
+    var chroma = 0f
+    var count = 0
+    var total = 0
+    for (y in 0..15) for (x in 0..15) {
+        val u = if (frame) .23f + .44f * x / 15f else .12f + .76f * x / 15f
+        val v = .18f + .64f * y / 15f
+        val c = bitmap.getPixel((u * (bitmap.width - 1)).toInt(), (v * (bitmap.height - 1)).toInt())
+        total++
+        if (Color.alpha(c) < 180) continue
+        val r = Color.red(c) / 255f
+        val g = Color.green(c) / 255f
+        val b = Color.blue(c) / 255f
+        val l = .2126f*r + .7152f*g + .0722f*b
+        low = minOf(low, l)
+        high = maxOf(high, l)
+        chroma += maxOf(r,g,b) - minOf(r,g,b)
+        count++
+    }
+    return RecordSignal((high-low).coerceAtLeast(0f), chroma / count.coerceAtLeast(1), count.toFloat() / total)
+}
+
+internal fun RecordSignal.matchesArt(art: RecordSignal): Boolean =
+    coverage > .25f && (art.contrast < .20f || contrast > .055f) &&
+        (art.chroma < .10f || chroma > .024f)
 
 private fun png(bitmap: Bitmap): ByteArray = ByteArrayOutputStream().use { out ->
     check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, out))
@@ -108,14 +143,46 @@ private fun back(front: Bitmap, title: String, artist: String): Bitmap {
     return bitmap
 }
 
+/** Printed center label uses the real art; no invented label or track metadata. */
+private fun vinyl(front: Bitmap): Bitmap {
+    val size = 768
+    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val center = size / 2f
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    canvas.drawColor(Color.rgb(24, 25, 27))
+    paint.style = Paint.Style.STROKE
+    for (i in 0..111) {
+        val radius = center * (.35f + i * .00575f)
+        paint.strokeWidth = if (i % 9 == 0) 1.5f else .75f
+        val tone = if (i % 9 == 0) 52 else if (i % 2 == 0) 35 else 26
+        paint.color = Color.rgb(tone, tone, tone+2)
+        canvas.drawCircle(center, center, radius, paint)
+    }
+    paint.style = Paint.Style.FILL
+    val label = center * .32f
+    canvas.save()
+    canvas.clipPath(Path().apply { addCircle(center, center, label, Path.Direction.CW) })
+    paint.isFilterBitmap = true
+    canvas.drawBitmap(front, null, RectF(center-label, center-label, center+label, center+label), paint)
+    canvas.restore()
+    paint.color = Color.rgb(13, 14, 15)
+    canvas.drawCircle(center, center, center*.035f, paint)
+    return bitmap
+}
+
 /** Runtime GLB, so the installed APK needs no external model, texture server,
  * Blender project or native material-compiler binary. glTF's PBR material
  * maps to Filament's precompiled ubershader. */
-internal fun buildRecordGlb(source: Bitmap, title: String, artist: String, limit: Int): ByteBuffer {
-    val front = square(source, limit)
+internal fun buildRecordGlb(source: Bitmap, title: String, artist: String, limit: Int): PreparedRecord {
+    val software = if (source.config == Bitmap.Config.HARDWARE)
+        checkNotNull(source.copy(Bitmap.Config.ARGB_8888, false)) else source
+    val front = square(software, limit)
+    val signal = recordSignal(front)
     val band = wrap(front, title, artist, limit)
     val back = back(front, title, artist)
-    val mesh = recordMesh()
+    val disc = vinyl(front)
+    val mesh = recordMesh() + recordDiscMesh()
     val binary = ByteArrayOutputStream()
     val views = JSONArray()
     val accessors = JSONArray()
@@ -148,6 +215,7 @@ internal fun buildRecordGlb(source: Bitmap, title: String, artist: String, limit
         return accessors.length().also { accessors.put(a) }
     }
     val primitives = JSONArray()
+    val discPrimitives = JSONArray()
     mesh.forEachIndexed { index, primitive ->
         val p = FloatArray(primitive.vertices.size * 3)
         val n = FloatArray(p.size)
@@ -166,31 +234,34 @@ internal fun buildRecordGlb(source: Bitmap, title: String, artist: String, limit
         val indexAccessor = accessors.length()
         accessors.put(obj("bufferView" to indexView, "componentType" to 5123,
             "count" to primitive.indices.size, "type" to "SCALAR"))
-        primitives.put(obj("attributes" to obj("POSITION" to position, "NORMAL" to normal, "TEXCOORD_0" to texcoord),
+        (if (index == 3) discPrimitives else primitives).put(obj("attributes" to obj("POSITION" to position, "NORMAL" to normal, "TEXCOORD_0" to texcoord),
             "indices" to indexAccessor, "material" to index))
     }
     val images = JSONArray()
     val textures = JSONArray()
     val materials = JSONArray()
     try {
-        listOf(front, band, back).forEachIndexed { index, bitmap ->
+        listOf(front, band, back, disc).forEachIndexed { index, bitmap ->
             images.put(obj("bufferView" to buffer(png(bitmap)), "mimeType" to "image/png"))
             textures.put(obj("sampler" to 0, "source" to index))
             materials.put(obj("pbrMetallicRoughness" to obj(
                 "baseColorTexture" to obj("index" to index),
                 "metallicFactor" to RecordSpec.METALLIC.toDouble(),
-                "roughnessFactor" to RecordSpec.ROUGHNESS.toDouble())))
+                "roughnessFactor" to if (index == 3) .38 else RecordSpec.ROUGHNESS.toDouble())))
         }
     } finally {
-        if (front !== source) front.recycle()
+        if (front !== software) front.recycle()
+        if (software !== source) software.recycle()
         band.recycle()
         back.recycle()
+        disc.recycle()
     }
     align()
     val bin = binary.toByteArray()
     val document = obj("asset" to obj("version" to "2.0"),
-        "scene" to 0, "scenes" to array(obj("nodes" to array(0))),
-        "nodes" to array(obj("mesh" to 0)), "meshes" to array(obj("primitives" to primitives)),
+        "scene" to 0, "scenes" to array(obj("nodes" to array(0, 1))),
+        "nodes" to array(obj("mesh" to 0, "name" to "RecordSleeve"), obj("mesh" to 1, "name" to "VinylDisc")),
+        "meshes" to array(obj("primitives" to primitives), obj("primitives" to discPrimitives)),
         "buffers" to array(obj("byteLength" to bin.size)), "bufferViews" to views,
         "accessors" to accessors, "images" to images, "textures" to textures, "materials" to materials,
         "samplers" to array(obj("magFilter" to 9729, "minFilter" to 9987, "wrapS" to 33071, "wrapT" to 33071)))
@@ -202,5 +273,5 @@ internal fun buildRecordGlb(source: Bitmap, title: String, artist: String, limit
     repeat(jsonSize - json.size) { result.put(0x20.toByte()) }
     result.putInt(bin.size).putInt(0x004e4942).put(bin)
     result.flip()
-    return result
+    return PreparedRecord(result, signal)
 }

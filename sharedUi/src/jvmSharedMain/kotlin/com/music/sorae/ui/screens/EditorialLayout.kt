@@ -1,6 +1,7 @@
 package com.music.sorae.ui.screens
 
 import com.music.sorae.ui.components.LocalRecordPose
+import com.music.sorae.ui.components.LocalRecordSelected
 import com.music.sorae.ui.components.LocalSpatialQuality
 import com.music.sorae.ui.components.SpatialQuality
 
@@ -332,7 +333,8 @@ fun <T> CenteredArtworkRow(
         ) {
             itemsIndexed(entries, key = { index, _ -> itemKeys[index] }) { index, item ->
                 CompositionLocalProvider(LocalCenteredArtworkFlow provides true,
-                    LocalRecordPose provides { if (reducedMotion) 0f else recordFlowPose(state, index, rtl) }) {
+                    LocalRecordPose provides { if (reducedMotion) 0f else recordFlowPose(state, index, rtl) },
+                    LocalRecordSelected provides { !reducedMotion && !state.isScrollInProgress && centeredFlowIndex(state.layoutInfo) == index }) {
                     card(item, Modifier.width(width).coverFlowTransform(state, index, reducedMotion, rtl))
                 }
             }

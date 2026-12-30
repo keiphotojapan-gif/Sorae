@@ -5,6 +5,7 @@ import com.music.sorae.ui.components.SpatialRecordArtwork
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import com.music.sorae.ui.components.LocalRecordPose
+import com.music.sorae.ui.components.LocalRecordSelected
 
 import com.music.sorae.ui.components.ArtworkBrandBadge
 
@@ -239,6 +240,7 @@ internal fun TopPicksShelf(
                     itemsIndexed(picks, key = { index, _ -> pickKeys[index] }) { index, pick ->
                         CompositionLocalProvider(
                             LocalRecordPose provides { if (editorial?.reducedMotion == true) 0f else recordFlowPose(rowState, index, rtl) },
+                            LocalRecordSelected provides { immersive && editorial?.reducedMotion != true && !rowState.isScrollInProgress && centeredFlowIndex(rowState.layoutInfo) == index },
                             LocalClipSlot provides ClipSlot(
                                 mayPlay = index == owner,
                                 onClipFound = { found -> hasClip[index] = found },

@@ -7,11 +7,11 @@ import kotlin.math.hypot
 
 /** Q1-Q25: unit-width, rounded collector's sleeve. All geometry is in object space. */
 internal object RecordSpec {
-    const val DEPTH = .12f
+    const val DEPTH = .22f
     const val RADIUS = .12f
     const val BEVEL = .02f
-    const val YAW = 15f
-    const val PITCH = -12f
+    const val YAW = 24f
+    const val PITCH = -18f
     const val FOV = 35.0
     const val ROUGHNESS = .58f
     const val METALLIC = 0f
@@ -20,6 +20,10 @@ internal object RecordSpec {
     const val NEIGHBOR_DEPTH = .30f
     const val DAMPING = .85f
     const val MAX_EXTRA_YAW = 20f
+    const val DISC_RADIUS = .455f
+    const val DISC_EXPOSURE = .45f
+    const val DISC_HALF_DEPTH = .007f
+    const val DISC_HOLE_RADIUS = .014f
 }
 
 internal data class RecordPoint(val x: Float, val y: Float, val nx: Float, val ny: Float)
@@ -128,3 +132,45 @@ internal fun recordMesh(segments: Int = 12): List<RecordPrimitive> {
 internal fun recordYaw(pose: Float, velocity: Float = 0f): Float =
     RecordSpec.YAW - pose.coerceIn(-1f, 1f) * 12f +
         (velocity * 2.5f).coerceIn(-RecordSpec.MAX_EXTRA_YAW, RecordSpec.MAX_EXTRA_YAW)
+
+/** Exposed length is 45% of the disc diameter, measured from the right sleeve edge. */
+internal fun recordDiscOffset(progress: Float): Float =
+    (.5f - RecordSpec.DISC_RADIUS + 2f * RecordSpec.DISC_RADIUS * RecordSpec.DISC_EXPOSURE) *
+        progress.coerceIn(0f, 1f)
+
+/** Actual annular vinyl mesh, with a center hole, planar faces and both cylindrical rims.
+ * The label/grooves are in its UV texture; this entity moves independently inside the sleeve. */
+internal fun recordDiscMesh(segments: Int = 96): RecordPrimitive {
+    require(segments >= 16)
+    val vertices = ArrayList<RecordVertex>()
+    val indices = ArrayList<Int>()
+    val outer = RecordSpec.DISC_RADIUS
+    val inner = RecordSpec.DISC_HOLE_RADIUS
+    val half = RecordSpec.DISC_HALF_DEPTH
+    fun ring(radius: Float, z: Float, nz: Float, radial: Float): Int {
+        val offset = vertices.size
+        for (i in 0..segments) {
+            val a = 2.0 * PI * i / segments
+            val x = cos(a).toFloat()
+            val y = sin(a).toFloat()
+            vertices.add(RecordVertex(x * radius, y * radius, z,
+                x * radial, y * radial, nz, .5f + x * radius / (2f * outer),
+                .5f - y * radius / (2f * outer)))
+        }
+        return offset
+    }
+    fun join(a: Int, b: Int, reverse: Boolean) {
+        for (i in 0 until segments) {
+            val x = a+i
+            val y = b+i
+            if (reverse) indices.addAll(listOf(x, x+1, y, x+1, y+1, y))
+            else indices.addAll(listOf(x, y, x+1, x+1, y, y+1))
+        }
+    }
+    // inner -> outer (front); outer -> inner (back); front -> back on outer rim.
+    join(ring(inner, half, 1f, 0f), ring(outer, half, 1f, 0f), false)
+    join(ring(inner, -half, -1f, 0f), ring(outer, -half, -1f, 0f), true)
+    join(ring(outer, half, 0f, 1f), ring(outer, -half, 0f, 1f), false)
+    join(ring(inner, half, 0f, -1f), ring(inner, -half, 0f, -1f), true)
+    return RecordPrimitive(vertices, indices.toIntArray())
+}
