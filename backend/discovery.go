@@ -51,7 +51,7 @@ func (s *discoveryService) get(ctx context.Context,base string,q url.Values,auth
  if auth!=""{headers["Authorization"]="Bearer "+auth}
  var v discoveryObject
  if e:=providerJSON(ctx,s.client,"GET",base+"?"+q.Encode(),nil,headers,4<<20,&v);e!=nil{return nil,e}
- return v
+ return v,nil
 }
 func(s *discoveryService) mb(ctx context.Context,path string,q url.Values)(discoveryObject,error){
  if s.mbAgent==""{return nil,errors.New("musicbrainz_not_configured")}
