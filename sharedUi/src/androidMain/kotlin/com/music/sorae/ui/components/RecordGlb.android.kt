@@ -55,7 +55,8 @@ private fun wrap(front: Bitmap, title: String, artist: String, limit: Int): Bitm
             pixels[y * w + x] = front.getPixel(ix, iy) or (0xff shl 24)
         }
     }
-    val image = Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888).copy(Bitmap.Config.ARGB_8888, true)
+    val image = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    image.setPixels(pixels, 0, w, 0, 0, w, h)
     // The left straight edge lies between the top-left and bottom-left arcs.
     val start = distances[25] * w
     val end = distances[26] * w

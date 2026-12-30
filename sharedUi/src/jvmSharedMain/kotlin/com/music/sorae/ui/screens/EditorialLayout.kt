@@ -385,7 +385,7 @@ internal fun Modifier.coverFlowTransform(state: LazyListState, index: Int, reduc
                 scaleY = scaleX
                 translationY = -eased * item.size * .06f
                 translationX = -(if (rtl) -signed else signed) * item.size * .12f
-                alpha = if (abs(index - (centeredFlowIndex(layout) ?: index)) > 1) 0f else 1f
+                alpha = ((1.5f - abs(raw)) / .25f).coerceIn(0f, 1f)
                 return@graphicsLayer
             }
             val direction = if (rtl) -signed else signed

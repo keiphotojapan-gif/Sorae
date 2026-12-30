@@ -184,7 +184,7 @@ class EditorialLayoutTest {
         val u = recordPerimeter(recordContour())
         assertEquals(0f, u.first(), .00001f)
         assertEquals(1f, u.last(), .00001f)
-        assertTrue(u.zipWithNext().all { (a, b) -> b > a })
+        assertTrue(u.asList().zipWithNext().all { (a, b) -> b > a })
         assertEquals(15f, recordYaw(0f), .0001f)
         assertEquals(RecordSpec.YAW + 20f, recordYaw(0f, 100f), .0001f)
         assertTrue(kotlin.math.abs(recordYaw(.001f) - recordYaw(-.001f)) < .03f)

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -57,6 +58,8 @@ actual fun SpatialRecordArtwork(
         val builder = if (model is ImageRequest) model.newBuilder() else ImageRequest.Builder(context).data(model)
         builder.allowHardware(false).size(limit).build()
     }
+    // Do not carry a previous album's native frame across a new request.
+    key(request, title, artist, limit) {
     var decoded by remember(request) { mutableStateOf<CoilImage?>(null) }
     val glb by produceState<ByteBuffer?>(null, decoded, title, artist, limit) {
         value = null
@@ -111,5 +114,6 @@ actual fun SpatialRecordArtwork(
                 onRelease = { host -> (host.getChildAt(0) as? FilamentRecordView)?.release() },
             )
         }
+    }
     }
 }

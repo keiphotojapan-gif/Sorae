@@ -1493,7 +1493,7 @@ internal fun ShelfCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
-                        .then(if (flow) Modifier else Modifier.clip(RoundedCornerShape(12.dp))
+                        .then(if (flow || featured) Modifier else Modifier.clip(RoundedCornerShape(12.dp))
                             .thumbnailBorder(RoundedCornerShape(12.dp))
                             .contentGlassRim(RoundedCornerShape(12.dp))
                             .background(MaterialTheme.colorScheme.surfaceVariant)),

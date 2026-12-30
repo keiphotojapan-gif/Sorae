@@ -473,9 +473,10 @@ fun SearchScreen(
                                         SpatialRecordArtwork(model = browse.thumbnailUrl.artworkAt(com.music.sorae.data.model.HEADER_ART_PX),
                                             contentDescription = null, contentScale = ContentScale.Crop,
                                             title = browse.title, artist = browse.subtitle, enabled = browse.type != BrowseType.ARTIST,
-                                            modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(if (browse.type == BrowseType.ARTIST) CircleShape else RoundedCornerShape(12.dp))
-                                                .contentGlassRim(if (browse.type == BrowseType.ARTIST) CircleShape else RoundedCornerShape(12.dp))
-                                                .background(MaterialTheme.colorScheme.surfaceVariant))
+                                            modifier = Modifier.fillMaxWidth().aspectRatio(1f).then(
+                                                if (browse.type == BrowseType.ARTIST) Modifier.clip(CircleShape)
+                                                    .contentGlassRim(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)
+                                                else Modifier))
                                         Text(browse.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground,
                                             modifier = Modifier.padding(top = 8.dp), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                                         Text(browse.subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,

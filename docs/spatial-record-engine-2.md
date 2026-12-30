@@ -13,6 +13,6 @@ Design contract: Q1–Q25 of the 2026-12-30 design review. Static artwork now us
 Validation boundaries:
 * Check Android compile, shared UI tests, and APK on CI.
 * Top Picks slots are separate native scenes with Compose stacking, not one shared depth-tested three-object scene yet.
-* The full now-playing sleeve uses a recorded Compose layer for docking; it remains 2D in this stage to avoid losing Canvas/AutoMix or drawing a native view over controls. Mini player stays 2D.
+* Ordinary settled, non-video, non-AutoMix, non-full-bleed portrait now-playing sleeves opt into native artwork. All other player cases (including docking, the recorded layer, lyrics/queue collapse, landscape and full-bleed) retain original compositing. Mini player stays 2D. Validate native/Compose layer interaction on a real Android device.
 * Need device tests for alpha/compositing with Liquid Glass, texture orientation/color, depth/neighbor exposure, touch hit-testing, scrolling, lifecycle, memory and FPS. No claim of visual or performance verification until tested.
 * Do not remove the original audio, video or artwork request paths. If native initialization or texture preparation fails, use the original artwork.

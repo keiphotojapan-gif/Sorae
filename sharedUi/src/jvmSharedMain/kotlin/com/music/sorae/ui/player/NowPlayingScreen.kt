@@ -1,6 +1,6 @@
 package com.music.sorae.ui.player
 
-import com.music.sorae.ui.components.spatialRecordBox
+import com.music.sorae.ui.components.SpatialRecordArtwork
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.constrainHeight
@@ -3937,6 +3937,13 @@ fun NowPlayingScreen(
                             return if (dock == null || t >= 1f) corner else lerp(dock.miniArtCorner(), corner, t)
                         }
 
+                        // Native artwork is confined to the ordinary, settled square sleeve.
+                        // The old Compose renderer still owns video, transitions, queue/lyrics,
+                        // full-bleed artwork and the recorded mini-player docking layer.
+                        val spatialStaticSleeve = !heroMode && !videoMode && canvas == null &&
+                            pair == null && autoMixFrames == null && !canvasRetiring && !dockMoving &&
+                            collapseAtRest && !sideways && remoteArt != null
+
                         // The sleeve proper — card, banner and thumbnail in turn, see
                         // [sleeveRect]. Separate from the slot below, which keeps the
                         // card's place for the stats line and the gestures: a banner
@@ -4037,7 +4044,7 @@ fun NowPlayingScreen(
                                     // collapse, once the dissolve has all but gone. Let
                                     // go of on the way to the mini player, whose cover
                                     // sits flat in its bar.
-                                    shadowElevation = if (coverLoaded()) {
+                                    shadowElevation = if (coverLoaded() && !spatialStaticSleeve) {
                                         10.dp.toPx() * (1f - 2f * shown).coerceAtLeast(0f) * dockT()
                                     } else {
                                         0f
@@ -4063,11 +4070,7 @@ fun NowPlayingScreen(
                                 // The banner dissolves into the backdrop where the
                                 // card's bottom edge would have been, and firms back
                                 // up into that edge as it collapses.
-                                .artworkBottomFade(::sleeveShown, ::stillFadeFraction)
-                                .spatialRecordBox(
-                                    enabled = !heroMode && !videoMode && canvas == null && pair == null,
-                                    strength = { (1f - p()).coerceIn(0f, 1f) * dockT().coerceIn(0f, 1f) },
-                                ),
+                                .artworkBottomFade(::sleeveShown, ::stillFadeFraction),
                         ) {
                             // Empty state lives on this tile, not the AsyncImage: a
                             // background *and* a painter both trying to fill the same
@@ -4121,7 +4124,7 @@ fun NowPlayingScreen(
                                         // sleeve visible again for the incoming still, not its
                                         // square empty-state tile over the outgoing video.
                                         if (!heroMode || pair?.liveOutgoing != true || stillTakesOver() || gesturePair != null) {
-                                            drawRect(Color.Black.copy(alpha = 0.18f))
+                                            if (!spatialStaticSleeve) drawRect(Color.Black.copy(alpha = 0.18f))
                                             drawContent()
                                         }
                                     },
@@ -4149,6 +4152,12 @@ fun NowPlayingScreen(
                             } else if (heroIncomingStill != null && pair != null) {
                                 AutoMixIncomingStill(
                                     heroIncomingStill, pair::reveal, pair.generation, polish = !stillMoving,
+                                )
+                            } else if (spatialStaticSleeve) {
+                                SpatialRecordArtwork(
+                                    model = art.request, title = song.title, artist = song.artist,
+                                    contentDescription = null, modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Crop, onState = art::onState,
                                 )
                             } else AutoMixPlayerCover(
                                 // Decode at the sleeve's *expanded* size, always.
