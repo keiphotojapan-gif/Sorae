@@ -1,2 +1,6 @@
 server
 *.exe
+.env
+.env.*
+!.env.example
+*quota.json

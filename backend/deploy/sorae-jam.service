@@ -26,6 +26,9 @@ StateDirectory=sorae-social
 StateDirectoryMode=0700
 Environment=SORAE_SOCIAL_STORE=/var/lib/sorae-social/social.json
 EnvironmentFile=-/etc/sorae-social.env
+# Secret values remain on the VM, outside Git and APKs.
+Environment=SORAE_GEMINI_QUOTA_FILE=/var/lib/sorae-social/gemini-quota.json
+EnvironmentFile=-/etc/sorae-providers.env
 
 NoNewPrivileges=true
 ProtectSystem=strict

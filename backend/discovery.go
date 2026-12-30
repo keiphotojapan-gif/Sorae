@@ -47,15 +47,11 @@ func dDuration(s string) int {
 }
 func dQuote(s string) string { return "\""+strings.NewReplacer("\\","\\\\","\"","\\\"").Replace(s)+"\"" }
 func (s *discoveryService) get(ctx context.Context,base string,q url.Values,auth,agent string)(discoveryObject,error){
- req,e:=http.NewRequestWithContext(ctx,"GET",base+"?"+q.Encode(),nil);if e!=nil{return nil,e}
- req.Header.Set("Accept","application/json")
- if auth!=""{req.Header.Set("Authorization","Bearer "+auth)}
- if agent!=""{req.Header.Set("User-Agent",agent)}
- resp,e:=s.client.Do(req);if e!=nil{return nil,errors.New("provider_unavailable")};defer resp.Body.Close()
- if resp.StatusCode!=200{return nil,errors.New("provider_unavailable")}
+ headers:=map[string]string{"User-Agent":agent}
+ if auth!=""{headers["Authorization"]="Bearer "+auth}
  var v discoveryObject
- if json.NewDecoder(io.LimitReader(resp.Body,4<<20)).Decode(&v)!=nil{return nil,errors.New("provider_invalid_response")}
- return v,nil
+ if e:=providerJSON(ctx,s.client,"GET",base+"?"+q.Encode(),nil,headers,4<<20,&v);e!=nil{return nil,e}
+ return v
 }
 func(s *discoveryService) mb(ctx context.Context,path string,q url.Values)(discoveryObject,error){
  if s.mbAgent==""{return nil,errors.New("musicbrainz_not_configured")}
@@ -179,7 +175,7 @@ func dClips(rows []discoveryEditorial,v discoveryObject) []discoveryObject {
 }
 func registerDiscovery(mux *http.ServeMux){
  s:= &discoveryService{
-  client:&http.Client{Timeout:12*time.Second,CheckRedirect:func(*http.Request,[]*http.Request)error{return http.ErrUseLastResponse}},
+  client:newProviderHTTPClient(),
   mbAgent:strings.TrimSpace(os.Getenv("SORAE_MUSICBRAINZ_USER_AGENT")),
   ticketKey:strings.TrimSpace(os.Getenv("SORAE_TICKETMASTER_KEY")),
   appleToken:strings.TrimSpace(os.Getenv("SORAE_APPLE_MUSIC_TOKEN")),

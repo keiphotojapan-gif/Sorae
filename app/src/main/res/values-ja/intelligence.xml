@@ -56,4 +56,10 @@
     <string name="intelligence_actions_title">再生と保存</string>
     <string name="intelligence_preferences_title">推薦設定</string>
     <string name="intelligence_results">選曲結果</string>
+    <string name="intelligence_cloud_dj">Gemini DJ・案内から再生</string>
+    <string name="intelligence_cloud_cancel">Geminiへのリクエストを中止</string>
+    <string name="intelligence_cloud_loading">ラジオ風の短い案内を生成中…</string>
+    <string name="intelligence_cloud_sign_in">非公開ベータ：許可されたSoraeアカウントでログインしてください。</string>
+    <string name="intelligence_cloud_notice">任意の非公開ベータです。音楽の分類と言語だけを送信します。無料枠の入力はGoogleの製品改善に使われる場合があります。楽曲情報は端末に残ります。</string>
+    <string name="intelligence_cloud_fallback">Geminiを利用できないため、オフラインの案内に切り替えます。</string>
 </resources>

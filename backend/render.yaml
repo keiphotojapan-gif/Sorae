@@ -43,3 +43,7 @@ services:
       # invite deep links then use it verbatim.
       - key: JAM_PUBLIC_ORIGIN
         sync: false
+
+      # Keep Gemini disabled on ephemeral free instances; the persistent rolling quota store is required.
+      - key: SORAE_GEMINI_ENABLED
+        value: "false"

@@ -55,6 +55,9 @@ import com.music.sorae.data.model.Song
 import com.music.sorae.data.stats.ListeningStats
 import com.music.sorae.data.stats.ReplayPeriod
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
 
@@ -80,6 +83,7 @@ fun SoraeIntelligenceScreen(
     onExitMoodFeed: () -> Unit = {},
     moodItems: LazyListScope.() -> Unit = {},
     startDaylist: Boolean = false,
+    cloudDj: (suspend (String, String) -> String)? = null,
 ) {
     val context = LocalContext.current
     val prefs = remember(context) { context.applicationContext.getSharedPreferences("sorae_intelligence", Context.MODE_PRIVATE) }
@@ -175,6 +179,10 @@ fun SoraeIntelligenceScreen(
     val currentCanDj by rememberUpdatedState(canDj && active)
     val currentToken by rememberUpdatedState(rankToken)
     val currentDjPlay by rememberUpdatedState(onDjPlay)
+    val currentCloudDj by rememberUpdatedState(cloudDj)
+    val cloudScope = rememberCoroutineScope()
+    var cloudJob by remember { mutableStateOf<Job?>(null) }
+    var cloudBusy by remember { mutableStateOf(false) }
     DisposableEffect(context, locale, lifecycle) {
         val speaker = SoraeDjSpeaker(context, locale) { djState = it }
         dj = speaker
@@ -188,7 +196,9 @@ fun SoraeIntelligenceScreen(
             dj = null
         }
     }
-    LaunchedEffect(rankToken, canDj, active) { dj?.cancel() }
+    LaunchedEffect(rankToken, canDj, active, cloudDj == null) {
+        cloudJob?.cancel(); cloudBusy = false; dj?.cancel()
+    }
     val localName = stringResource(R.string.intelligence_playlist_name)
     val savedMessage = stringResource(R.string.intelligence_saved)
     val modeLabels = listOf(R.string.intelligence_personal, R.string.intelligence_time_mix,
@@ -203,8 +213,8 @@ fun SoraeIntelligenceScreen(
     var menuSong by remember { mutableStateOf<Song?>(null) }
     var menuAnchor by remember { mutableStateOf<Rect?>(null) }
     val speaking = djState == SoraeDjSpeaker.State.SPEAKING
-    val playable = active && canPlay && songs.isNotEmpty() && !speaking
-    val canSave = active && songs.isNotEmpty() && !speaking
+    val playable = active && canPlay && songs.isNotEmpty() && !speaking && !cloudBusy
+    val canSave = active && songs.isNotEmpty() && !speaking && !cloudBusy
     val currentRow = playingRowMatcher(songs, currentSong)
     val modeTitles = modeLabels.mapIndexed { index, label ->
         if (index == IntelligenceEngine.Mode.TIME_MIX.ordinal) "Daylist" else stringResource(label)
@@ -240,22 +250,57 @@ fun SoraeIntelligenceScreen(
             onSaved(playlist.browseId, playlist.title)
         }
     }
-    val startDj: () -> Unit = {
-        if (active && canDj && songs.isNotEmpty() && djState == SoraeDjSpeaker.State.READY) {
+    val startDj: (Boolean) -> Unit = { useCloud ->
+        if (active && canDj && songs.isNotEmpty() && !cloudBusy && djState == SoraeDjSpeaker.State.READY) {
             val snapshot = songs.toList()
             val token = rankToken
             val first = snapshot.first()
-            val intro = context.getString(R.string.intelligence_dj_intro,
+            val localIntro = context.getString(R.string.intelligence_dj_intro,
                 first.artist.take(100), first.title.take(160), snapshot.size)
-            val started = dj?.speak(intro) { success ->
-                if (success && currentCanDj && currentToken === token &&
-                    lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
-                    currentDjPlay(snapshot)
-                } else if (!success) {
-                    Toast.makeText(context, R.string.intelligence_dj_error, Toast.LENGTH_SHORT).show()
+            fun speak(intro: String) {
+                if (!currentCanDj || currentToken !== token ||
+                    !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return
+                val started = dj?.speak(intro) { success ->
+                    if (success && currentCanDj && currentToken === token &&
+                        lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                        currentDjPlay(snapshot)
+                    } else if (!success) {
+                        Toast.makeText(context, R.string.intelligence_dj_error, Toast.LENGTH_SHORT).show()
+                    }
+                } == true
+                if (!started) Toast.makeText(context, R.string.intelligence_dj_error, Toast.LENGTH_SHORT).show()
+            }
+            val provider = currentCloudDj
+            if (useCloud && provider != null) {
+                // No prompt, song, title, history, account ID or exact time goes to Gemini.
+                val cue = when {
+                    favoritesOnly -> "favorites"
+                    mode == IntelligenceEngine.Mode.UNPLAYED -> "unplayed"
+                    mode == IntelligenceEngine.Mode.RECENTLY_ADDED -> "recent"
+                    mode == IntelligenceEngine.Mode.TIME_MIX -> when (hourOverride ?: now.hour) {
+                        in 5..10 -> "morning"
+                        in 11..16 -> "afternoon"
+                        in 17..21 -> "evening"
+                        else -> "night"
+                    }
+                    else -> "personal"
                 }
-            } == true
-            if (!started) Toast.makeText(context, R.string.intelligence_dj_error, Toast.LENGTH_SHORT).show()
+                cloudBusy = true
+                cloudJob = cloudScope.launch {
+                    try {
+                        val intro = try {
+                            provider(cue, if (locale.language == "ja") "ja" else "en")
+                        } catch (e: CancellationException) { throw e }
+                        catch (_: Exception) {
+                            Toast.makeText(context,R.string.intelligence_cloud_fallback,Toast.LENGTH_SHORT).show()
+                            ""
+                        }
+                        if (currentCanDj && currentToken === token && currentCloudDj != null) {
+                            speak(if (intro.isBlank()) localIntro else intro + " " + localIntro)
+                        }
+                    } finally { cloudBusy = false }
+                }
+            } else speak(localIntro)
         }
     }
     LaunchedEffect(active, ready, songs) {
@@ -371,7 +416,13 @@ fun SoraeIntelligenceScreen(
                         title = stringResource(if (speaking) R.string.intelligence_dj_stop else R.string.intelligence_dj_play),
                         subtitle = djStatus,
                         enabled = speaking || (canSave && canDj && djState == SoraeDjSpeaker.State.READY),
-                        onClick = { if (speaking) dj?.cancel() else startDj() })
+                        onClick = { if (speaking) dj?.cancel() else startDj(false) })
+                    RowDivider()
+                    SettingsRow(title = stringResource(if (cloudBusy) R.string.intelligence_cloud_cancel else R.string.intelligence_cloud_dj),
+                        subtitle = stringResource(if (cloudBusy) R.string.intelligence_cloud_loading else
+                            if (cloudDj == null) R.string.intelligence_cloud_sign_in else R.string.intelligence_cloud_notice),
+                        enabled = cloudBusy || (cloudDj != null && canSave && canDj && djState == SoraeDjSpeaker.State.READY),
+                        onClick = { if (cloudBusy) cloudJob?.cancel() else startDj(true) })
                 }
             }
             item(key = "intelligence:settings") {

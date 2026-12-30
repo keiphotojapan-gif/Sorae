@@ -288,17 +288,28 @@ func (s *socialServer) handle(w http.ResponseWriter,r *http.Request){
  }
 }
 
-func registerSocial(mux *http.ServeMux){
+// Reuse the existing expiring session and profile checks for private API calls.
+func (s *socialServer) authenticatedUser(r *http.Request) string {
+ auth:=strings.TrimPrefix(r.Header.Get("Authorization"),"Bearer ")
+ if !strings.HasPrefix(r.Header.Get("Authorization"),"Bearer ")||len(auth)!=64{return ""}
+ s.mu.Lock();defer s.mu.Unlock()
+ session,ok:=s.disk.Sessions[socialHash(auth)]
+ if !ok||session.Expires<=time.Now().Unix(){return ""}
+ if _,ok=s.disk.Profiles[session.User];!ok{return ""}
+ return session.User
+}
+func registerSocial(mux *http.ServeMux) *socialServer {
  audience:=strings.TrimSpace(os.Getenv("SORAE_GOOGLE_CLIENT_ID"))
  path:=strings.TrimSpace(os.Getenv("SORAE_SOCIAL_STORE"))
  unavailable:=func(w http.ResponseWriter,r *http.Request){socialError(w,503,"social_not_configured")}
- if audience==""||path==""{mux.HandleFunc("GET /api/social/config",unavailable);mux.HandleFunc("POST /api/social",unavailable);return}
+ if audience==""||path==""{mux.HandleFunc("GET /api/social/config",unavailable);mux.HandleFunc("POST /api/social",unavailable);return nil}
  verifier:=newSocialGoogleVerifier(audience)
  s,e:=newSocialServer(path,audience,verifier.verify)
- if e!=nil{fmt.Fprintln(os.Stderr,"social store unavailable:",e);mux.HandleFunc("GET /api/social/config",unavailable);mux.HandleFunc("POST /api/social",unavailable);return}
+ if e!=nil{fmt.Fprintln(os.Stderr,"social store unavailable:",e);mux.HandleFunc("GET /api/social/config",unavailable);mux.HandleFunc("POST /api/social",unavailable);return nil}
  limiter:=newIPRateLimiter(time.Minute,180,10000);loginLimiter:=newIPRateLimiter(time.Minute,12,10000)
  mux.HandleFunc("GET /api/social/config",s.config)
  mux.HandleFunc("POST /api/social",func(w http.ResponseWriter,r *http.Request){
   ip:=clientIP(r);if !limiter.Allow(ip)||(r.Header.Get("Authorization")==""&&!loginLimiter.Allow(ip)){socialError(w,429,"rate_limit");return};s.handle(w,r)
  })
+ return s
 }

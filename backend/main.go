@@ -53,8 +53,9 @@ func main() {
 
 	mux := http.NewServeMux()
 
-	registerSocial(mux)
+	social := registerSocial(mux)
 	registerDiscovery(mux)
+	registerIntelligence(mux, social)
 
 	// REST endpoints
 	mux.HandleFunc("GET /{$}", handleRoot)

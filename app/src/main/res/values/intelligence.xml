@@ -56,4 +56,10 @@
     <string name="intelligence_actions_title">Play and save</string>
     <string name="intelligence_preferences_title">Recommendation settings</string>
     <string name="intelligence_results">Selected songs</string>
+    <string name="intelligence_cloud_dj">Gemini DJ · Intro and play</string>
+    <string name="intelligence_cloud_cancel">Cancel Gemini request</string>
+    <string name="intelligence_cloud_loading">Generating a short radio intro…</string>
+    <string name="intelligence_cloud_sign_in">Private beta: sign in to your authorized Sorae account.</string>
+    <string name="intelligence_cloud_notice">Optional private beta. Sends only a preset music category and language; Google may use free-tier inputs to improve its products. Track details stay on this device.</string>
+    <string name="intelligence_cloud_fallback">Gemini is unavailable. Using the offline introduction.</string>
 </resources>

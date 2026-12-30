@@ -10,6 +10,7 @@ import com.music.sorae.data.model.Song
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -73,6 +74,25 @@ internal class SocialClient(context: Context, musicAccount: String?) {
             if (authenticated && e.status == 401 && token == sentToken) clear()
             throw e
         }
+    }
+
+    /** Send only a fixed cue and language to our configured authenticated backend.
+     * The existing social token is never forwarded to Gemini by the server. */
+    suspend fun geminiDjIntro(cue: String, language: String): String {
+        require(cue in setOf("personal", "morning", "afternoon", "evening", "night", "favorites", "unplayed", "recent"))
+        require(language == "ja" || language == "en")
+        val sentToken = token ?: error("sign_in_required")
+        val origin = base().toHttpUrlOrNull() ?: error("social_not_configured")
+        require(origin.isHttps && origin.username.isEmpty() && origin.password.isEmpty() &&
+            origin.query == null && origin.fragment == null && origin.encodedPath == "/")
+        val request = Request.Builder().url(origin.newBuilder().addPathSegments("api/intelligence/dj").build())
+            .header("Authorization", "Bearer " + sentToken)
+            .post(JSONObject().put("cue",cue).put("language",language).toString()
+                .toRequestBody("application/json".toMediaType())).build()
+        val result = transport(request)
+        if (token != sentToken) error("sign_in_required")
+        require(result.optString("source") == "gemini")
+        return result.getString("intro").trim().also { require(it.length in 4..160) }
     }
 
     private suspend fun transport(request: Request): JSONObject = withContext(Dispatchers.IO) {

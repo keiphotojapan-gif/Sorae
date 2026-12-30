@@ -3369,6 +3369,7 @@ private fun SoraeApp(
                                     currentSong = player.song,
                                     isPlaying = player.isPlaying,
                                     hazeState = hazeState,
+                                    cloudDj = if (social.token != null) ({ cue, language -> social.geminiDjIntro(cue, language) }) else null,
                                     canPlay = controller != null && !ListenTogether.state.value.inParty && !CastController.state.value.casting,
                                     canAdd = controller != null && player.song != null &&
                                         !ListenTogether.state.value.inParty && !CastController.state.value.casting,
