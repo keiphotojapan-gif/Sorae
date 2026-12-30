@@ -531,15 +531,15 @@ private fun ReleaseArt(url: String?, modifier: Modifier, motion: CardMotionSourc
     // steps out as the clip comes in.
     var covered by remember { mutableFloatStateOf(0f) }
     if (immersive) {
-        Box(modifier) {
-            SpatialRecordArtwork(
-                model = url.croppedAt(HEADER_ART_PX).whenArtworkReady(),
-                contentDescription = null, contentScale = ContentScale.Fit,
-                title = title, artist = artist, enabled = true,
-                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 1f - covered },
-            )
-            CardMotion(motion, Modifier.fillMaxSize(), bottomFade = 0f, onCover = { covered = it })
-        }
+        SpatialRecordArtwork(
+            model = url.croppedAt(HEADER_ART_PX).whenArtworkReady(),
+            contentDescription = null, contentScale = ContentScale.Crop,
+            title = title, artist = artist, enabled = true,
+            modifier = modifier,
+            frontOverlay = {
+                CardMotion(motion, Modifier.fillMaxSize(), bottomFade = 0f)
+            },
+        )
         return
     }
     BoxWithConstraints(modifier.background(Color.Black)) {

@@ -4,6 +4,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -104,7 +106,16 @@ private fun ContentDrawScope.drawRecordBand(
         val paint = Paint().apply { shader=ImageShader(texture);filterQuality=FilterQuality.High;isAntiAlias=true }
         // The standard Compose canvas draws the original bitmap; no GLB, no
         // PNG conversion, no native readback or asynchronously swapped frame.
-        drawContext.canvas.drawVertices(Vertices(VertexMode.Triangles,p,t,c,emptyList()),BlendMode.Modulate,paint)
+        // A driver-specific vertex/shader failure must not interrupt the face.
+        // Preserve the palette-matched solid band if the textured band fails.
+        try {
+            drawContext.canvas.drawVertices(Vertices(VertexMode.Triangles,p,t,c,emptyList()),BlendMode.Modulate,paint)
+        } catch (_: Exception) {
+            for (f in faces) {
+                val shadeValue=f.colors.map { it.red }.average().toFloat()
+                drawPath(path(f.points),Color(base.red*shadeValue,base.green*shadeValue,base.blue*shadeValue))
+            }
+        }
     } else {
         for (f in faces) {
             val s=f.colors.map { it.red }.average().toFloat()
@@ -170,7 +181,8 @@ fun Modifier.recordSurface(
     val pose = LocalRecordPose.current
     val selected = LocalRecordSelected.current
     val quality = LocalSpatialQuality.current
-    val extraction = animateFloatAsState(if (extract && selected()) 1f else 0f,
+    val isSelected by remember(selected,extract) { derivedStateOf { extract && selected() } }
+    val extraction = animateFloatAsState(if (isSelected) 1f else 0f,
         spring(dampingRatio=.90f,stiffness=115f),label="vinyl-extraction")
     val band = remember(quality) { recordMesh(if (quality==SpatialQuality.LIGHT) 5 else 10)[1] }
     val color = remember(texture,edge) { edgeColor(texture,edge) }

@@ -1,5 +1,8 @@
 package com.music.sorae.ui.components
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,6 +30,7 @@ fun SpatialRecordArtwork(
     enabled: Boolean = true,
     contentScale: ContentScale = ContentScale.Crop,
     onState: ((AsyncImagePainter.State) -> Unit)? = null,
+    frontOverlay: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     if (!enabled) {
         AsyncImage(model=model,contentDescription=contentDescription,modifier=modifier,
@@ -42,12 +46,23 @@ fun SpatialRecordArtwork(
             .forPixelAccess().crossfade(false).build()
     }
     var texture by remember(request) { mutableStateOf<ImageBitmap?>(null) }
-    AsyncImage(model=request,contentDescription=contentDescription,
-        modifier=modifier.recordSurface(texture=texture),
-        contentScale=contentScale,onState={
-            if (it is AsyncImagePainter.State.Success) {
-                texture=runCatching { it.result.image.toImageBitmap() }.getOrNull()
-            } else if (it is AsyncImagePainter.State.Error) texture=null
-            onState?.invoke(it)
-        })
+    val onImageState: (AsyncImagePainter.State) -> Unit = {
+        if (it is AsyncImagePainter.State.Success) {
+            texture=runCatching { it.result.image.toImageBitmap() }.getOrNull()
+        } else if (it is AsyncImagePainter.State.Error) texture=null
+        onState?.invoke(it)
+    }
+    if (frontOverlay == null) {
+        AsyncImage(model=request,contentDescription=contentDescription,
+            modifier=modifier.recordSurface(texture=texture),
+            contentScale=contentScale,onState=onImageState)
+    } else {
+        // The motion cover belongs to the same front plane. It cannot
+        // replace the record with a separate flat image as it fades in.
+        Box(modifier.recordSurface(texture=texture)) {
+            AsyncImage(model=request,contentDescription=contentDescription,
+                modifier=Modifier.fillMaxSize(),contentScale=contentScale,onState=onImageState)
+            frontOverlay()
+        }
+    }
 }
