@@ -173,7 +173,7 @@ internal object EditorialLayout {
     // Symmetric inset centers the first and last items too. Card size is
     // independent of the outer viewport and leaves neighboring sleeves visible.
     fun flowCoverSize(width: Dp, height: Dp, count: Int): Dp =
-        minOf(width * (if (count == 1) .78f else .70f), height * .60f, 420.dp).coerceAtLeast(1.dp)
+        minOf(width * .76f, height * .66f, 420.dp).coerceAtLeast(1.dp)
 
     fun shelfFlowWidth(width: Dp, count: Int, wide: Boolean): Dp =
         minOf(width * (if (count == 1) .76f else .64f), if (wide) 360.dp else 280.dp).coerceAtLeast(1.dp)
@@ -201,7 +201,7 @@ internal object EditorialLayout {
 
     /** Keep the album a little above the available stage's midpoint. */
     fun flowLeadSpace(height: Dp, cover: Dp): Dp =
-        (height * .45f - cover / 2 - 36.dp).coerceIn(0.dp, 64.dp)
+        (height * .42f - cover / 2 - 36.dp).coerceIn(0.dp, 24.dp)
 
     fun tintProgress(offset: Int, extent: Int): Float =
         (1f - offset.coerceAtLeast(0).toFloat() / extent.coerceAtLeast(1)).coerceIn(0f, 1f)
@@ -351,7 +351,7 @@ internal fun recordFlowPose(state: LazyListState, index: Int, rtl: Boolean): Flo
     val layout = state.layoutInfo
     val item = layout.visibleItemsInfo.firstOrNull { it.index == index } ?: return 0f
     val center = (layout.viewportStartOffset + layout.viewportEndOffset) / 2f
-    val stride = item.size.toFloat().coerceAtLeast(1f)
+    val stride = (item.size + layout.mainAxisItemSpacing).toFloat().coerceAtLeast(1f)
     val signed = EditorialLayout.flowProgress(item.offset + item.size / 2f, center, stride)
     return if (rtl) -signed else signed
 }
@@ -360,8 +360,8 @@ internal fun recordFlowPose(state: LazyListState, index: Int, rtl: Boolean): Flo
  * The closest sleeve draws above its neighbors; fixed center pivot prevents
  * an abrupt flip at zero, and perspective closes the gaps between sleeves. */
 @Composable
-internal fun Modifier.coverFlowTransform(state: LazyListState, index: Int, reducedMotion: Boolean, rtl: Boolean): Modifier {
-    if (reducedMotion) return this
+internal fun Modifier.coverFlowTransform(state: LazyListState, index: Int, reducedMotion: Boolean, rtl: Boolean, stack: Boolean = false): Modifier {
+    if (reducedMotion && !stack) return this
     val spatialMotion = LocalSpatialQuality.current != SpatialQuality.LIGHT
     val depth by remember(state, index) { derivedStateOf {
         val center = centeredFlowIndex(state.layoutInfo) ?: 0
@@ -372,7 +372,22 @@ internal fun Modifier.coverFlowTransform(state: LazyListState, index: Int, reduc
         val item = layout.visibleItemsInfo.firstOrNull { it.index == index }
         if (item != null) {
             val center = (layout.viewportStartOffset + layout.viewportEndOffset) / 2f
-            val signed = EditorialLayout.flowProgress(item.offset + item.size / 2f, center, item.size + 6f * density)
+            val stride = (item.size + layout.mainAxisItemSpacing).toFloat().coerceAtLeast(1f)
+            val raw = (item.offset + item.size / 2f - center) / stride
+            val signed = raw.coerceIn(-1f, 1f)
+            if (stack) {
+                val eased = EditorialLayout.flowEase(signed)
+                // The GLB rotates in native 3D. Compose only positions the
+                // stacked slots; do not rotate the projected texture a second time.
+                rotationX = 0f
+                rotationY = 0f
+                scaleX = 1f - eased * .18f
+                scaleY = scaleX
+                translationY = -eased * item.size * .06f
+                translationX = -(if (rtl) -signed else signed) * item.size * .12f
+                alpha = if (abs(index - (centeredFlowIndex(layout) ?: index)) > 1) 0f else 1f
+                return@graphicsLayer
+            }
             val direction = if (rtl) -signed else signed
             val eased = EditorialLayout.flowEase(direction)
             rotationY = EditorialLayout.flowRotation(direction)

@@ -1,6 +1,9 @@
 package com.music.sorae.ui.screens
 
 import com.music.sorae.ui.components.spatialRecordBox
+import com.music.sorae.ui.components.SpatialRecordArtwork
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import com.music.sorae.ui.components.LocalRecordPose
 
 import com.music.sorae.ui.components.ArtworkBrandBadge
@@ -210,6 +213,7 @@ internal fun TopPicksShelf(
     val featureHeight = LocalEditorialFeatureHeight.current
     val immersive = editorial != null && featureHeight > 0.dp
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val selectionScope = rememberCoroutineScope()
     val centered by remember(rowState) { androidx.compose.runtime.derivedStateOf {
         centeredFlowIndex(rowState.layoutInfo) ?: 0
     } }
@@ -227,7 +231,7 @@ internal fun TopPicksShelf(
                 ShelfRow(
                     modifier = if (editorial != null) Modifier.reportEditorialArtwork(rowState, picks, ::topPickEditorialArtwork) else Modifier,
                     contentPadding = PaddingValues(horizontal = inset),
-                    horizontalArrangement = Arrangement.spacedBy(if (immersive) 6.dp else 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(if (immersive) -(cardWidth * .50f) else 14.dp),
                     state = rowState,
                     flingBehavior = if (editorial?.reducedMotion == true && !immersive) ScrollableDefaults.flingBehavior()
                         else rememberSnapFlingBehavior(rowState, snapPosition = SnapPosition.Center),
@@ -243,10 +247,13 @@ internal fun TopPicksShelf(
                             TopPickCard(
                                 pick = pick,
                                 listenerName = listenerName,
-                                onClick = onClick,
+                                onClick = { selected, name ->
+                                    if (immersive && index != centered) selectionScope.launch { rowState.animateScrollToItem(index) }
+                                    else onClick(selected, name)
+                                },
                                 onLongPress = onLongPress?.takeIf { pick.kind == TopPickKind.LATEST_RELEASE },
                                 modifier = Modifier.width(cardWidth).then(if (immersive) Modifier.aspectRatio(1f)
-                                    .coverFlowTransform(rowState, index, editorial?.reducedMotion == true, rtl) else Modifier),
+                                    .coverFlowTransform(rowState, index, editorial?.reducedMotion == true, rtl, stack = true) else Modifier),
                                 immersive = immersive,
                                 centered = index == centered,
                             )
@@ -289,7 +296,7 @@ fun LazyListScope.topPicksSkeleton(editorial: EditorialPresentation? = null, lea
                     if (leadSpace > 0.dp) Spacer(Modifier.height(leadSpace))
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = inset),
-                        horizontalArrangement = Arrangement.spacedBy(if (immersive) 6.dp else 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(if (immersive) -(cardWidth * .50f) else 14.dp),
                         userScrollEnabled = false,
                     ) {
                         items(2) {
@@ -378,12 +385,14 @@ private fun TopPickCard(
         TopPickKind.ARTIST_AND_SIMILAR -> collagePalette(pick.artistName.orEmpty()).eyebrow
         else -> PhotoEyebrow
     }
+    val releaseSleeve = immersive && (pick.kind == TopPickKind.LATEST_RELEASE || pick.kind == TopPickKind.NEW_RELEASE_MIX)
     GlassArtworkFrame(
         modifier = modifier
-            .then(if (immersive) Modifier.spatialRecordBox().clip(TopPickShape).semantics { contentDescription = text.title }
+            .then(if (releaseSleeve) Modifier.semantics { contentDescription = text.title }
+                else if (immersive) Modifier.clip(TopPickShape).semantics { contentDescription = text.title }
                 else Modifier.aspectRatio(TOP_PICK_RATIO).clip(TopPickShape).thumbnailBorder(TopPickShape))
-            .contentGlassRim(TopPickShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .then(if (releaseSleeve) Modifier else Modifier.contentGlassRim(TopPickShape)
+                .background(MaterialTheme.colorScheme.surfaceVariant))
             .longPressMenuClickable(onClick = { onClick(pick, text.title) }, onLongClick = longPress)
             .contextClick(longPress),
         live = branded,
@@ -408,6 +417,8 @@ private fun TopPickCard(
                     pick.images.firstOrNull(),
                     Modifier.fillMaxSize(),
                     immersive = immersive,
+                    title = pick.title,
+                    artist = pick.artistName.orEmpty(),
                     // A New Release Mix is a playlist; only a real release has a sleeve that moves.
                     motion = pick.takeIf { it.kind == TopPickKind.LATEST_RELEASE }?.let { release ->
                         CardMotionSource(release.browseId ?: release.title) {
@@ -504,16 +515,18 @@ private val PhotoEyebrow = Color.White.copy(alpha = 0.62f)
  * once found, dissolving into the blur the same way the still does.
  */
 @Composable
-private fun ReleaseArt(url: String?, modifier: Modifier, motion: CardMotionSource? = null, immersive: Boolean = false) {
+private fun ReleaseArt(url: String?, modifier: Modifier, motion: CardMotionSource? = null, immersive: Boolean = false,
+    title: String = "", artist: String = "") {
     // How much of the still the clip has covered. Two faded layers stacked
     // would leave the still showing through the clip's own fade, so the still
     // steps out as the clip comes in.
     var covered by remember { mutableFloatStateOf(0f) }
     if (immersive) {
-        Box(modifier.background(Color.Black)) {
-            AsyncImage(
+        Box(modifier) {
+            SpatialRecordArtwork(
                 model = url.croppedAt(HEADER_ART_PX).whenArtworkReady(),
                 contentDescription = null, contentScale = ContentScale.Fit,
+                title = title, artist = artist, enabled = covered <= .001f,
                 modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 1f - covered },
             )
             CardMotion(motion, Modifier.fillMaxSize(), bottomFade = 0f, onCover = { covered = it })

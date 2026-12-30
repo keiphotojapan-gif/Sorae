@@ -1,6 +1,6 @@
 package com.music.sorae.ui.screens
 
-import com.music.sorae.ui.components.spatialRecordBox
+import com.music.sorae.ui.components.SpatialRecordArtwork
 
 import com.music.sorae.ui.components.EditorialActionSpec
 import com.music.sorae.ui.components.EditorialPlayCircle
@@ -980,7 +980,7 @@ private fun ReleaseHeader(
     var artFailed by remember(page.thumbnailUrl) { mutableStateOf(false) }
     // A placeholder is a sleeve or it is nothing, as on the player: blown out
     // to the page's width it would only tint the top of the screen.
-    val bleed = fullBleed && page.thumbnailUrl != null && !artFailed
+    val bleed = fullBleed && page.thumbnailUrl != null && !artFailed && canvas != null
 
     Column(
         modifier = Modifier
@@ -1051,12 +1051,11 @@ private fun ReleaseHeader(
             }
         } else Box(
             Modifier
-                .size(sleeveSize)
-                .spatialRecordBox(edgeColor = palette.elevated)
-                .shadow(SLEEVE_SHADOW, SLEEVE_SHAPE)
-                .background(palette.elevated)
-                .thumbnailBorder(SLEEVE_SHAPE)
-                .contentGlassRim(SLEEVE_SHAPE),
+                .then(if (fullBleed && canvas == null && page.thumbnailUrl != null && !artFailed)
+                    Modifier.fillMaxWidth(.84f).aspectRatio(1f) else Modifier.size(sleeveSize))
+                .then(if (canvas == null && page.thumbnailUrl != null && !artFailed) Modifier
+                    else Modifier.shadow(SLEEVE_SHADOW, SLEEVE_SHAPE).background(palette.elevated)
+                        .thumbnailBorder(SLEEVE_SHAPE).contentGlassRim(SLEEVE_SHAPE)),
         ) {
             // A cover that isn't there, or wouldn't load — a device folder, a
             // playlist with nothing on it yet, files with no picture — gets a
@@ -1071,9 +1070,9 @@ private fun ReleaseHeader(
                     modifier = Modifier.matchParentSize(),
                 )
             }
-            AsyncImage(
+            SpatialRecordArtwork(
                 model = page.thumbnailUrl.artworkAt(HEADER_ART_PX),
-                contentDescription = null,
+                contentDescription = null, title = page.title, artist = credit, enabled = canvas == null,
                 contentScale = ContentScale.Crop,
                 onState = { artFailed = it is AsyncImagePainter.State.Error },
                 modifier = Modifier.matchParentSize(),
@@ -2368,17 +2367,13 @@ private fun SectionCard(
         modifier = modifier
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress),
     ) {
-        AsyncImage(
+        SpatialRecordArtwork(
             model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
-            contentDescription = null,
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f)
-                .spatialRecordBox(enabled = flow, edgeColor = palette.elevated)
-                .clip(RoundedCornerShape(10.dp))
-                .thumbnailBorder(RoundedCornerShape(10.dp))
-                .contentGlassRim(RoundedCornerShape(10.dp))
-                .background(palette.elevated),
+            contentDescription = null, title = item.title, artist = item.subtitle, enabled = flow,
+            modifier = Modifier.fillMaxWidth().aspectRatio(1f)
+                .then(if (flow) Modifier else Modifier.clip(RoundedCornerShape(10.dp))
+                    .thumbnailBorder(RoundedCornerShape(10.dp)).contentGlassRim(RoundedCornerShape(10.dp))
+                    .background(palette.elevated)),
         )
         Spacer(Modifier.height(8.dp))
         Text(

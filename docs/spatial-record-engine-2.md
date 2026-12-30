@@ -1,0 +1,18 @@
+# Spatial Record Engine 2.0 — implementation stage 1
+
+Design contract: Q1–Q25 of the 2026-12-30 design review. Static artwork now uses a runtime-generated glTF collector's sleeve and the Android-only Filament 1.68.1 renderer. Desktop, live video, AutoMix transitions and unsupported native surfaces keep the original 2D artwork.
+
+- Unit square, 0.12 depth, 0.12 outline radius, 0.02 bevel; normals and connected geometry tested.
+- Rest pose Y 15°, X -12°, perspective vertical FOV 35°.
+- Nonmetallic resin (roughness 0.58), procedural neutral environment reflection, no network assets or floor reflection.
+- Front is real art; side strip comes from edge pixels; spine and generated back use only real supplied metadata.
+- Home release cards, home large flow cards, search and static detail headers use the same component. Top Picks has overlapping slots, center selection, and soft spring in native pose. Animated cards deliberately use their original artwork and decoder.
+- Three texture ceilings: 2048/1024/512. Default high quality. Existing reduced-motion/blur modes stay low; performance mode selects balanced.
+- No changes to audio, network, authorization, database or video pipelines.
+
+Validation boundaries:
+* Check Android compile, shared UI tests, and APK on CI.
+* Top Picks slots are separate native scenes with Compose stacking, not one shared depth-tested three-object scene yet.
+* The full now-playing sleeve uses a recorded Compose layer for docking; it remains 2D in this stage to avoid losing Canvas/AutoMix or drawing a native view over controls. Mini player stays 2D.
+* Need device tests for alpha/compositing with Liquid Glass, texture orientation/color, depth/neighbor exposure, touch hit-testing, scrolling, lifecycle, memory and FPS. No claim of visual or performance verification until tested.
+* Do not remove the original audio, video or artwork request paths. If native initialization or texture preparation fails, use the original artwork.

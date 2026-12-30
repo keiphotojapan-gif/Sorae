@@ -93,6 +93,9 @@ kotlin {
             implementation("junit:junit:4.13.2")
         }
         androidMain.dependencies {
+            // Android-only native renderer; keep the desktop dependency graph unchanged.
+            implementation("com.google.android.filament:filament-android:1.68.1")
+            implementation("com.google.android.filament:gltfio-android:1.68.1")
             // The phone's own versions, so nothing here moves them.
             implementation("androidx.activity:activity-compose:1.9.3")
             implementation("androidx.core:core-ktx:1.15.0")

@@ -1,6 +1,10 @@
 package com.music.sorae.ui.screens
 
-import com.music.sorae.ui.components.recordGeometry
+import com.music.sorae.ui.components.recordMesh
+import com.music.sorae.ui.components.recordPerimeter
+import com.music.sorae.ui.components.recordContour
+import com.music.sorae.ui.components.recordYaw
+import com.music.sorae.ui.components.RecordSpec
 
 import androidx.compose.ui.graphics.Color
 
@@ -148,14 +152,42 @@ class EditorialLayoutTest {
             editorialFocusStrength(200f, 200f, 0f, 600f))
     }
 
-    @Test fun recordBoxFitsStableCardFootprint() {
-        for (size in listOf(1f, 56f, 280f, 900f)) for (pose in listOf(-1f, 0f, 1f)) {
-            val g = recordGeometry(size, size, 1f, pose)
-            assertEquals(size * .06f, g.depth, .001f)
-            assertTrue(g.left >= 0f && g.left + size * g.scale <= size + .001f)
-            assertTrue(g.top >= 0f && g.top + size * g.scale <= size + .001f)
+    @Test fun nativeRecordMeshHasCorrectDimensionsAndJoinedBevels() {
+        val mesh = recordMesh()
+        val vertices = mesh.flatMap { it.vertices }
+        assertEquals(.12f, vertices.maxOf { it.z } - vertices.minOf { it.z }, .00001f)
+        assertEquals(1f, vertices.maxOf { it.x } - vertices.minOf { it.x }, .00001f)
+        assertEquals(1f, vertices.maxOf { it.y } - vertices.minOf { it.y }, .00001f)
+        mesh.forEach { p ->
+            assertTrue(p.indices.size % 3 == 0)
+            assertTrue(p.indices.all { it in p.vertices.indices })
+            p.vertices.forEach { v ->
+                assertTrue(v.u in 0f..1.00001f && v.v in -.00001f..1.00001f)
+                assertEquals(1f, v.nx*v.nx + v.ny*v.ny + v.nz*v.nz, .0001f)
+            }
         }
-        assertEquals(1f, recordGeometry(280f, 280f, 0f, 1f).scale, .001f)
+        val front = mesh.first().vertices.drop(1)
+        val back = mesh.last().vertices.drop(1)
+        val band = mesh[1].vertices
+        for (i in front.indices) {
+            assertEquals(front[i].x, band[i].x, .00001f)
+            assertEquals(front[i].y, band[i].y, .00001f)
+            assertEquals(front[i].z, band[i].z, .00001f)
+            val j = band.size - front.size - 1 + i
+            assertEquals(back[i].x, band[j].x, .00001f)
+            assertEquals(back[i].y, band[j].y, .00001f)
+            assertEquals(back[i].z, band[j].z, .00001f)
+        }
+    }
+
+    @Test fun nativeRecordUvAndPoseAreContinuous() {
+        val u = recordPerimeter(recordContour())
+        assertEquals(0f, u.first(), .00001f)
+        assertEquals(1f, u.last(), .00001f)
+        assertTrue(u.zipWithNext().all { (a, b) -> b > a })
+        assertEquals(15f, recordYaw(0f), .0001f)
+        assertEquals(RecordSpec.YAW + 20f, recordYaw(0f, 100f), .0001f)
+        assertTrue(kotlin.math.abs(recordYaw(.001f) - recordYaw(-.001f)) < .03f)
     }
 
     @Test fun coverFlowCentersEndItemsAndLeavesNeighborRoom() {

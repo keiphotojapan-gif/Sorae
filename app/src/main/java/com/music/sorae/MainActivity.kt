@@ -529,8 +529,8 @@ class MainActivity : AppCompatActivity() {
                 val spatialHighPerformance by AppSettings.highPerformanceMode.collectAsStateWithLifecycle()
                 val spatialQuality = when {
                     spatialReducedMotion || spatialReducedBlur -> SpatialQuality.LIGHT
-                    spatialHighPerformance -> SpatialQuality.ULTRA
-                    else -> SpatialQuality.BALANCED
+                    spatialHighPerformance -> SpatialQuality.BALANCED
+                    else -> SpatialQuality.ULTRA
                 }
                 CompositionLocalProvider(
                     LocalSpatialQuality provides spatialQuality,

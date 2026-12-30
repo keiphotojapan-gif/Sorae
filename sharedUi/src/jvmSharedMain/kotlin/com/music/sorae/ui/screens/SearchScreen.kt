@@ -1,6 +1,6 @@
 package com.music.sorae.ui.screens
 
-import com.music.sorae.ui.components.spatialRecordBox
+import com.music.sorae.ui.components.SpatialRecordArtwork
 
 import com.music.sorae.ui.components.EditorialActionSpec
 import com.music.sorae.ui.components.EditorialPlayCircle
@@ -470,9 +470,10 @@ fun SearchScreen(
                                     Column(modifier.longPressMenuClickable(onClick = { onBrowseClick(browse) },
                                         onLongClick = onBrowseLongPress?.let { { it(browse) } }).contextClick(onBrowseLongPress?.let { { it(browse) } }),
                                         horizontalAlignment = Alignment.CenterHorizontally) {
-                                        AsyncImage(model = browse.thumbnailUrl.artworkAt(com.music.sorae.data.model.HEADER_ART_PX),
+                                        SpatialRecordArtwork(model = browse.thumbnailUrl.artworkAt(com.music.sorae.data.model.HEADER_ART_PX),
                                             contentDescription = null, contentScale = ContentScale.Crop,
-                                            modifier = Modifier.fillMaxWidth().aspectRatio(1f).spatialRecordBox(enabled = browse.type != BrowseType.ARTIST).clip(if (browse.type == BrowseType.ARTIST) CircleShape else RoundedCornerShape(12.dp))
+                                            title = browse.title, artist = browse.subtitle, enabled = browse.type != BrowseType.ARTIST,
+                                            modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(if (browse.type == BrowseType.ARTIST) CircleShape else RoundedCornerShape(12.dp))
                                                 .contentGlassRim(if (browse.type == BrowseType.ARTIST) CircleShape else RoundedCornerShape(12.dp))
                                                 .background(MaterialTheme.colorScheme.surfaceVariant))
                                         Text(browse.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground,
@@ -669,10 +670,10 @@ private fun SearchResultCover(url: String?, aspect: Float = 1f) {
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER), contentAlignment = Alignment.Center) {
         val width = EditorialLayout.searchCoverWidth(maxWidth)
         val shape = RoundedCornerShape(12.dp)
-        AsyncImage(model = url?.artworkAt(com.music.sorae.data.model.HEADER_ART_PX),
-            contentDescription = null, contentScale = ContentScale.Crop,
-            modifier = Modifier.width(width).aspectRatio(aspect).spatialRecordBox(enabled = aspect == 1f).clip(shape)
-                .contentGlassRim(shape).background(MaterialTheme.colorScheme.surfaceVariant))
+        SpatialRecordArtwork(model = url?.artworkAt(com.music.sorae.data.model.HEADER_ART_PX),
+            contentDescription = null, contentScale = ContentScale.Crop, enabled = aspect == 1f,
+            modifier = Modifier.width(width).aspectRatio(aspect).then(
+                if (aspect == 1f) Modifier else Modifier.clip(shape).contentGlassRim(shape).background(MaterialTheme.colorScheme.surfaceVariant)))
     }
 }
 

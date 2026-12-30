@@ -1,6 +1,6 @@
 package com.music.sorae.ui.screens
 
-import com.music.sorae.ui.components.spatialRecordBox
+import com.music.sorae.ui.components.SpatialRecordArtwork
 
 import androidx.compose.foundation.lazy.LazyListScope
 
@@ -1493,16 +1493,16 @@ internal fun ShelfCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
-                        .spatialRecordBox(enabled = flow)
-                        .clip(RoundedCornerShape(12.dp))
-                        .thumbnailBorder(RoundedCornerShape(12.dp))
-                        .contentGlassRim(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                        .then(if (flow) Modifier else Modifier.clip(RoundedCornerShape(12.dp))
+                            .thumbnailBorder(RoundedCornerShape(12.dp))
+                            .contentGlassRim(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)),
                     live = isCurrent && isPlaying,
                     artwork = {
-                    AsyncImage(
+                    SpatialRecordArtwork(
                         model = item.thumbnailUrl.artworkAt(if (featured) com.music.sorae.data.model.HEADER_ART_PX else CARD_ART_PX),
-                        contentDescription = null,
+                        contentDescription = null, title = item.title, artist = item.subtitle,
+                        enabled = flow || featured,
                         contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
                     )
