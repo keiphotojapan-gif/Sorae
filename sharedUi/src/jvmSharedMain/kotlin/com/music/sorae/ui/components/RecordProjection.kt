@@ -52,23 +52,30 @@ internal class RecordProjection(
     }
 
     companion object {
+        // Object-space bounds are immutable, reused by every card and pose.
+        private val caseContour=recordContour(segments=8)
+        private val discContour=List(48) { i ->
+            val a=i*2*PI/48
+            RecordVec(cos(a).toFloat(),sin(a).toFloat(),0f)
+        }
         /** Fit the actual projected bounds, including vinyl at any extraction
          * progress. Smooth interpolation of the pose means no abrupt resize. */
         fun fit(width: Float,height: Float,yaw: Float,pitch: Float,extraction: Float, format: SpatialMediaFormat = SpatialMediaFormat.VINYL): RecordProjection {
             val unit = RecordProjection(yaw,pitch,0f,0f,1f)
             val half = format.depth/2f
-            val contour = recordContour(segments=8)
-            val points = ArrayList<RecordScreenPoint>()
-            for (p in contour) for (z in listOf(-half,half))
-                points.add(unit.point(RecordVec(p.x*format.width,p.y,z)))
-            val slide = format.discOffset(extraction)
-            for (i in 0 until 48) {
-                val a = i*2*PI/48
-                points.add(unit.point(RecordVec(slide+format.discRadius*cos(a).toFloat(),
-                    format.discRadius*sin(a).toFloat(),0f)))
+            var l=Float.POSITIVE_INFINITY;var r=Float.NEGATIVE_INFINITY
+            var t=Float.POSITIVE_INFINITY;var b=Float.NEGATIVE_INFINITY
+            fun include(v: RecordVec) {
+                val p=unit.point(v)
+                l=minOf(l,p.x);r=maxOf(r,p.x)
+                t=minOf(t,p.y);b=maxOf(b,p.y)
             }
-            val l = points.minOf { it.x }; val r = points.maxOf { it.x }
-            val t = points.minOf { it.y }; val b = points.maxOf { it.y }
+            for(p in caseContour) {
+                include(RecordVec(p.x*format.width,p.y,-half))
+                include(RecordVec(p.x*format.width,p.y,half))
+            }
+            val slide=format.discOffset(extraction)
+            for(p in discContour)include(RecordVec(slide+format.discRadius*p.x,format.discRadius*p.y,0f))
             val s = min(width*.96f/(r-l).coerceAtLeast(.001f),height*.90f/(b-t).coerceAtLeast(.001f))
             return RecordProjection(yaw,pitch,width/2f-(l+r)*s/2f,height*.48f-(t+b)*s/2f,s)
         }

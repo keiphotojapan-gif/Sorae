@@ -8,7 +8,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -37,6 +37,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
 import kotlin.math.pow
+import kotlin.math.roundToInt
 
 /** Android 26-28 hardware Canvas does not support textured drawVertices.
  * The projected front is still full fidelity on those devices. */
@@ -55,7 +56,7 @@ private fun path(points: List<Offset>) = Path().apply {
  * the disc plane rather than covering the transparent shell. Every frame is
  * drawn with the existing camera/pose/extraction; no flat-image placeholder. */
 private fun ContentDrawScope.drawCrystalDisc(
-    p: RecordProjection, progress: Float, texture: ImageBitmap?, base: Color,
+    p: RecordProjection, progress: Float, grooves: CrystalGrooves, base: Color,
     format: SpatialMediaFormat, drawFace: () -> Unit,
 ) {
     val w=size.width;val h=size.height
@@ -79,12 +80,9 @@ private fun ContentDrawScope.drawCrystalDisc(
                 Color.White.copy(alpha=.27f),Color(0xFFE2BEFF).copy(alpha=.12f),
                 Color.Transparent,Color(0xFFA9F1F5).copy(alpha=.24f),
                 Color.Black.copy(alpha=.19f),Color.Transparent,Color.White.copy(alpha=.27f)),c))
-            for (i in 1..64) {
-                val f=.22f+.76f*i/64f
-                drawOval(if(i%7==0) Color.White.copy(alpha=.16f) else Color.Black.copy(alpha=.11f),
-                    topLeft=Offset(w*(1-f)/2f,h*(1-f)/2f),size=Size(w*f,h*f),
-                    style=Stroke(width=max(.55f,min(w,h)*.0017f)))
-            }
+            val grooveStroke=Stroke(width=max(.55f,min(w,h)*.0017f))
+            drawPath(grooves.minor,Color.Black.copy(alpha=.11f),style=grooveStroke)
+            drawPath(grooves.major,Color.White.copy(alpha=.16f),style=grooveStroke)
             // Clear annular hub, actual dark center bore and molded rings.
             val hub=format.hubRadius/r
             fun ring(f: Float,c: Color,stroke: Float=0f) {
@@ -120,23 +118,45 @@ private fun ContentDrawScope.crystalPlane(
     } finally {canvas.restore()}
 }
 
-private fun ContentDrawScope.crystalBand(p: RecordProjection,mesh: RecordPrimitive,format: SpatialMediaFormat) {
+/** Share the immutable ULTRA mesh across every lazy-list item. */
+private val crystalMeshes by lazy {
+    SpatialMediaFormat.entries.associateWith { recordMesh(10,it.depth)[1] }
+}
+
+private class CrystalGrooves(val minor: Path,val major: Path)
+private fun crystalGrooves(w: Float,h: Float): CrystalGrooves {
+    val minor=Path();val major=Path()
+    for(i in 1..64) {
+        val f=.22f+.76f*i/64f
+        val x=w*(1-f)/2f;val y=h*(1-f)/2f
+        (if(i%7==0)major else minor).addOval(Rect(x,y,x+w*f,y+h*f))
+    }
+    return CrystalGrooves(minor,major)
+}
+
+/**
+ * Same full-resolution geometry, grouped into 64 lighting bands rather than
+ * hundreds of separately allocated triangle Paths per draw. A convex rim has
+ * no overlapping visible front faces. Rebuild only for a changed pose/size.
+ */
+private fun crystalBandPaths(p: RecordProjection,mesh: RecordPrimitive,format: SpatialMediaFormat): List<Pair<Path,Color>> {
     val pos=mesh.vertices.map { p.point(RecordVec(it.x*format.width,it.y,it.z)).offset() }
-    val rot=mesh.vertices.map { p.rotate(RecordVec(it.x*format.width,it.y,it.z)) }
     val shade=mesh.vertices.map { surfaceLighting(p.rotate(RecordVec(it.nx,it.ny,it.nz)),format) }
-    val faces=ArrayList<Pair<Int,Float>>()
+    val bins=arrayOfNulls<Path>(64)
     for(i in mesh.indices.indices step 3) {
         val a=mesh.indices[i];val b=mesh.indices[i+1];val c=mesh.indices[i+2]
         val x=pos[a];val y=pos[b];val z=pos[c]
-        if((y.x-x.x)*(z.y-x.y)-(y.y-x.y)*(z.x-x.x)<0f)
-            faces.add(i to (rot[a].z+rot[b].z+rot[c].z)/3f)
-    }
-    faces.sortBy { it.second }
-    for((i,_) in faces) {
-        val a=mesh.indices[i];val b=mesh.indices[i+1];val c=mesh.indices[i+2]
+        if((y.x-x.x)*(z.y-x.y)-(y.y-x.y)*(z.x-x.x)>=0f)continue
         val t=((shade[a]+shade[b]+shade[c])/3f).coerceIn(.25f,1f)
-        drawPath(path(listOf(pos[a],pos[b],pos[c])),
-            Color(.58f+.42f*t,.70f+.30f*t,.80f+.20f*t,CrystalSpec.RIM_ALPHA*(.45f+.55f*t)))
+        val bucket=((t-.25f)/.75f*63f).roundToInt().coerceIn(0,63)
+        val path=bins[bucket] ?: Path().also { bins[bucket]=it }
+        path.moveTo(x.x,x.y);path.lineTo(y.x,y.y);path.lineTo(z.x,z.y);path.close()
+    }
+    return bins.mapIndexedNotNull { index,path ->
+        path?.let {
+            val t=.25f+.75f*index/63f
+            it to Color(.58f+.42f*t,.70f+.30f*t,.80f+.20f*t,CrystalSpec.RIM_ALPHA*(.45f+.55f*t))
+        }
     }
 }
 
@@ -155,12 +175,17 @@ fun Modifier.recordSurface(
     val isSelected by remember(selected,extract) { derivedStateOf { extract && selected() } }
     val extraction=animateFloatAsState(if(isSelected)1f else 0f,
         spring(dampingRatio=.90f,stiffness=115f),label="crystal-disc-extraction")
-    val mesh=remember(format){recordMesh(10,format.depth)[1]}
-    return this.drawWithContent {
+    val mesh=remember(format){crystalMeshes.getValue(format)}
+    return this.drawWithCache {
         val w=size.width;val h=size.height
-        if(w<2f||h<2f){drawContent();return@drawWithContent}
+        if(w<2f||h<2f) {
+            onDrawWithContent { drawContent() }
+        } else {
         val progress=extraction.value.coerceIn(0f,1f)
         val projection=RecordProjection.fit(w,h,recordYaw(pose()),RecordSpec.PITCH,progress,format)
+        val rimPaths=crystalBandPaths(projection,mesh,format)
+        val grooves=crystalGrooves(w,h)
+        onDrawWithContent {
         val floor=projection.point(RecordVec(0f,-.5f,0f)).y.coerceIn(h*.55f,h*.92f)
         val sw=projection.scale*format.width
         drawOval(Brush.radialGradient(listOf(Color.Black.copy(alpha=.35f),Color.Transparent),
@@ -178,8 +203,8 @@ fun Modifier.recordSurface(
                 drawLine(Color(0xFF333943),Offset(pw*.025f,y),Offset(pw*.06f,y),max(.7f,pw*.002f))
             }
         }
-        drawCrystalDisc(projection,progress,texture,edge,format) { drawContent() }
-        crystalBand(projection,mesh,format)
+        drawCrystalDisc(projection,progress,grooves,edge,format) { drawContent() }
+        rimPaths.forEach { (path,color) -> drawPath(path,color) }
         crystalPlane(projection,format,format.depth/2f) { outline,pw,ph ->
             // Transparent polished lid, rim, hinge barrels and retaining tabs.
             drawPath(outline,Color(0xFFDCEEFF).copy(alpha=CrystalSpec.SHELL_ALPHA))
@@ -200,6 +225,8 @@ fun Modifier.recordSurface(
             }
             val shade=.18f*kotlin.math.abs(distance()).coerceIn(0f,1f)
             if(shade>0f)drawPath(outline,Color.Black.copy(alpha=shade))
+        }
+        }
         }
     }
 }

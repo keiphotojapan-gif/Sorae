@@ -2,9 +2,9 @@ package com.music.sorae.ui.components
 
 import android.graphics.Bitmap
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.Looper
 import android.util.Log
-import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,122 +27,155 @@ import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
-/** One native scene for the whole UI. Lease only after a card settles. */
+/**
+ * A single, thread-confined Filament scene. Creation, uploads, readbacks,
+ * synchronization and destruction never run on Compose's main thread.
+ * Requests are conflated BEFORE decoding/preparing a disc. No global bitmap
+ * cache retains covers after their screen disappears.
+ */
 private object CrystalNativePool {
-    var owner by mutableStateOf<Any?>(null)
-        private set
-    var unavailable by mutableStateOf(false)
-        private set
-    private var instance: FilamentRecordRenderer?=null
-    private val handler=Handler(Looper.getMainLooper())
+    class Request(val source: ImageBitmap,val format: SpatialMediaFormat,
+        val size: IntSize,val pose: Float,val selected: Boolean,val deliver: (Bitmap?)->Unit)
+    private val main=Handler(Looper.getMainLooper())
+    private val latest=AtomicReference<Request?>(null)
+    private val unavailable=AtomicBoolean(false)
+    private val worker by lazy {
+        val thread=HandlerThread("SoraeCrystalGL").apply { start() }
+        Handler(thread.looper)
+    }
+    // Accessed only by the dedicated GL looper.
+    private var renderer: FilamentRecordRenderer?=null
+    private var running: Request?=null
     private val retire=Runnable {
-        if(owner==null) {
-            val r=instance;instance=null
-            runCatching { r?.release() }
+        if(latest.get()==null) {
+            val r=renderer;renderer=null;running=null
+            runCatching { r?.release() }.onFailure {Log.w("SoraeCrystal","Native release",it)}
         }
     }
-    fun acquire(token: Any,frame: (Bitmap)->Unit,failure: ()->Unit): FilamentRecordRenderer? {
-        if(unavailable||owner!=null)return null
-        handler.removeCallbacks(retire)
-        owner=token
-        return try {
-            val r=instance?.takeIf{it.usable()} ?: FilamentRecordRenderer({},{}).also{instance=it}
-            r.callbacks({ if(owner===token)frame(it) },{
-                if(owner===token) {
-                    unavailable=true
-                    failure()
-                }
-            })
-            r
+    private val stop=Runnable {
+        if(latest.get()==null) {
+            running=null
+            runCatching {renderer?.setActive(false)}
+            worker.removeCallbacks(retire)
+            worker.postDelayed(retire,8000L)
+        }
+    }
+    private val timeout=Runnable {
+        running?.let { request ->
+            Log.w("SoraeCrystal","Native snapshot timed out")
+            finish(request,null,disable=true)
+        }
+    }
+    private val start=Runnable { renderLatest() }
+
+    fun request(request: Request): ()->Unit {
+        if(unavailable.get()) { request.deliver(null);return {} }
+        latest.set(request)
+        worker.removeCallbacks(start)
+        worker.removeCallbacks(stop)
+        worker.removeCallbacks(retire)
+        // The next item is not prepared until its layout has settled.
+        worker.postDelayed(start,550L)
+        return {
+            if(latest.compareAndSet(request,null)) {
+                worker.removeCallbacks(start)
+                worker.post(stop)
+            }
+        }
+    }
+
+    private fun finish(request: Request,bitmap: Bitmap?,disable: Boolean=false) {
+        if(running!==request)return
+        running=null
+        worker.removeCallbacks(timeout)
+        if(disable)unavailable.set(true)
+        // Callback comes after readback completion, not while its buffer is in use.
+        runCatching { renderer?.setActive(false) }
+        renderer?.discardCompletedPreparation()
+        if(latest.compareAndSet(request,null)) {
+            main.post { request.deliver(bitmap) }
+        }
+        worker.removeCallbacks(retire)
+        if(latest.get()==null)worker.postDelayed(retire,if(disable)0L else 8000L)
+    }
+
+    private fun renderLatest() {
+        val request=latest.get() ?: return
+        if(running===request)return
+        worker.removeCallbacks(timeout)
+        running=request
+        try {
+            renderer?.setActive(false)
+            if(unavailable.get()){finish(request,null);return}
+            val source=request.source.asAndroidBitmap()
+            val software=if(source.config==Bitmap.Config.HARDWARE)
+                checkNotNull(source.copy(Bitmap.Config.ARGB_8888,false)) else source
+            val prepared=try {
+                buildRecordGlb(software,"","",CrystalSpec.MAX_TEXTURE,request.format)
+            } finally {if(software!==source)software.recycle()}
+            if(latest.get()!==request) {finish(request,null);return}
+            val r=renderer?.takeIf {it.usable()} ?: FilamentRecordRenderer({},{}).also {renderer=it}
+            r.callbacks({ frame -> finish(request,frame) },{finish(request,null,disable=true)})
+            r.resize(request.size.width,request.size.height,SpatialQuality.ULTRA)
+            if(running!==request)return
+            r.setRecord(prepared)
+            if(running!==request)return
+            r.setMotionImmediate(request.pose,request.selected)
+            r.setActive(true)
+            worker.postDelayed(timeout,8000L)
         } catch(e: Exception) {
-            owner=null;unavailable=true;Log.w("SoraeCrystal","Native renderer unavailable",e);null
+            Log.w("SoraeCrystal","Native snapshot failed",e);finish(request,null,disable=true)
         } catch(e: LinkageError) {
-            owner=null;unavailable=true;Log.w("SoraeCrystal","Native renderer unavailable",e);null
+            Log.w("SoraeCrystal","Native renderer unavailable",e);finish(request,null,disable=true)
+        } catch(e: OutOfMemoryError) {
+            Log.w("SoraeCrystal","Native snapshot memory exhausted",e);finish(request,null,disable=true)
         }
     }
-    fun release(token: Any) {
-        if(owner!==token)return
-        instance?.callbacks({}, {})
-        instance?.setActive(false)
-        owner=null
-        handler.removeCallbacks(retire)
-        handler.postDelayed(retire,if(unavailable)0L else 1800L)
-    }
 }
 
-/** Identity of exact decoded source, format, viewport and settled pose.
- * Account for the retained source as well as the rendered frame. */
-private data class NativeFrameKey(val source: ImageBitmap,val format: SpatialMediaFormat,
-    val size: IntSize,val pose: Float,val selected: Boolean)
-private val frames=object:LruCache<NativeFrameKey,Bitmap>(48*1024*1024) {
-    override fun sizeOf(key: NativeFrameKey,value: Bitmap): Int =
-        (key.source.width.toLong()*key.source.height*4L+value.allocationByteCount).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-}
-
+/**
+ * Stability boundary: scrollable shelves, search results and detail pages
+ * keep the same high-detail projected crystal. Only an explicitly requested,
+ * stationary player hero can use a native snapshot. There is no selectable
+ * lower quality and no plain-art fallback.
+ */
 @Composable
 internal actual fun CrystalNativeLayer(
     texture: ImageBitmap?, format: SpatialMediaFormat, modifier: Modifier,
     hero: Boolean, content: @Composable (Modifier) -> Unit,
 ) {
-    val token=remember { Any() }
+    if(!hero) {content(modifier);return}
     val selected=LocalRecordSelected.current
     val pose=LocalRecordPose.current
-    val isSelected by remember(selected){derivedStateOf { selected() }}
-    val currentPose by remember(pose,selected,hero){derivedStateOf { if(hero||selected())pose() else 0f }}
+    val isSelected by remember(selected){derivedStateOf {selected()}}
+    val currentPose by remember(pose){derivedStateOf {pose()}}
     var visible by remember{mutableStateOf(false)}
     var measured by remember{mutableStateOf(IntSize.Zero)}
     val lifecycle=LocalLifecycleOwner.current.lifecycle
-    var foreground by remember(lifecycle){mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))}
+    var foreground by remember(lifecycle){mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))}
     DisposableEffect(lifecycle) {
         val observer=LifecycleEventObserver { _,_ ->
-            foreground=lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+            foreground=lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
         }
         lifecycle.addObserver(observer)
         onDispose{lifecycle.removeObserver(observer)}
     }
-    val eligible=(isSelected||hero)&&visible&&foreground&&!CrystalNativePool.unavailable&&
-        measured.width>1&&measured.height>1&&texture!=null
-    val key=if(eligible&&texture!=null) NativeFrameKey(texture,format,measured,currentPose,isSelected) else null
-    var image by remember(key){mutableStateOf(key?.let { frames.get(it) })}
-    val available=CrystalNativePool.owner==null||CrystalNativePool.owner===token
-    // Keep the projection mounted during scrolling, loading and extraction.
-    // Read only one validated native frame after the camera settles.
-    LaunchedEffect(key,available) {
-        val request=key ?: return@LaunchedEffect
-        if(image!=null||!available)return@LaunchedEffect
-        delay(450L)
-        if(CrystalNativePool.owner!=null&&CrystalNativePool.owner!==token)return@LaunchedEffect
-        val prepared=try {
-            withContext(Dispatchers.Default){
-                val source=request.source.asAndroidBitmap()
-                val software=if(source.config==Bitmap.Config.HARDWARE)
-                    checkNotNull(source.copy(Bitmap.Config.ARGB_8888,false)) else source
-                try {buildRecordGlb(software,"","",CrystalSpec.MAX_TEXTURE,request.format)}
-                finally {if(software!==source)software.recycle()}
+    val eligible=visible&&foreground&&measured.width>1&&measured.height>1&&texture!=null
+    var image by remember(texture,format,measured,currentPose,isSelected,eligible) {
+        mutableStateOf<Bitmap?>(null)
+    }
+    DisposableEffect(texture,format,measured,currentPose,isSelected,eligible) {
+        val source=texture
+        var mounted=true
+        val cancel=if(eligible&&source!=null) CrystalNativePool.request(
+            CrystalNativePool.Request(source,format,measured,currentPose,isSelected) {
+                if(mounted)image=it
             }
-        } catch(e: CancellationException){throw e}
-        catch(e: Exception){Log.w("SoraeCrystal","Texture preparation failed",e);return@LaunchedEffect}
-        var completed=false
-        val renderer=CrystalNativePool.acquire(token,{ bitmap ->
-            if(!completed) {
-                frames.put(request,bitmap)
-                image=bitmap
-                completed=true
-            }
-        },{completed=true}) ?: return@LaunchedEffect
-        try {
-            renderer.resize(request.size.width,request.size.height,SpatialQuality.ULTRA)
-            renderer.setRecord(prepared)
-            renderer.setMotionImmediate(request.pose,request.selected)
-            renderer.setActive(true)
-            val start=System.nanoTime()
-            while(!completed&&System.nanoTime()-start<8_000_000_000L)delay(32L)
-        } finally {CrystalNativePool.release(token)}
+        ) else ({})
+        onDispose {mounted=false;cancel()}
     }
     val frame=image.takeIf{eligible}
     Box(modifier.onSizeChanged{measured=it}.onGloballyPositioned{

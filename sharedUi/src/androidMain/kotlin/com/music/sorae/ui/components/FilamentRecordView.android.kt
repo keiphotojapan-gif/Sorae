@@ -29,7 +29,7 @@ import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.sqrt
 
-/** All native calls are serialized on the Android UI thread. One engine and
+/** All native calls are serialized on one dedicated GL looper. One engine and
  * precompiled glTF material provider are shared by the visible scenes. */
 private object RecordEnginePool {
     class Resources {
@@ -124,7 +124,7 @@ internal class FilamentRecordRenderer(
     private val camera = engine.createCamera(cameraEntity)
     private val light = shared.entities.create()
     private val loader = ResourceLoader(engine)
-    private val handler = Handler(Looper.getMainLooper())
+    private val handler = Handler(checkNotNull(Looper.myLooper()))
     private var chain: SwapChain? = null
     private var asset: FilamentAsset? = null
     private var prepared: PreparedRecord? = null
@@ -162,7 +162,8 @@ internal class FilamentRecordRenderer(
     private var discTexture: Texture? = null
     private var discTextureSide = 0
     private var readBuffer: ByteBuffer? = null
-    private var lastBitmap: Bitmap? = null
+    // Source buffers are only needed until validation/readback completes.
+    fun discardCompletedPreparation() { if(!flight) prepared=null }
 
     fun callbacks(frame: (Bitmap)->Unit, failure: ()->Unit) { onFrame=frame;onFailure=failure }
     fun usable(): Boolean = !disposed && !failed
@@ -215,7 +216,6 @@ internal class FilamentRecordRenderer(
         val reusable=asset!=null && loaded && format==data.format
         prepared=data
         synchronousRetry=false;accepted=false;invalidFrames=0
-        lastBitmap=null
         if (reusable) {
             try {
                 generation++
@@ -256,7 +256,8 @@ internal class FilamentRecordRenderer(
     private fun load(sync: Boolean) {
         try {
             generation++
-            if(flight)engine.flushAndWait()
+            // Native teardown/reload is serialized with any queued upload.
+            engine.flushAndWait()
             flight=false
             clearAsset()
             val data=checkNotNull(prepared)
@@ -451,7 +452,6 @@ internal class FilamentRecordRenderer(
                 return
             }
             accepted = true
-            lastBitmap=bitmap
             onFrame(bitmap)
             if (dirty) schedule()
         } catch (e: Exception) { fail(e) }
@@ -464,7 +464,7 @@ internal class FilamentRecordRenderer(
         stop()
         engine.flushAndWait()
         clearAsset()
-        readBuffer=null;lastBitmap=null;prepared=null
+        readBuffer=null;prepared=null
         loader.destroy()
         chain?.let { engine.destroySwapChain(it) }
         chain = null

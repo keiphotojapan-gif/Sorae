@@ -26,6 +26,27 @@ class CrystalSpecTest {
             }
         }
     }
+    @Test fun projectionIsStableAcrossRepeatedScrollAndExtraction() {
+        for(format in SpatialMediaFormat.entries) {
+            for(i in 0..120) {
+                val pose=-1f+2f*i/120f
+                val extraction=(i%21)/20f
+                val yaw=recordYaw(pose)
+                val a=RecordProjection.fit(420f,440f,yaw,RecordSpec.PITCH,extraction,format)
+                val b=RecordProjection.fit(420f,440f,yaw,RecordSpec.PITCH,extraction,format)
+                assertEquals(a.scale,b.scale,0f)
+                assertEquals(a.centerX,b.centerX,0f)
+                assertEquals(a.centerY,b.centerY,0f)
+                assertTrue(a.scale.isFinite() && a.scale>0f)
+                val disc=recordDiscMesh(format=format)
+                for(v in disc.vertices) {
+                    val pt=a.point(RecordVec(v.x+format.discOffset(extraction),v.y,v.z))
+                    assertTrue(pt.x.isFinite()&&pt.y.isFinite())
+                    assertTrue(pt.x in 0f..420f && pt.y in 0f..440f)
+                }
+            }
+        }
+    }
     @Test fun transparentMaterialsAndOriginalPose() {
         assertTrue(CrystalSpec.SHELL_ALPHA in .01f.. .25f)
         assertTrue(CrystalSpec.RIM_ALPHA in .1f.. .8f)

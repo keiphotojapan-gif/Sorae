@@ -23,6 +23,6 @@ internal object CrystalSpec {
     const val DISC_ROUGHNESS = .18f
     const val FPS_LIMIT = 60
     const val READBACK_PERIOD_NS = 33_333_334L
-    /** Only one native scene may be live on the UI thread. */
+    /** Only one native scene may be live on the dedicated GL thread. */
     const val MAX_NATIVE_SCENES = 1
 }

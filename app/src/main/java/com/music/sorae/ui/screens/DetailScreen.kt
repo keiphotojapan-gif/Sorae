@@ -1079,7 +1079,6 @@ private fun ReleaseHeader(
             SpatialRecordArtwork(
                 model = page.thumbnailUrl.artworkAt(HEADER_ART_PX),
                 contentDescription = null, title = page.title, artist = credit, enabled = canvas == null,
-                nativeHero = true,
                 format = when(page.type) {
                     BrowseType.ARTIST -> SpatialMediaFormat.DVD
                     BrowseType.PLAYLIST -> SpatialMediaFormat.CD
