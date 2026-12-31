@@ -18,14 +18,17 @@ class ArtistStoryArtwork(private val image:Bitmap?,private val title:String,priv
         try {
             canvas.translate(bounds.left,bounds.top)
             canvas.concat(matrix)
+            paint.alpha=255
             paint.shader=RadialGradient(500f,900f,430f,intArrayOf(0x50000000,0x00000000),null,Shader.TileMode.CLAMP)
             canvas.drawOval(RectF(50f,827f,950f,950f),paint);paint.shader=null
             leather(canvas,RectF(0f,335f,1000f,890f))
             val top=335f-310f*progress.coerceIn(0f,1f)
             val paper=RectF(45f,top,955f,top+550f)
             paint.color=0x50000000;canvas.drawRoundRect(RectF(paper.left+8,paper.top+11,paper.right+8,paper.bottom+11),20f,20f,paint)
+            paint.alpha=255
             paint.shader=LinearGradient(paper.left,paper.top,paper.right,paper.bottom,0xFFFFFCF5.toInt(),0xFFECE4D5.toInt(),Shader.TileMode.CLAMP)
             canvas.drawRoundRect(paper,17f,17f,paint);paint.shader=null
+            paint.alpha=255
             image?.let { b ->
                 val dst=RectF(85f,top+44f,392f,top+440f)
                 val srcRatio=dst.width()/dst.height()
@@ -42,6 +45,7 @@ class ArtistStoryArtwork(private val image:Bitmap?,private val title:String,priv
     }
     private fun leather(canvas:Canvas,rect:RectF) {
         paint.style=Paint.Style.FILL
+        paint.alpha=255
         paint.shader=LinearGradient(rect.left,rect.top,rect.right,rect.bottom,
             intArrayOf(0xFF685044.toInt(),0xFF30221B.toInt(),0xFF17110E.toInt()),null,Shader.TileMode.CLAMP)
         canvas.drawRoundRect(rect,38f,38f,paint);paint.shader=null

@@ -728,8 +728,11 @@ internal fun ellipsised(text: String, paint: Paint, width: Float): String {
  * share button.
  */
 internal class Fonts(context: Context) {
-    private val syne by lazy { Typeface.Builder(context.assets,"fonts/syne_variable.ttf")
-        .setFontVariationSettings("'wght' 800").setWeight(800).build() }
+    private val syne: Typeface by lazy {
+        runCatching { Typeface.Builder(context.assets,"fonts/syne_variable.ttf")
+            .setFontVariationSettings("'wght' 800").setWeight(800).build() }.getOrNull()
+            ?: Typeface.DEFAULT_BOLD
+    }
     fun brand(size: Float,color: Int) = paint(syne,size,color)
 
     private val isPersian = context.resources.configuration.locales.get(0)?.language == "fa"
