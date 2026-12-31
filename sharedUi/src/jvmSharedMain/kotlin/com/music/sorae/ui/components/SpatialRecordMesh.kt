@@ -7,9 +7,9 @@ import kotlin.math.hypot
 
 /** Q1-Q25: unit-width, rounded collector's sleeve. All geometry is in object space. */
 internal object RecordSpec {
-    const val DEPTH = .18f
-    const val RADIUS = .12f
-    const val BEVEL = .02f
+    const val DEPTH = .105f
+    const val RADIUS = .036f
+    const val BEVEL = .006f
     const val YAW = 24f
     const val PITCH = -18f
     const val FOV = 35.0

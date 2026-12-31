@@ -7,6 +7,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.music.sorae.ui.player.PlayerSettings
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
@@ -77,9 +83,9 @@ private fun ContentDrawScope.drawCrystalDisc(
             drawFace()
             val c=Offset(w/2f,h/2f)
             drawOval(Brush.sweepGradient(listOf(
-                Color.White.copy(alpha=.27f),Color(0xFFE2BEFF).copy(alpha=.12f),
-                Color.Transparent,Color(0xFFA9F1F5).copy(alpha=.24f),
-                Color.Black.copy(alpha=.19f),Color.Transparent,Color.White.copy(alpha=.27f)),c))
+                Color.White.copy(alpha=.38f),Color(0xFFE2BEFF).copy(alpha=.07f),
+                Color.Transparent,Color(0xFFA9F1F5).copy(alpha=.12f),
+                Color.Black.copy(alpha=.12f),Color.Transparent,Color.White.copy(alpha=.38f)),c))
             val grooveStroke=Stroke(width=max(.55f,min(w,h)*.0017f))
             drawPath(grooves.minor,Color.Black.copy(alpha=.11f),style=grooveStroke)
             drawPath(grooves.major,Color.White.copy(alpha=.16f),style=grooveStroke)
@@ -126,8 +132,8 @@ private val crystalMeshes by lazy {
 private class CrystalGrooves(val minor: Path,val major: Path)
 private fun crystalGrooves(w: Float,h: Float): CrystalGrooves {
     val minor=Path();val major=Path()
-    for(i in 1..64) {
-        val f=.22f+.76f*i/64f
+    for(i in 1..CrystalOptics.GROOVES) {
+        val f=.24f+.74f*i/CrystalOptics.GROOVES
         val x=w*(1-f)/2f;val y=h*(1-f)/2f
         (if(i%7==0)major else minor).addOval(Rect(x,y,x+w*f,y+h*f))
     }
@@ -155,7 +161,7 @@ private fun crystalBandPaths(p: RecordProjection,mesh: RecordPrimitive,format: S
     return bins.mapIndexedNotNull { index,path ->
         path?.let {
             val t=.25f+.75f*index/63f
-            it to Color(.58f+.42f*t,.70f+.30f*t,.80f+.20f*t,CrystalSpec.RIM_ALPHA*(.45f+.55f*t))
+            it to Color(.86f+.14f*t,.91f+.09f*t,.96f+.04f*t,CrystalSpec.RIM_ALPHA*(.28f+.72f*t))
         }
     }
 }
@@ -167,16 +173,34 @@ fun Modifier.recordSurface(
     texture: ImageBitmap? = null,
     extract: Boolean = true,
     format: SpatialMediaFormat = SpatialMediaFormat.VINYL,
+    revealOnVisible: Boolean = true,
 ): Modifier {
     if (!enabled) return this
     val pose=LocalRecordPose.current
     val distance=LocalRecordDistance.current
     val selected=LocalRecordSelected.current
+    val reduceMotion by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    var visible by remember { mutableStateOf(false) }
     val isSelected by remember(selected,extract) { derivedStateOf { extract && selected() } }
-    val extraction=animateFloatAsState(if(isSelected)1f else 0f,
-        spring(dampingRatio=.90f,stiffness=115f),label="crystal-disc-extraction")
+    val target=if(!extract || reduceMotion)0f else if(revealOnVisible)
+        CrystalOptics.extraction(visible,isSelected,false) else if(isSelected)1f else 0f
+    val extraction=animateFloatAsState(target,
+        spring(dampingRatio=CrystalOptics.DAMPING,stiffness=CrystalOptics.ENTER_STIFFNESS),
+        label="crystal-viewport-extraction")
     val mesh=remember(format){crystalMeshes.getValue(format)}
-    return this.drawWithCache {
+    // Visibility is determined from clipped bounds, not lazy precomposition.
+    // Only threshold transitions write state; scrolling does not update a
+    // per-pixel Compose animation target.
+    val visibilityModifier=if(extract && revealOnVisible && !reduceMotion)
+        Modifier.onGloballyPositioned { coordinates ->
+            if(coordinates.isAttached) {
+                val b=coordinates.boundsInWindow()
+                val next=CrystalOptics.visible(visible,CrystalOptics.fraction(
+                    b.width,b.height,coordinates.size.width,coordinates.size.height))
+                if(next!=visible)visible=next
+            }
+        } else Modifier
+    return this.then(visibilityModifier).drawWithCache {
         val w=size.width;val h=size.height
         if(w<2f||h<2f) {
             onDrawWithContent { drawContent() }
@@ -206,24 +230,23 @@ fun Modifier.recordSurface(
         drawCrystalDisc(projection,progress,grooves,edge,format) { drawContent() }
         rimPaths.forEach { (path,color) -> drawPath(path,color) }
         crystalPlane(projection,format,format.depth/2f) { outline,pw,ph ->
-            // Transparent polished lid, rim, hinge barrels and retaining tabs.
-            drawPath(outline,Color(0xFFDCEEFF).copy(alpha=CrystalSpec.SHELL_ALPHA))
-            drawRect(Brush.linearGradient(listOf(Color.White.copy(alpha=.20f),Color.Transparent,
-                Color.Transparent,Color.White.copy(alpha=.08f)),start=Offset(0f,0f),end=Offset(pw,ph)))
-            drawPath(outline,Color(0xCFE8F5FF),style=Stroke(max(.9f,pw*.012f)))
-            val rim=Rect(pw*.025f,ph*.025f,pw*.975f,ph*.975f)
-            drawRoundRect(Color(0x91D4E5F2),topLeft=rim.topLeft,size=rim.size,
-                cornerRadius=CornerRadius(pw*.07f,ph*.07f),style=Stroke(max(.7f,pw*.004f)))
-            for(i in 0..2) {
-                val y=ph*(.13f+i*.32f)
-                drawRoundRect(Brush.horizontalGradient(listOf(Color(0xA7C9DCE8),Color(0x25FFFFFF),Color(0xC9E7F2FF))),
-                    topLeft=Offset(0f,y),size=Size(pw*.055f,ph*.12f),cornerRadius=CornerRadius(pw*.012f,ph*.012f))
+            // A nearly untinted lid with thin optical seams; never obscure
+            // the printed disc with a white rectangle or a broad grey bevel.
+            drawPath(outline,Color.White.copy(alpha=CrystalSpec.SHELL_ALPHA))
+            val unit=min(pw,ph)
+            for(rail in CrystalOptics.rails) {
+                drawRoundRect(Color(rail.argb),
+                    topLeft=Offset(pw*rail.x,ph*rail.y),
+                    size=Size(pw*(rail.right-rail.x),ph*(rail.bottom-rail.y)),
+                    cornerRadius=CornerRadius(unit*rail.radius,unit*rail.radius),
+                    style=Stroke(max(.45f,unit*rail.stroke)))
             }
-            for(y in listOf(.23f,.72f)) {
-                drawRoundRect(Color(0x7ADDECF8),topLeft=Offset(pw*.955f,ph*y),size=Size(pw*.04f,ph*.055f),
-                    cornerRadius=CornerRadius(pw*.009f,ph*.009f))
+            for(line in CrystalOptics.seams+CrystalOptics.glints) {
+                drawLine(Color(line.argb),Offset(pw*line.x,ph*line.y),
+                    Offset(pw*line.right,ph*line.bottom),max(.45f,unit*line.stroke))
             }
-            val shade=.18f*kotlin.math.abs(distance()).coerceIn(0f,1f)
+            drawPath(outline,Color(0x9FFFFFFF),style=Stroke(max(.55f,unit*.0028f)))
+            val shade=.12f*kotlin.math.abs(distance()).coerceIn(0f,1f)
             if(shade>0f)drawPath(outline,Color.Black.copy(alpha=shade))
         }
         }

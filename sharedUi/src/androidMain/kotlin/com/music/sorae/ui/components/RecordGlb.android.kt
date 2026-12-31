@@ -74,13 +74,13 @@ internal fun buildRecordGlb(source: Bitmap, title: String, artist: String,
         val src=minOf(source.width,source.height)
         val x=(source.width-src)/2;val y=(source.height-src)/2
         c.drawBitmap(source,Rect(x,y,x+src,y+src),RectF(0f,0f,size,size),paint)
-        paint.shader=SweepGradient(center,center,intArrayOf(0x40FFFFFF,0x23E2BEFF,0x00FFFFFF,0x35A9F1F5,
-            0x26000000,0x00FFFFFF,0x40FFFFFF),null)
+        paint.shader=SweepGradient(center,center,intArrayOf(0x61FFFFFF,0x12E2BEFF,0x00FFFFFF,0x1FA9F1F5,
+            0x1F000000,0x00FFFFFF,0x61FFFFFF),null)
         c.drawRect(0f,0f,size,size,paint);paint.shader=null
         paint.style=Paint.Style.STROKE;paint.strokeWidth=(size*.0017f).coerceAtLeast(.55f)
-        for(i in 1..64) {
+        for(i in 1..CrystalOptics.GROOVES) {
             paint.color=if(i%7==0)0x28FFFFFF else 0x1C000000
-            c.drawCircle(center,center,center*(.22f+.76f*i/64f),paint)
+            c.drawCircle(center,center,center*(.24f+.74f*i/CrystalOptics.GROOVES),paint)
         }
         paint.style=Paint.Style.FILL
         paint.color=0xDC0C1118.toInt();c.drawCircle(center,center,center*.215f,paint)
@@ -101,28 +101,16 @@ private fun png(bitmap: Bitmap): ByteArray = ByteArrayOutputStream().use { out -
 /** Fixed transparent surface detail: molded perimeter, retaining clips and
  * hinge barrels. This is original procedural art; no remote texture assets. */
 private fun lidTexture(format: SpatialMediaFormat): ByteArray {
-    val w=512;val h=512
+    val w=CrystalOptics.LID_ATLAS;val h=w
     val bitmap=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888)
     try {
-        val c=Canvas(bitmap);val paint=Paint(Paint.ANTI_ALIAS_FLAG)
-        val size=w.toFloat()
-        c.drawColor(0x1FDCEEFF)
-        paint.shader=LinearGradient(0f,0f,size,size,intArrayOf(0x45FFFFFF,0x00FFFFFF,0x18FFFFFF),null,Shader.TileMode.CLAMP)
-        c.drawRect(0f,0f,size,size,paint);paint.shader=null
-        paint.style=Paint.Style.STROKE;paint.color=0xD0E8F5FF.toInt();paint.strokeWidth=6f
-        c.drawRoundRect(RectF(4f,4f,size-4f,size-4f),48f,48f,paint)
-        paint.color=0x92D4E5F2.toInt();paint.strokeWidth=2f
-        c.drawRoundRect(RectF(15f,15f,size-15f,size-15f),36f,36f,paint)
-        paint.style=Paint.Style.FILL
-        for(i in 0..2) {
-            val y=size*(.13f+i*.32f)
-            paint.shader=LinearGradient(0f,y,size*.055f,y,intArrayOf(0xB8C9DCE8.toInt(),0x25FFFFFF,0xE4E7F2FF.toInt()),null,Shader.TileMode.CLAMP)
-            c.drawRoundRect(RectF(0f,y,size*.055f,y+size*.12f),6f,6f,paint)
-        }
-        paint.shader=null;paint.color=0x83DDECF8.toInt()
-        for(y in listOf(.23f,.72f))c.drawRoundRect(RectF(size*.955f,size*y,size*.995f,size*(y+.055f)),5f,5f,paint)
+        val canvas=Canvas(bitmap);val paint=Paint(Paint.ANTI_ALIAS_FLAG)
+        // Straight-alpha PNG for glTF; the atlas is generated only once per
+        // format and leaves the central sheet nearly clear.
+        canvas.drawColor(Color.argb((255*CrystalSpec.SHELL_ALPHA).toInt(),255,255,255))
+        drawCrystalOptics(canvas,w.toFloat(),h.toFloat(),paint)
         return png(bitmap)
-    } finally {bitmap.recycle()}
+    } finally { bitmap.recycle() }
 }
 
 private fun crystalGlb(format: SpatialMediaFormat): ByteBuffer {
@@ -182,7 +170,7 @@ private fun crystalGlb(format: SpatialMediaFormat): ByteBuffer {
     }
     val materials=array(
         material(array(1.0,1.0,1.0,1.0),0.0,CrystalSpec.SHELL_ROUGHNESS.toDouble(),lid,true),
-        material(array(.76,.86,.96,CrystalSpec.RIM_ALPHA.toDouble()),0.0,CrystalSpec.SHELL_ROUGHNESS.toDouble(),blend=true),
+        material(array(.96,.98,1.0,CrystalSpec.RIM_ALPHA.toDouble()),0.0,CrystalSpec.SHELL_ROUGHNESS.toDouble(),blend=true),
         material(array(.024,.029,.038,1.0),0.0,.30,doubleSided=true),
         material(array(1.0,1.0,1.0,1.0),CrystalSpec.DISC_METALLIC.toDouble(),CrystalSpec.DISC_ROUGHNESS.toDouble(),disc)
     )

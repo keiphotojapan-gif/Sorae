@@ -18,7 +18,7 @@ import kotlin.math.max
  * Software-canvas export adapter for the same geometry used by recordSurface.
  * Keep all dimensions, pose, projection, bevel and extraction in sharedUi.
  * A software bitmap does not depend on a live Compose or Filament surface.
- * The band uses the palette-matched fallback material rather than GPU textures.
+ * The shared thin-lid optics are rendered with software alpha compositing.
  */
 class SpatialStoryArtwork(private val artwork: Bitmap?, private val format: SpatialMediaFormat, fallbackColor: Int) {
     private val mesh = recordMesh(10, format.depth)[1]
@@ -72,7 +72,7 @@ class SpatialStoryArtwork(private val artwork: Bitmap?, private val format: Spat
             for((i,_) in faces) {
                 val a=mesh.indices[i];val b=mesh.indices[i+1];val c=mesh.indices[i+2]
                 val t=((shades[a]+shades[b]+shades[c])/3f).coerceIn(.25f,1f)
-                paint.color=Color.argb((255*CrystalSpec.RIM_ALPHA*(.45f+.55f*t)).toInt(),(148+107*t).toInt(),(178+77*t).toInt(),(204+51*t).toInt())
+                paint.color=Color.argb((255*CrystalSpec.RIM_ALPHA*(.28f+.72f*t)).toInt(),(219+36*t).toInt(),(232+23*t).toInt(),(245+10*t).toInt())
                 canvas.drawPath(path(listOf(positions[a],positions[b],positions[c])),paint)
             }
             casePlane(canvas,p,format.depth/2f,true)
@@ -95,26 +95,20 @@ class SpatialStoryArtwork(private val artwork: Bitmap?, private val format: Spat
                 RecordVec(2*extent*format.width/fw,0f,0f),RecordVec(0f,-2*extent/fh,0f)))
             canvas.clipPath(outline)
             paint.style=Paint.Style.FILL
-            paint.color=if(lid)0x1FDCEEFF else CrystalSpec.TRAY_COLOR
+            paint.color=if(lid)Color.argb((255*CrystalSpec.SHELL_ALPHA).toInt(),255,255,255) else CrystalSpec.TRAY_COLOR
             canvas.drawPath(outline,paint)
-            val inset=CrystalSpec.TRAY_INSET
-            paint.style=Paint.Style.STROKE
-            paint.strokeWidth=if(lid)4f else 5f
-            paint.color=if(lid)0x91D4E5F2.toInt() else 0xFF242932.toInt()
-            canvas.drawRoundRect(RectF(fw*inset,fh*inset,fw*(1-inset),fh*(1-inset)),fw*.07f,fh*.07f,paint)
             if(lid) {
-                paint.color=0xCFE8F5FF.toInt();paint.strokeWidth=12f
+                drawCrystalOptics(canvas,fw,fh,paint)
+                paint.style=Paint.Style.STROKE
+                paint.strokeWidth=minOf(fw,fh)*.0028f
+                paint.color=0x9FFFFFFF.toInt()
                 canvas.drawPath(outline,paint)
-                paint.style=Paint.Style.FILL
-                paint.shader=LinearGradient(0f,0f,fw,fh,intArrayOf(0x33FFFFFF,0x00FFFFFF,0x14FFFFFF),null,Shader.TileMode.CLAMP)
-                canvas.drawRect(0f,0f,fw,fh,paint);paint.shader=null
-                for(i in 0..2) {
-                    val y=fh*(.13f+i*.32f)
-                    paint.shader=LinearGradient(0f,y,fw*.055f,y,intArrayOf(0xA7C9DCE8.toInt(),0x25FFFFFF,0xC9E7F2FF.toInt()),null,Shader.TileMode.CLAMP)
-                    canvas.drawRoundRect(RectF(0f,y,fw*.055f,y+fh*.12f),fw*.012f,fh*.012f,paint)
-                }
-                paint.shader=null;paint.color=0x7ADDECF8
-                for(y in listOf(.23f,.72f))canvas.drawRoundRect(RectF(fw*.955f,fh*y,fw*.995f,fh*(y+.055f)),fw*.009f,fh*.009f,paint)
+            } else {
+                val inset=CrystalSpec.TRAY_INSET
+                paint.style=Paint.Style.STROKE
+                paint.strokeWidth=minOf(fw,fh)*.005f
+                paint.color=0xFF242932.toInt()
+                canvas.drawRoundRect(RectF(fw*inset,fh*inset,fw*(1-inset),fh*(1-inset)),fw*.025f,fh*.025f,paint)
             }
             paint.style=Paint.Style.FILL
         } finally {canvas.restore()}
@@ -138,13 +132,13 @@ class SpatialStoryArtwork(private val artwork: Bitmap?, private val format: Spat
                 paint.shader=faceShader
             }
             canvas.drawCircle(cx,cy,r,paint);paint.shader=null
-            paint.shader=SweepGradient(cx,cy,intArrayOf(0x45FFFFFF,0x23E2BEFF,0x00FFFFFF,0x35A9F1F5,
-                0x30000000,0x00FFFFFF,0x45FFFFFF),null)
+            paint.shader=SweepGradient(cx,cy,intArrayOf(0x61FFFFFF,0x12E2BEFF,0x00FFFFFF,0x1FA9F1F5,
+                0x1F000000,0x00FFFFFF,0x61FFFFFF),null)
             canvas.drawCircle(cx,cy,r,paint);paint.shader=null
             paint.style=Paint.Style.STROKE;paint.strokeWidth=1.7f
-            for(i in 1..64) {
+            for(i in 1..CrystalOptics.GROOVES) {
                 paint.color=if(i%7==0)0x28FFFFFF else 0x1C000000
-                canvas.drawCircle(cx,cy,r*(.22f+.76f*i/64f),paint)
+                canvas.drawCircle(cx,cy,r*(.24f+.74f*i/CrystalOptics.GROOVES),paint)
             }
             paint.style=Paint.Style.FILL
             paint.color=0xDC0C1118.toInt();canvas.drawCircle(cx,cy,r*.215f,paint)

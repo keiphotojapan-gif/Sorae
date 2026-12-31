@@ -58,7 +58,7 @@ fun SpatialRecordArtwork(
     if (frontOverlay == null) {
         CrystalNativeLayer(texture,format,modifier,nativeHero) { layer ->
             AsyncImage(model=request,contentDescription=contentDescription,
-                modifier=layer.recordSurface(texture=texture,format=format),
+                modifier=layer.recordSurface(texture=texture,format=format,revealOnVisible=!nativeHero),
                 contentScale=contentScale,onState=onImageState)
         }
     } else {

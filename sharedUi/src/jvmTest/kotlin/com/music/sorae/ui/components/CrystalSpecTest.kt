@@ -53,4 +53,22 @@ class CrystalSpecTest {
         assertEquals(24f,recordYaw(0f),.0001f)
         assertEquals(-18f,RecordSpec.PITCH,.0001f)
     }
+    @Test fun viewportRevealHysteresisAndReducedMotion() {
+        assertFalse(CrystalOptics.visible(false,.61f))
+        assertTrue(CrystalOptics.visible(false,.62f))
+        assertTrue(CrystalOptics.visible(true,.30f))
+        assertFalse(CrystalOptics.visible(true,.27f))
+        assertEquals(.82f,CrystalOptics.extraction(true,false,false),.0001f)
+        assertEquals(1f,CrystalOptics.extraction(true,true,false),.0001f)
+        assertEquals(0f,CrystalOptics.extraction(false,true,false),.0001f)
+        assertEquals(0f,CrystalOptics.extraction(true,true,true),.0001f)
+        assertEquals(.5f,CrystalOptics.fraction(100f,50f,100,100),.0001f)
+        assertEquals(0f,CrystalOptics.fraction(100f,50f,0,100),.0001f)
+    }
+    @Test fun thinOpticsStayWithinAtlas() {
+        assertEquals(2048,CrystalOptics.LID_ATLAS)
+        assertTrue(CrystalSpec.SHELL_ALPHA < .04f)
+        assertTrue(CrystalOptics.rails.all { it.x>=0f && it.y>=0f && it.right<=1f && it.bottom<=1f && it.stroke<=.004f })
+        assertTrue((CrystalOptics.seams+CrystalOptics.glints).all { it.x in 0f..1f && it.right in 0f..1f && it.y in 0f..1f && it.bottom in 0f..1f })
+    }
 }
