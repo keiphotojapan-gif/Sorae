@@ -62,7 +62,7 @@ internal class RecordProjection(
             for (p in contour) for (z in listOf(-half,half))
                 points.add(unit.point(RecordVec(p.x*format.width,p.y,z)))
             val slide = format.discOffset(extraction)
-            if (extraction>0f) for (i in 0 until 48) {
+            for (i in 0 until 48) {
                 val a = i*2*PI/48
                 points.add(unit.point(RecordVec(slide+format.discRadius*cos(a).toFloat(),
                     format.discRadius*sin(a).toFloat(),0f)))

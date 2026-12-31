@@ -525,16 +525,8 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 val appBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-                val spatialReducedMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
-                val spatialReducedBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-                val spatialHighPerformance by AppSettings.highPerformanceMode.collectAsStateWithLifecycle()
-                val spatialQuality = when {
-                    spatialReducedMotion || spatialReducedBlur -> SpatialQuality.LIGHT
-                    spatialHighPerformance -> SpatialQuality.BALANCED
-                    else -> SpatialQuality.ULTRA
-                }
                 CompositionLocalProvider(
-                    LocalSpatialQuality provides spatialQuality,
+                    LocalSpatialQuality provides SpatialQuality.ULTRA,
                     LocalOverscrollFactory provides iosOverscrollFactory,
                     LocalLiquidGlassEnabled provides liquidGlassEnabled,
                     LocalContentGlassMaterial provides AndroidContentGlass,

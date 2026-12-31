@@ -4157,7 +4157,7 @@ fun NowPlayingScreen(
                                 SpatialRecordArtwork(
                                     model = art.request, title = song.title, artist = song.artist,
                                     contentDescription = null, modifier = Modifier.fillMaxSize(),
-                                    contentScale = ContentScale.Crop, onState = art::onState,
+                                    contentScale = ContentScale.Crop, onState = art::onState, nativeHero = true,
                                 )
                             } else AutoMixPlayerCover(
                                 // Decode at the sleeve's *expanded* size, always.

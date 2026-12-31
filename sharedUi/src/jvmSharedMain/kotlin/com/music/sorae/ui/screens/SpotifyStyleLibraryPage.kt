@@ -1,5 +1,8 @@
 package com.music.sorae.ui.screens
 
+import com.music.sorae.ui.components.SpatialRecordArtwork
+import com.music.sorae.ui.components.SpatialMediaFormat
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -396,8 +399,9 @@ private fun SpotifyLibraryRow(
                 .thumbnailBorder(RoundedCornerShape(4.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
-            AsyncImage(
+            SpatialRecordArtwork(
                 model = item.thumbnailUrl.artworkAt(ROW_ART_PX_LIB),
+                format = if(item.browseId?.startsWith("UC")==true) SpatialMediaFormat.DVD else if(item.browseId?.startsWith("MPRE")==true) SpatialMediaFormat.VINYL else SpatialMediaFormat.CD,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),

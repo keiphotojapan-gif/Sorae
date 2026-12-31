@@ -1,6 +1,7 @@
 package com.music.sorae.ui.screens
 
 import com.music.sorae.ui.components.SpatialRecordArtwork
+import com.music.sorae.ui.components.SpatialMediaFormat
 
 import com.music.sorae.ui.components.EditorialActionSpec
 import com.music.sorae.ui.components.EditorialPlayCircle
@@ -474,7 +475,12 @@ fun SearchScreen(
                                         horizontalAlignment = Alignment.CenterHorizontally) {
                                         SpatialRecordArtwork(model = browse.thumbnailUrl.artworkAt(com.music.sorae.data.model.HEADER_ART_PX),
                                             contentDescription = null, contentScale = ContentScale.Crop,
-                                            title = browse.title, artist = browse.subtitle, enabled = true,
+                                            title = browse.title, artist = browse.subtitle, enabled = true, nativeHero = true,
+                                            format = when(browse.type) {
+                                                BrowseType.ARTIST -> SpatialMediaFormat.DVD
+                                                BrowseType.PLAYLIST -> SpatialMediaFormat.CD
+                                                else -> SpatialMediaFormat.VINYL
+                                            },
                                             modifier = Modifier.fillMaxWidth().aspectRatio(1f))
                                     }
                                 }
@@ -667,7 +673,8 @@ private fun SearchResultCover(url: String?, aspect: Float = 1f) {
         val width = EditorialLayout.searchCoverWidth(maxWidth)
         val shape = RoundedCornerShape(12.dp)
         SpatialRecordArtwork(model = url?.artworkAt(com.music.sorae.data.model.HEADER_ART_PX),
-            contentDescription = null, contentScale = ContentScale.Crop, enabled = aspect == 1f,
+            contentDescription = null, contentScale = ContentScale.Crop, enabled = true, nativeHero = true,
+            format = if(aspect == 1f) SpatialMediaFormat.VINYL else SpatialMediaFormat.DVD,
             modifier = Modifier.width(width).aspectRatio(aspect).then(
                 if (aspect == 1f) Modifier else Modifier.clip(shape).contentGlassRim(shape).background(MaterialTheme.colorScheme.surfaceVariant)))
     }

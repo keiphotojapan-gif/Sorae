@@ -399,7 +399,7 @@ private fun TopPickCard(
         modifier = modifier
             .then(if (immersive) Modifier.semantics { contentDescription = text.title }
                 .recordSurface(enabled = !releaseSleeve, edge = edge,
-                    format = if (pick.kind == TopPickKind.FEATURED_ARTIST && centered) SpatialMediaFormat.DVD else SpatialMediaFormat.VINYL)
+                    format = if (pick.kind == TopPickKind.FEATURED_ARTIST) SpatialMediaFormat.DVD else SpatialMediaFormat.VINYL)
                 else Modifier.aspectRatio(TOP_PICK_RATIO).clip(TopPickShape).thumbnailBorder(TopPickShape)
                     .contentGlassRim(TopPickShape).background(MaterialTheme.colorScheme.surfaceVariant))
             .longPressMenuClickable(onClick = { onClick(pick, text.title) }, onLongClick = longPress)
@@ -536,9 +536,7 @@ private fun ReleaseArt(url: String?, modifier: Modifier, motion: CardMotionSourc
             contentDescription = null, contentScale = ContentScale.Crop,
             title = title, artist = artist, enabled = true,
             modifier = modifier,
-            frontOverlay = {
-                CardMotion(motion, Modifier.fillMaxSize(), bottomFade = 0f)
-            },
+            frontOverlay = if (motion == null) null else ({ CardMotion(motion, Modifier.fillMaxSize(), bottomFade = 0f) }),
         )
         return
     }

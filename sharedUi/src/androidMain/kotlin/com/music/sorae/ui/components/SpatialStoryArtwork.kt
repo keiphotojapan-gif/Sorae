@@ -21,7 +21,7 @@ import kotlin.math.max
  * The band uses the palette-matched fallback material rather than GPU textures.
  */
 class SpatialStoryArtwork(private val artwork: Bitmap?, private val format: SpatialMediaFormat, fallbackColor: Int) {
-    private val mesh = recordMesh(5, format.depth)[1]
+    private val mesh = recordMesh(10, format.depth)[1]
     private val front = recordContour(RecordSpec.BEVEL, 10)
     private val base = if (format == SpatialMediaFormat.DVD) 0xFF24272C.toInt() else
         artwork?.let { runCatching { it.getPixel(it.width / 12, it.height / 2) }.getOrNull() } ?: fallbackColor
@@ -55,6 +55,7 @@ class SpatialStoryArtwork(private val artwork: Bitmap?, private val format: Spat
             paint.shader=RadialGradient(p.centerX,floor,max(1f,sw*.55f),intArrayOf(0x70000000,0x00000000),null,Shader.TileMode.CLAMP)
             canvas.drawOval(RectF(p.centerX-sw*.58f,floor-h*.05f,p.centerX+sw*.58f,floor+h*.075f),paint)
             paint.shader=null
+            casePlane(canvas,p,-format.depth/2f,false)
             disc(canvas,p,extraction)
             // Same connected mesh and depth order as the Compose renderer.
             val positions=mesh.vertices.map { p.point(RecordVec(it.x*format.width,it.y,it.z)) }
@@ -70,88 +71,90 @@ class SpatialStoryArtwork(private val artwork: Bitmap?, private val format: Spat
             faces.sortBy { it.second }
             for((i,_) in faces) {
                 val a=mesh.indices[i];val b=mesh.indices[i+1];val c=mesh.indices[i+2]
-                paint.color=color(base,(shades[a]+shades[b]+shades[c])/3f)
+                val t=((shades[a]+shades[b]+shades[c])/3f).coerceIn(.25f,1f)
+                paint.color=Color.argb((255*CrystalSpec.RIM_ALPHA*(.45f+.55f*t)).toInt(),(148+107*t).toInt(),(178+77*t).toInt(),(204+51*t).toInt())
                 canvas.drawPath(path(listOf(positions[a],positions[b],positions[c])),paint)
             }
-            // Front texture is projected with the actual homography. Work in
-            // a unit-height rectangle scaled to 1000 px to avoid tiny paths.
-            val extent=.5f-RecordSpec.BEVEL
-            val fw=1000f*format.width; val fh=1000f
-            val outline=Path().apply {
-                front.forEachIndexed { i, v ->
-                    val x=(v.x+extent)/(2*extent)*fw
-                    val y=(extent-v.y)/(2*extent)*fh
-                    if(i==0) moveTo(x,y) else lineTo(x,y)
-                }
-                close()
-            }
-            canvas.save()
-            try {
-                canvas.concat(plane(p,RecordVec(-extent*format.width,extent,format.depth/2f),
-                    RecordVec(2*extent*format.width/fw,0f,0f),RecordVec(0f,-2*extent/fh,0f)))
-                canvas.clipPath(outline)
-                paint.color=base
-                canvas.drawRect(0f,0f,fw,fh,paint)
-                val art=artwork
-                if(art!=null && faceShader!=null) {
-                    val scale=max(fw/art.width,fh/art.height)
-                    faceShader.setLocalMatrix(Matrix().apply {
-                        setScale(scale,scale)
-                        postTranslate((fw-art.width*scale)/2f,(fh-art.height*scale)/2f)
-                    })
-                    paint.shader=faceShader
-                    canvas.drawRect(0f,0f,fw,fh,paint)
-                    paint.shader=null
-                }
-                if(format==SpatialMediaFormat.DVD) {
-                    paint.color=0xFF15181D.toInt()
-                    canvas.drawRect(0f,0f,fw*.035f,fh,paint)
-                    canvas.drawRect(fw*.965f,0f,fw,fh,paint)
-                }
-                paint.shader=LinearGradient(0f,0f,fw,fh,intArrayOf(0x24FFFFFF,0x00FFFFFF,0x17000000),null,Shader.TileMode.CLAMP)
-                canvas.drawRect(0f,0f,fw,fh,paint)
-                paint.shader=null
-                paint.color=0x40FFFFFF
-                paint.style=Paint.Style.STROKE;paint.strokeWidth=2f
-                canvas.drawPath(outline,paint)
-                paint.style=Paint.Style.FILL
-            } finally {canvas.restore()}
+            casePlane(canvas,p,format.depth/2f,true)
         } finally { canvas.restore() }
     }
 
-    private fun disc(canvas: Canvas,p: RecordProjection,extraction: Float) {
-        if(extraction<=.0001f)return
-        val r=format.discRadius*1000f
+    private fun casePlane(canvas: Canvas,p: RecordProjection,z: Float,lid: Boolean) {
+        val extent=.5f-RecordSpec.BEVEL
+        val fw=1000f*format.width;val fh=1000f
+        val outline=Path().apply {
+            front.forEachIndexed { i,v ->
+                val x=(v.x+extent)/(2*extent)*fw;val y=(extent-v.y)/(2*extent)*fh
+                if(i==0)moveTo(x,y) else lineTo(x,y)
+            }
+            close()
+        }
         canvas.save()
         try {
-            canvas.concat(plane(p,RecordVec(format.discOffset(extraction)-.5f,.5f,0f),
-                RecordVec(.001f,0f,0f),RecordVec(0f,-.001f,0f)))
-            val cx=500f;val cy=500f
-            val optical=format==SpatialMediaFormat.DVD
-            val colors=if(optical) intArrayOf(0xFFE8EDF2.toInt(),0xFF8C9EA9.toInt(),0xFFDFD7B2.toInt(),
-                0xFFA3C8C3.toInt(),0xFFB7ACD8.toInt(),0xFFEEF3F6.toInt(),0xFFE8EDF2.toInt())
-            else intArrayOf(0xFF131519.toInt(),0xFF33363B.toInt(),0xFF08090B.toInt(),0xFF42454A.toInt(),0xFF131519.toInt())
-            paint.shader=SweepGradient(cx,cy,colors,null)
-            canvas.drawCircle(cx,cy,r,paint);paint.shader=null
-            paint.style=Paint.Style.STROKE;paint.strokeWidth=1.2f
-            for(i in 1..72) {
-                paint.color=if(i%8==0)0x28FFFFFF else 0x29000000
-                canvas.drawCircle(cx,cy,r*(.30f+.68f*i/72f),paint)
+            canvas.concat(plane(p,RecordVec(-extent*format.width,extent,z),
+                RecordVec(2*extent*format.width/fw,0f,0f),RecordVec(0f,-2*extent/fh,0f)))
+            canvas.clipPath(outline)
+            paint.style=Paint.Style.FILL
+            paint.color=if(lid)0x1FDCEEFF else CrystalSpec.TRAY_COLOR
+            canvas.drawPath(outline,paint)
+            val inset=CrystalSpec.TRAY_INSET
+            paint.style=Paint.Style.STROKE
+            paint.strokeWidth=if(lid)4f else 5f
+            paint.color=if(lid)0x91D4E5F2.toInt() else 0xFF242932.toInt()
+            canvas.drawRoundRect(RectF(fw*inset,fh*inset,fw*(1-inset),fh*(1-inset)),fw*.07f,fh*.07f,paint)
+            if(lid) {
+                paint.color=0xCFE8F5FF.toInt();paint.strokeWidth=12f
+                canvas.drawPath(outline,paint)
+                paint.style=Paint.Style.FILL
+                paint.shader=LinearGradient(0f,0f,fw,fh,intArrayOf(0x33FFFFFF,0x00FFFFFF,0x14FFFFFF),null,Shader.TileMode.CLAMP)
+                canvas.drawRect(0f,0f,fw,fh,paint);paint.shader=null
+                for(i in 0..2) {
+                    val y=fh*(.13f+i*.32f)
+                    paint.shader=LinearGradient(0f,y,fw*.055f,y,intArrayOf(0xA7C9DCE8.toInt(),0x25FFFFFF,0xC9E7F2FF.toInt()),null,Shader.TileMode.CLAMP)
+                    canvas.drawRoundRect(RectF(0f,y,fw*.055f,y+fh*.12f),fw*.012f,fh*.012f,paint)
+                }
+                paint.shader=null;paint.color=0x7ADDECF8
+                for(y in listOf(.23f,.72f))canvas.drawRoundRect(RectF(fw*.955f,fh*y,fw*.995f,fh*(y+.055f)),fw*.009f,fh*.009f,paint)
             }
             paint.style=Paint.Style.FILL
-            val label=r*(if(optical).19f else .315f)
+        } finally {canvas.restore()}
+    }
+
+    private fun disc(canvas: Canvas,p: RecordProjection,extraction: Float) {
+        val r=500f;val cx=500f;val cy=500f
+        val radius=format.discRadius
+        canvas.save()
+        try {
+            canvas.concat(plane(p,RecordVec(format.discOffset(extraction)-radius,radius,0f),
+                RecordVec(2*radius/1000f,0f,0f),RecordVec(0f,-2*radius/1000f,0f)))
+            paint.style=Paint.Style.FILL
             paint.color=base
-            canvas.drawCircle(cx,cy,label,paint)
             val art=artwork
-            if(!optical && art!=null && faceShader!=null) {
-                val scale=2*label/minOf(art.width,art.height)
+            if(art!=null && faceShader!=null) {
+                val scale=1000f/minOf(art.width,art.height)
                 faceShader.setLocalMatrix(Matrix().apply {
                     setScale(scale,scale);postTranslate(cx-art.width*scale/2f,cy-art.height*scale/2f)
                 })
-                paint.shader=faceShader;canvas.drawCircle(cx,cy,label,paint);paint.shader=null
+                paint.shader=faceShader
             }
-            paint.color=0xFF090A0B.toInt()
-            canvas.drawCircle(cx,cy,r*(if(optical).125f else .036f),paint)
+            canvas.drawCircle(cx,cy,r,paint);paint.shader=null
+            paint.shader=SweepGradient(cx,cy,intArrayOf(0x45FFFFFF,0x23E2BEFF,0x00FFFFFF,0x35A9F1F5,
+                0x30000000,0x00FFFFFF,0x45FFFFFF),null)
+            canvas.drawCircle(cx,cy,r,paint);paint.shader=null
+            paint.style=Paint.Style.STROKE;paint.strokeWidth=1.7f
+            for(i in 1..64) {
+                paint.color=if(i%7==0)0x28FFFFFF else 0x1C000000
+                canvas.drawCircle(cx,cy,r*(.22f+.76f*i/64f),paint)
+            }
+            paint.style=Paint.Style.FILL
+            paint.color=0xDC0C1118.toInt();canvas.drawCircle(cx,cy,r*.215f,paint)
+            paint.color=0xFF232931.toInt();canvas.drawCircle(cx,cy,r*.16f,paint)
+            paint.color=0xFF050608.toInt();canvas.drawCircle(cx,cy,r*.105f,paint)
+            paint.style=Paint.Style.STROKE;paint.strokeWidth=4f
+            paint.color=0xB0FFFFFF.toInt();canvas.drawCircle(cx,cy,r*.23f,paint)
+            paint.color=0xA0BBCAD6.toInt();canvas.drawCircle(cx,cy,r*.115f,paint)
+            paint.color=0x9EFFFFFF.toInt();canvas.drawCircle(cx,cy,r*.984f,paint)
+            paint.style=Paint.Style.FILL
         } finally {canvas.restore()}
     }
 }

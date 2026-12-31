@@ -32,6 +32,7 @@ fun SpatialRecordArtwork(
     onState: ((AsyncImagePainter.State) -> Unit)? = null,
     format: SpatialMediaFormat = SpatialMediaFormat.VINYL,
     frontOverlay: (@Composable BoxScope.() -> Unit)? = null,
+    nativeHero: Boolean = false,
 ) {
     if (!enabled) {
         AsyncImage(model=model,contentDescription=contentDescription,modifier=modifier,
@@ -54,9 +55,11 @@ fun SpatialRecordArtwork(
         onState?.invoke(it)
     }
     if (frontOverlay == null) {
-        AsyncImage(model=request,contentDescription=contentDescription,
-            modifier=modifier.recordSurface(texture=texture,format=format),
-            contentScale=contentScale,onState=onImageState)
+        CrystalNativeLayer(texture,format,modifier,nativeHero) { layer ->
+            AsyncImage(model=request,contentDescription=contentDescription,
+                modifier=layer.recordSurface(texture=texture,format=format),
+                contentScale=contentScale,onState=onImageState)
+        }
     } else {
         // The motion cover belongs to the same front plane. It cannot
         // replace the record with a separate flat image as it fades in.
@@ -67,3 +70,10 @@ fun SpatialRecordArtwork(
         }
     }
 }
+
+/** Motion artwork stays on the same projected disc to preserve live playback. */
+@Composable
+internal expect fun CrystalNativeLayer(
+    texture: ImageBitmap?, format: SpatialMediaFormat, modifier: Modifier,
+    hero: Boolean, content: @Composable (Modifier) -> Unit,
+)

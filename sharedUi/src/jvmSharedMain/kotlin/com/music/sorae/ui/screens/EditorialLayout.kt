@@ -3,8 +3,6 @@ package com.music.sorae.ui.screens
 import com.music.sorae.ui.components.LocalRecordPose
 import com.music.sorae.ui.components.LocalRecordSelected
 import com.music.sorae.ui.components.LocalRecordDistance
-import com.music.sorae.ui.components.LocalSpatialQuality
-import com.music.sorae.ui.components.SpatialQuality
 
 import androidx.compose.foundation.layout.heightIn
 
@@ -428,7 +426,7 @@ internal fun recordFlowPose(state: LazyListState, index: Int, rtl: Boolean): Flo
 @Composable
 internal fun Modifier.coverFlowTransform(state: LazyListState, index: Int, reducedMotion: Boolean, rtl: Boolean, stack: Boolean = false): Modifier {
     if (reducedMotion && !stack) return this
-    val spatialMotion = LocalSpatialQuality.current != SpatialQuality.LIGHT
+    val spatialMotion = true
     val depth by remember(state, index) { derivedStateOf {
         val center = centeredFlowIndex(state.layoutInfo) ?: 0
         1f / (1f + abs(index - center))

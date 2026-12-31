@@ -65,7 +65,11 @@ internal data class StoryTarget(
             }
             return StoryTarget(kind,target.title,target.subtitle,
                 target.thumbnailUrl ?: target.songs.firstOrNull()?.thumbnailUrl,browse=target,
-                format=if(target.type==BrowseType.ARTIST || target.type==BrowseType.PLAYLIST) SpatialMediaFormat.DVD else SpatialMediaFormat.VINYL)
+                format=when(target.type) {
+                    BrowseType.ARTIST -> SpatialMediaFormat.DVD
+                    BrowseType.PLAYLIST -> SpatialMediaFormat.CD
+                    else -> SpatialMediaFormat.VINYL
+                })
         }
     }
 }

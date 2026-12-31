@@ -14,6 +14,7 @@ import com.google.android.filament.LightManager
 import com.google.android.filament.Renderer
 import com.google.android.filament.SwapChain
 import com.google.android.filament.Texture
+import com.google.android.filament.TextureSampler
 import com.google.android.filament.View
 import com.google.android.filament.Viewport
 import com.google.android.filament.SwapChainFlags
@@ -70,7 +71,7 @@ private object RecordEnginePool {
     /** A small, neutral procedural studio IBL, prefiltered by Filament.
      * It has no third-party image, network or license dependency. */
     private fun neutralEnvironment(engine: Engine): Texture {
-        val side = 16
+        val side = 32
         val bytesPerFace = side * side * 3 * 4
         val data = ByteBuffer.allocateDirect(bytesPerFace * 6).order(ByteOrder.nativeOrder())
         for (face in 0..5) for (y in 0 until side) for (x in 0 until side) {
@@ -90,7 +91,7 @@ private object RecordEnginePool {
             repeat(3) { data.putFloat(l) }
         }
         data.flip()
-        return Texture.Builder().width(side).height(side).levels(5)
+        return Texture.Builder().width(side).height(side).levels(6)
             .sampler(Texture.Sampler.SAMPLER_CUBEMAP).format(Texture.InternalFormat.RGB16F)
             .build(engine).also {
                 it.generatePrefilterMipmap(engine,
@@ -111,8 +112,8 @@ private object RecordEnginePool {
  * Readback resolution is bounded independently of the original texture.
  */
 internal class FilamentRecordRenderer(
-    private val onFrame: (Bitmap) -> Unit,
-    private val onFailure: () -> Unit,
+    private var onFrame: (Bitmap) -> Unit,
+    private var onFailure: () -> Unit,
 ) : Choreographer.FrameCallback {
     private val shared = RecordEnginePool.acquire()
     private val engine = shared.engine
@@ -133,7 +134,7 @@ internal class FilamentRecordRenderer(
     private var loaded = false
     private var disposed = false
     private var failed = false
-    private var active = true
+    private var active = false
     private var scheduled = false
     private var dirty = true
     private var width = 0
@@ -157,7 +158,14 @@ internal class FilamentRecordRenderer(
     private var extractVelocity = 0f
     private val transform = FloatArray(16)
     private val diskTransform = FloatArray(16)
-    private var quality = SpatialQuality.ULTRA
+    private var format = SpatialMediaFormat.VINYL
+    private var discTexture: Texture? = null
+    private var discTextureSide = 0
+    private var readBuffer: ByteBuffer? = null
+    private var lastBitmap: Bitmap? = null
+
+    fun callbacks(frame: (Bitmap)->Unit, failure: ()->Unit) { onFrame=frame;onFailure=failure }
+    fun usable(): Boolean = !disposed && !failed
 
     init {
         scene.indirectLight = shared.indirect
@@ -176,30 +184,25 @@ internal class FilamentRecordRenderer(
 
     fun resize(w: Int, h: Int, q: SpatialQuality) {
         if (disposed || failed || w <= 0 || h <= 0) return
-        val cap = when (q) {
-            SpatialQuality.ULTRA -> 960
-            SpatialQuality.BALANCED -> 640
-            SpatialQuality.LIGHT -> 384
-        }
-        val factor = minOf(1f, cap.toFloat() / maxOf(w,h))
+        val factor = minOf(1f, CrystalSpec.MAX_TEXTURE.toFloat() / maxOf(w,h))
         val nw = (w * factor).toInt().coerceAtLeast(1)
         val nh = (h * factor).toInt().coerceAtLeast(1)
-        if (nw == width && nh == height && q == quality) return
+        if (nw == width && nh == height) return
         try {
             generation++
             engine.flushAndWait()
             flight = false
             chain?.let { engine.destroySwapChain(it) }
             chain = null
-            quality = q
+            readBuffer = null
             width = nw
             height = nh
             chain = engine.createSwapChain(nw, nh,
                 SwapChainFlags.CONFIG_TRANSPARENT or SwapChainFlags.CONFIG_READABLE)
             view.viewport = Viewport(0, 0, nw, nh)
-            view.antiAliasing = if (q == SpatialQuality.LIGHT) View.AntiAliasing.NONE else View.AntiAliasing.FXAA
+            view.antiAliasing = View.AntiAliasing.FXAA
             view.multiSampleAntiAliasingOptions = View.MultiSampleAntiAliasingOptions().apply {
-                enabled = q == SpatialQuality.ULTRA
+                enabled = true
                 sampleCount = 4
             }
             dirty = true
@@ -209,36 +212,75 @@ internal class FilamentRecordRenderer(
 
     fun setRecord(data: PreparedRecord) {
         if (disposed || failed || prepared === data) return
-        prepared = data
-        synchronousRetry = false
-        accepted = false
-        invalidFrames = 0
-        load(false)
+        val reusable=asset!=null && loaded && format==data.format
+        prepared=data
+        synchronousRetry=false;accepted=false;invalidFrames=0
+        lastBitmap=null
+        if (reusable) {
+            try {
+                generation++
+                if(flight) {engine.flushAndWait();flight=false}
+                uploadDisc(data)
+                dirty=true;schedule()
+            } catch(e: Exception){fail(e)}
+        } else {
+            format=data.format
+            load(true)
+        }
+    }
+
+    /** Same GLB asset for each subsequent artwork of the same format.
+     * Upload RGBA directly, no PNG encode, no gLTF parsing for track changes. */
+    private fun uploadDisc(data: PreparedRecord) {
+        val manager=engine.renderableManager
+        val instance=manager.getInstance(diskEntity)
+        check(instance!=0)
+        val material=manager.getMaterialInstanceAt(instance,0)
+        check(material.material.hasParameter("baseColorMap"))
+        val old=discTexture
+        val texture=if(old!=null && discTextureSide==data.side)old else
+            Texture.Builder().width(data.side).height(data.side).levels(0xff)
+                .sampler(Texture.Sampler.SAMPLER_2D).format(Texture.InternalFormat.SRGB8_A8).build(engine)
+        discTexture=texture;discTextureSide=data.side
+        try {
+            texture.setImage(engine,0,Texture.PixelBufferDescriptor(data.pixels.duplicate().apply{rewind()},
+                Texture.Format.RGBA,Texture.Type.UBYTE))
+            texture.generateMipmaps(engine)
+            material.setParameter("baseColorMap",texture,TextureSampler(TextureSampler.MinFilter.LINEAR_MIPMAP_LINEAR,
+                TextureSampler.MagFilter.LINEAR,TextureSampler.WrapMode.CLAMP_TO_EDGE))
+        } finally {
+            if(old!=null && old!==texture)engine.destroyTexture(old)
+        }
     }
 
     private fun load(sync: Boolean) {
         try {
             generation++
-            engine.flushAndWait()
-            flight = false
+            if(flight)engine.flushAndWait()
+            flight=false
             clearAsset()
-            val data = checkNotNull(prepared)
-            val created = checkNotNull(shared.assets.createAsset(data.glb.duplicate().apply { rewind() }))
-            asset = created
-            diskEntity = created.getFirstEntityByName("VinylDisc")
-            check(diskEntity != 0)
-            loadStart = System.nanoTime()
-            if (sync) {
-                loader.loadResources(created)
-                scene.addEntities(created.renderableEntities)
-                loaded = true
-            } else {
-                check(loader.asyncBeginLoad(created))
-            }
+            val data=checkNotNull(prepared)
+            val created=checkNotNull(shared.assets.createAsset(data.glb.duplicate().apply{rewind()}))
+            asset=created
+            diskEntity=created.getFirstEntityByName("VinylDisc")
+            check(diskEntity!=0)
+            // Only two small static material images. Synchronous resource load
+            // avoids publishing an incomplete or grey native frame.
+            loader.loadResources(created)
+            scene.addEntities(created.renderableEntities)
+            loaded=true
+            uploadDisc(data)
             created.releaseSourceData()
-            dirty = true
-            schedule()
-        } catch (e: Exception) { fail(e) }
+            dirty=true;schedule()
+        } catch(e: Exception){fail(e)}
+    }
+
+    /** Requested snapshot uses the exact same pose as projected artwork. */
+    fun setMotionImmediate(nextPose: Float,nextSelected: Boolean) {
+        pose=nextPose.coerceIn(-1f,1f);selected=nextSelected
+        angle=recordYaw(pose);angularVelocity=0f;velocityKick=0f
+        extraction=if(selected)1f else 0f;extractVelocity=0f
+        dirty=true;frameNanos=0L;schedule()
     }
 
     fun setMotion(nextPose: Float, nextSelected: Boolean) {
@@ -258,7 +300,11 @@ internal class FilamentRecordRenderer(
 
     fun setActive(value: Boolean) {
         active = value
-        if (value) { dirty = true; schedule() } else stop()
+        if (value) { dirty = true; schedule() } else {
+            stop()
+            generation++
+            if(flight) {engine.flushAndWait();flight=false}
+        }
     }
 
     private fun clearAsset() {
@@ -267,6 +313,8 @@ internal class FilamentRecordRenderer(
             scene.removeEntities(it.entities)
             shared.assets.destroyAsset(it)
         }
+        discTexture?.let { engine.destroyTexture(it) }
+        discTexture=null;discTextureSide=0
         loader.evictResourceData()
         readyEntities.clear()
         asset = null
@@ -326,16 +374,16 @@ internal class FilamentRecordRenderer(
         val tm = engine.transformManager
         tm.setTransform(tm.getInstance(current.root),transform)
         Matrix.setIdentityM(diskTransform,0)
-        Matrix.translateM(diskTransform,0,recordDiscOffset(extraction),0f,0f)
+        Matrix.translateM(diskTransform,0,format.discOffset(extraction),0f,0f)
         tm.setTransform(tm.getInstance(diskEntity),diskTransform)
 
-        // Keep the emerging record entirely inside the viewport on narrow phones.
-        // Move the camera center gently right and widen framing while it emerges.
-        val aspect = width.toDouble()/height
-        val cx = .19 * extraction
-        val distance = (2.13 + .55 * extraction)/minOf(1.0,aspect)
-        camera.setProjection(RecordSpec.FOV,aspect,.1,20.0,Camera.Fov.VERTICAL)
-        camera.lookAt(cx,0.0,distance,cx,0.0,0.0,0.0,1.0,0.0)
+        // Exactly the same asymmetric perspective as the Compose/PNG scene.
+        val p=RecordProjection.fit(width.toFloat(),height.toFloat(),angle,RecordSpec.PITCH,extraction,format)
+        val near=.1
+        val unit=near/(p.scale*p.camera)
+        camera.setProjection(Camera.Projection.PERSPECTIVE,
+            -p.centerX*unit,(width-p.centerX)*unit,-(height-p.centerY)*unit,p.centerY*unit,near,20.0)
+        camera.lookAt(0.0,0.0,p.camera.toDouble(),0.0,0.0,0.0,0.0,1.0,0.0)
         return abs(desired-angle)>.025f || abs(angularVelocity)>.025f ||
             abs(velocityKick)>.025f || extraction != target || abs(extractVelocity)>.015f
     }
@@ -346,22 +394,7 @@ internal class FilamentRecordRenderer(
         val swap = chain ?: return
         val current = asset ?: return
         try {
-            if (!loaded) {
-                loader.asyncUpdateLoad()
-                var count = current.popRenderables(pop)
-                while (count > 0) {
-                    for (i in 0 until count) readyEntities.add(pop[i])
-                    count = current.popRenderables(pop)
-                }
-                if (loader.asyncGetLoadProgress() < 1f || readyEntities.size < current.renderableEntities.size) {
-                    if (System.nanoTime()-loadStart > 8_000_000_000L) retryOrFail("Texture loading timed out")
-                    else schedule()
-                    return
-                }
-                scene.addEntities(current.renderableEntities)
-                loaded = true
-                dirty = true
-            }
+            if (!loaded) return
             val moving = updateTransforms(current,frameTimeNanos)
             if (moving) dirty = true
             if (flight) {
@@ -378,13 +411,14 @@ internal class FilamentRecordRenderer(
                 schedule()
                 return
             }
-            val period = if (quality == SpatialQuality.LIGHT) 50_000_000L else 33_000_000L
+            val period = CrystalSpec.READBACK_PERIOD_NS
             if ((dirty || !accepted) && frameTimeNanos-lastRead >= period) {
                 if (renderer.beginFrame(swap,frameTimeNanos)) {
                     val w = width
                     val h = height
                     val ticket = generation
-                    val bytes = ByteBuffer.allocateDirect(w*h*4).order(ByteOrder.nativeOrder())
+                    val bytes = (readBuffer?.takeIf { it.capacity()==w*h*4 }
+                        ?: ByteBuffer.allocateDirect(w*h*4).order(ByteOrder.nativeOrder()).also { readBuffer=it }).apply { clear() }
                     val descriptor = Texture.PixelBufferDescriptor(bytes,Texture.Format.RGBA,Texture.Type.UBYTE,
                         1,0,0,0,handler,Runnable { finishFrame(ticket,w,h,bytes) })
                     flight = true
@@ -417,6 +451,7 @@ internal class FilamentRecordRenderer(
                 return
             }
             accepted = true
+            lastBitmap=bitmap
             onFrame(bitmap)
             if (dirty) schedule()
         } catch (e: Exception) { fail(e) }
@@ -429,6 +464,7 @@ internal class FilamentRecordRenderer(
         stop()
         engine.flushAndWait()
         clearAsset()
+        readBuffer=null;lastBitmap=null;prepared=null
         loader.destroy()
         chain?.let { engine.destroySwapChain(it) }
         chain = null

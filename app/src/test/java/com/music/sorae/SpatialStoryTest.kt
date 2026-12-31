@@ -14,7 +14,7 @@ class SpatialStoryTest {
         assertEquals(SpatialMediaFormat.DVD,StoryTarget.song(song.copy(isVideo=true)).format)
         for(type in listOf(BrowseType.ALBUM,BrowseType.ARTIST,BrowseType.PLAYLIST)) {
             val subject=StoryTarget.browse(BrowseTarget("id","Title","Artist",type=type))
-            assertEquals(if(type==BrowseType.ALBUM) SpatialMediaFormat.VINYL else SpatialMediaFormat.DVD,subject.format)
+            assertEquals(when(type) { BrowseType.ALBUM -> SpatialMediaFormat.VINYL; BrowseType.PLAYLIST -> SpatialMediaFormat.CD; else -> SpatialMediaFormat.DVD },subject.format)
         }
     }
     @Test fun motionIsBoundedAndLoops() {

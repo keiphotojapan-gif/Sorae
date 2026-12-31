@@ -140,12 +140,12 @@ internal fun recordDiscOffset(progress: Float): Float =
 
 /** Actual annular vinyl mesh, with a center hole, planar faces and both cylindrical rims.
  * The label/grooves are in its UV texture; this entity moves independently inside the sleeve. */
-internal fun recordDiscMesh(segments: Int = 96): RecordPrimitive {
+internal fun recordDiscMesh(segments: Int = 96, format: SpatialMediaFormat = SpatialMediaFormat.VINYL): RecordPrimitive {
     require(segments >= 16)
     val vertices = ArrayList<RecordVertex>()
     val indices = ArrayList<Int>()
-    val outer = RecordSpec.DISC_RADIUS
-    val inner = RecordSpec.DISC_HOLE_RADIUS
+    val outer = format.discRadius
+    val inner = format.hubRadius
     val half = RecordSpec.DISC_HALF_DEPTH
     fun ring(radius: Float, z: Float, nz: Float, radial: Float): Int {
         val offset = vertices.size

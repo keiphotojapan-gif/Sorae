@@ -6,7 +6,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 
-enum class SpatialQuality { LIGHT, BALANCED, ULTRA }
+/** Single fixed spatial quality; accessibility still controls motion, not materials. */
+enum class SpatialQuality { ULTRA }
 val LocalSpatialQuality = staticCompositionLocalOf { SpatialQuality.ULTRA }
 val LocalRecordPose = staticCompositionLocalOf<() -> Float> { { 0f } }
 /** Signed stack distance, independent of reduced-motion rotation. */
@@ -21,4 +22,4 @@ fun Modifier.spatialRecordBox(
     enabled: Boolean = true,
     edgeColor: Color = MaterialTheme.colorScheme.surfaceVariant,
     strength: () -> Float = { 1f },
-): Modifier = this
+): Modifier = recordSurface(enabled=enabled,edge=edgeColor,extract=false)

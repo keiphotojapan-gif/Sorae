@@ -1,6 +1,7 @@
 package com.music.sorae.ui.screens
 
 import com.music.sorae.ui.components.SpatialRecordArtwork
+import com.music.sorae.ui.components.SpatialMediaFormat
 
 import com.music.sorae.ui.components.EditorialActionSpec
 import com.music.sorae.ui.components.EditorialPlayCircle
@@ -1078,6 +1079,12 @@ private fun ReleaseHeader(
             SpatialRecordArtwork(
                 model = page.thumbnailUrl.artworkAt(HEADER_ART_PX),
                 contentDescription = null, title = page.title, artist = credit, enabled = canvas == null,
+                nativeHero = true,
+                format = when(page.type) {
+                    BrowseType.ARTIST -> SpatialMediaFormat.DVD
+                    BrowseType.PLAYLIST -> SpatialMediaFormat.CD
+                    else -> SpatialMediaFormat.VINYL
+                },
                 contentScale = ContentScale.Crop,
                 onState = { artFailed = it is AsyncImagePainter.State.Error },
                 modifier = Modifier.matchParentSize(),
@@ -2375,7 +2382,7 @@ private fun SectionCard(
     ) {
         SpatialRecordArtwork(
             model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
-            contentDescription = null, title = item.title, artist = item.subtitle, enabled = flow,
+            contentDescription = null, title = item.title, artist = item.subtitle, enabled = true,
             modifier = Modifier.fillMaxWidth().aspectRatio(1f)
                 .then(if (flow) Modifier else Modifier.clip(RoundedCornerShape(10.dp))
                     .thumbnailBorder(RoundedCornerShape(10.dp)).contentGlassRim(RoundedCornerShape(10.dp))

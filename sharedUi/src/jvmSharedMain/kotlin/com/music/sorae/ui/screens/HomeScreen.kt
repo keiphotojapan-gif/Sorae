@@ -1321,7 +1321,7 @@ fun VideoShelfCard(
             SpatialRecordArtwork(
                 // Use the actual video thumbnail as the sleeve artwork.
                 model = item.thumbnailUrl,
-                contentDescription = null, title = item.title, artist = item.subtitle, enabled = flow,
+                contentDescription = null, title = item.title, artist = item.subtitle, enabled = true,
                 format = SpatialMediaFormat.DVD,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
@@ -1542,8 +1542,13 @@ internal fun ShelfCard(
                     SpatialRecordArtwork(
                         model = item.thumbnailUrl.artworkAt(if (featured) com.music.sorae.data.model.HEADER_ART_PX else CARD_ART_PX),
                         contentDescription = null, title = item.title, artist = item.subtitle,
-                        enabled = flow || featured,
-                        format = if (item.isVideo) SpatialMediaFormat.DVD else SpatialMediaFormat.VINYL,
+                        enabled = true,
+                        format = when {
+                            item.isVideo -> SpatialMediaFormat.DVD
+                            item.browseId?.startsWith("UC") == true -> SpatialMediaFormat.DVD
+                            item.browseId?.startsWith("VL") == true || item.browseId?.startsWith("local:playlist:") == true -> SpatialMediaFormat.CD
+                            else -> SpatialMediaFormat.VINYL
+                        },
                         contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
                     )
