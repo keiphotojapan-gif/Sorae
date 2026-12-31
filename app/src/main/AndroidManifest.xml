@@ -122,6 +122,12 @@
                 android:value="true" />
         </service>
 
+        <!-- Native driver faults must not terminate the player/UI process. -->
+        <service
+            android:name="com.music.sorae.ui.components.CrystalRenderService"
+            android:process=":crystal"
+            android:exported="false" />
+
         <!-- Android Auto support -->
         <meta-data
             android:name="com.google.android.gms.car.application"

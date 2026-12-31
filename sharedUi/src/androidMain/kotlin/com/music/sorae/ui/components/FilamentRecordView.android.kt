@@ -164,6 +164,8 @@ internal class FilamentRecordRenderer(
     private var extractionTarget = 0f
     private val transform = FloatArray(16)
     private val diskTransform = FloatArray(16)
+    private val lidTransform = FloatArray(16)
+    private var lidEntities = IntArray(0)
     private var format = SpatialMediaFormat.VINYL
     private var discTexture: Texture? = null
     private var discTextureSide = 0
@@ -274,6 +276,8 @@ internal class FilamentRecordRenderer(
             asset=created
             diskEntity=created.getFirstEntityByName("VinylDisc")
             check(diskEntity!=0)
+            lidEntities=listOf("CrystalLid","LidEdge","LidBack","LidMoldings").map{created.getFirstEntityByName(it)}.toIntArray()
+            check(lidEntities.all{it!=0})
             // Only two small static material images. Synchronous resource load
             // avoids publishing an incomplete or grey native frame.
             loader.loadResources(created)
@@ -340,6 +344,7 @@ internal class FilamentRecordRenderer(
         asset = null
         loaded = false
         diskEntity = 0
+        lidEntities = IntArray(0)
     }
 
     private fun fail(error: Throwable) {
@@ -394,11 +399,17 @@ internal class FilamentRecordRenderer(
         val tm = engine.transformManager
         tm.setTransform(tm.getInstance(current.root),transform)
         Matrix.setIdentityM(diskTransform,0)
-        Matrix.translateM(diskTransform,0,format.discOffset(extraction),0f,0f)
+        // Disc remains seated on the hub.
         tm.setTransform(tm.getInstance(diskEntity),diskTransform)
+        val joint=CrystalHinge(format,extraction)
+        Matrix.setIdentityM(lidTransform,0)
+        Matrix.translateM(lidTransform,0,joint.pivot.x,joint.pivot.y,joint.pivot.z)
+        Matrix.rotateM(lidTransform,0,joint.angle,0f,1f,0f)
+        Matrix.translateM(lidTransform,0,-joint.pivot.x,-joint.pivot.y,-joint.pivot.z)
+        for(entity in lidEntities)tm.setTransform(tm.getInstance(entity),lidTransform)
 
         // Exactly the same asymmetric perspective as the Compose/PNG scene.
-        val p=RecordProjection.fit(width.toFloat(),height.toFloat(),angle,RecordSpec.PITCH,extraction,format)
+        val p=RecordProjection.fit(width.toFloat(),height.toFloat(),angle,RecordSpec.PITCH,0f,format,hinged=true)
         val near=.1
         val unit=near/(p.scale*p.camera)
         camera.setProjection(Camera.Projection.PERSPECTIVE,

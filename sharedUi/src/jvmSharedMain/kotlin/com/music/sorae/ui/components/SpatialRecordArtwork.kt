@@ -44,14 +44,14 @@ fun SpatialRecordArtwork(
     // Keep the caller's data, headers, cache keys and retry policy. Do not
     // force a 2048px decode for every visible thumbnail; Coil resolves size
     // from the actual layout. Disable image crossfade inside the solid sleeve.
-    val request=remember(model,context) {
+    val request=remember(model,context,nativeAllowed) {
         val builder=if (model is ImageRequest) model.newBuilder() else ImageRequest.Builder(context).data(model)
         // Static or motion-fallback artwork is decoded once for the native scene.
-        builder.forPixelAccess().crossfade(false).build()
+        (if(nativeAllowed)builder.forPixelAccess() else builder).crossfade(false).build()
     }
     var texture by remember(request) { mutableStateOf<ImageBitmap?>(null) }
     val onImageState: (AsyncImagePainter.State) -> Unit = {
-        if (it is AsyncImagePainter.State.Success) {
+        if (nativeAllowed && it is AsyncImagePainter.State.Success) {
             texture=runCatching { it.result.image.toImageBitmap() }.getOrNull()
         } else if (it is AsyncImagePainter.State.Error) texture=null
         onState?.invoke(it)

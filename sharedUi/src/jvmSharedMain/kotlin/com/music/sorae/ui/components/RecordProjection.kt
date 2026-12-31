@@ -62,7 +62,7 @@ internal class RecordProjection(
         }
         /** Fit the actual projected bounds, including vinyl at any extraction
          * progress. Smooth interpolation of the pose means no abrupt resize. */
-        fun fit(width: Float,height: Float,yaw: Float,pitch: Float,extraction: Float, format: SpatialMediaFormat = SpatialMediaFormat.VINYL): RecordProjection {
+        fun fit(width: Float,height: Float,yaw: Float,pitch: Float,extraction: Float, format: SpatialMediaFormat = SpatialMediaFormat.VINYL, hinged: Boolean = false): RecordProjection {
             val unit = RecordProjection(yaw,pitch,0f,0f,1f)
             val half = format.depth/2f
             var l=Float.POSITIVE_INFINITY;var r=Float.NEGATIVE_INFINITY
@@ -75,6 +75,14 @@ internal class RecordProjection(
             for(p in caseContour) {
                 include(RecordVec(p.x*format.width,p.y,-half))
                 include(RecordVec(p.x*format.width,p.y,half))
+            }
+            // Reserve the same envelope throughout opening, so the base
+            // does not jump or resize as the lid rotates. Include intermediate
+            // angles because perspective extrema need not be at the endpoints.
+            if(hinged) for(step in 0..8) {
+                val joint=CrystalHinge(format,step/8f)
+                for(v in caseContour) for(z in listOf(format.depth/2f,format.depth/2f-CrystalHinge.LID_THICKNESS))
+                    include(joint.point(RecordVec(v.x*format.width,v.y,z)))
             }
             val slide=format.discOffset(extraction)
             for(p in discContour)include(RecordVec(slide+format.discRadius*p.x,format.discRadius*p.y,0f))

@@ -108,14 +108,16 @@ private fun ContentDrawScope.drawCrystalDisc(
 
 private fun ContentDrawScope.crystalPlane(
     p: RecordProjection, format: SpatialMediaFormat, z: Float,
+    hinge: CrystalHinge? = null,
     block: ContentDrawScope.(Path,Float,Float) -> Unit,
 ) {
     val w=size.width;val h=size.height;val extent=.5f-RecordSpec.BEVEL
     val canvas=drawContext.canvas
     canvas.save()
     try {
-        canvas.concat(Matrix(p.plane(RecordVec(-extent*format.width,extent,z),
-            RecordVec(2*extent*format.width/w,0f,0f),RecordVec(0f,-2*extent/h,0f))))
+        val origin=RecordVec(-extent*format.width,extent,z)
+        val u=RecordVec(2*extent*format.width/w,0f,0f);val v=RecordVec(0f,-2*extent/h,0f)
+        canvas.concat(Matrix(hinge?.plane(p,origin,u,v) ?: p.plane(origin,u,v)))
         val rx=w*(RecordSpec.RADIUS-RecordSpec.BEVEL)/(2*extent)
         val ry=h*(RecordSpec.RADIUS-RecordSpec.BEVEL)/(2*extent)
         val outline=Path().apply { addRoundRect(RoundRect(Rect(0f,0f,w,h),CornerRadius(rx,ry))) }
@@ -126,7 +128,7 @@ private fun ContentDrawScope.crystalPlane(
 
 /** Share the immutable ULTRA mesh across every lazy-list item. */
 private val crystalMeshes by lazy {
-    SpatialMediaFormat.entries.associateWith { recordMesh(10,it.depth)[1] }
+    SpatialMediaFormat.entries.associateWith { recordMesh(10,it.depth-CrystalHinge.LID_THICKNESS)[1] }
 }
 
 private class CrystalGrooves(val minor: Path,val major: Path)
@@ -146,7 +148,7 @@ private fun crystalGrooves(w: Float,h: Float): CrystalGrooves {
  * no overlapping visible front faces. Rebuild only for a changed pose/size.
  */
 private fun crystalBandPaths(p: RecordProjection,mesh: RecordPrimitive,format: SpatialMediaFormat): List<Pair<Path,Color>> {
-    val pos=mesh.vertices.map { p.point(RecordVec(it.x*format.width,it.y,it.z)).offset() }
+    val pos=mesh.vertices.map { p.point(RecordVec(it.x*format.width,it.y,it.z-CrystalHinge.LID_THICKNESS/2f)).offset() }
     val shade=mesh.vertices.map { surfaceLighting(p.rotate(RecordVec(it.nx,it.ny,it.nz)),format) }
     val bins=arrayOfNulls<Path>(64)
     for(i in mesh.indices.indices step 3) {
@@ -186,7 +188,7 @@ fun Modifier.recordSurface(
         CrystalOptics.extraction(visible,isSelected,false) else if(isSelected)1f else 0f
     val extraction=animateFloatAsState(target,
         spring(dampingRatio=CrystalOptics.DAMPING,stiffness=CrystalOptics.ENTER_STIFFNESS),
-        label="crystal-viewport-extraction")
+        label="crystal-hinge-opening")
     val mesh=remember(format){crystalMeshes.getValue(format)}
     // Visibility is determined from clipped bounds, not lazy precomposition.
     // Only threshold transitions write state; scrolling does not update a
@@ -206,10 +208,25 @@ fun Modifier.recordSurface(
             onDrawWithContent { drawContent() }
         } else {
         val progress=extraction.value.coerceIn(0f,1f)
-        val projection=RecordProjection.fit(w,h,recordYaw(pose()),RecordSpec.PITCH,progress,format)
+        val projection=RecordProjection.fit(w,h,recordYaw(pose()),RecordSpec.PITCH,0f,format,hinged=extract)
         val rimPaths=crystalBandPaths(projection,mesh,format)
         val grooves=crystalGrooves(w,h)
-        val shadows=crystalShadowLayers(projection,format,progress).map { patch -> path(patch.points.map { it.offset() }) to patch.alpha }
+        val shadows=crystalShadowLayers(projection,format,0f,progress).map { patch -> path(patch.points.map { it.offset() }) to patch.alpha }
+        // Real lid thickness: a second projected plane and edge strips share
+        // the hinge transform. Draw behind the front optical detailing.
+        val joint=CrystalHinge(format,progress)
+        val contour=recordContour(segments=10)
+        val lidEdges=contour.indices.map { i ->
+            val a=contour[i];val b=contour[(i+1)%contour.size]
+            val z=format.depth/2f;val low=z-CrystalHinge.LID_THICKNESS
+            val points=listOf(
+                RecordVec(a.x*format.width,a.y,z),RecordVec(b.x*format.width,b.y,z),
+                RecordVec(b.x*format.width,b.y,low),RecordVec(a.x*format.width,a.y,low)
+            ).map { projection.point(joint.point(it)).offset() }
+            val normal=projection.rotate(joint.direction(RecordVec(a.nx,a.ny,0f)))
+            val light=surfaceLighting(normal,format)
+            path(points) to Color.White.copy(alpha=.08f+.40f*light*light)
+        }
         onDrawWithContent {
         shadows.forEach { (outline,alpha) -> drawPath(outline,Color.Black.copy(alpha=alpha)) }
         // Black tray is the rear plane, not the front face.
@@ -224,9 +241,10 @@ fun Modifier.recordSurface(
                 drawLine(Color(0xFF333943),Offset(pw*.025f,y),Offset(pw*.06f,y),max(.7f,pw*.002f))
             }
         }
-        drawCrystalDisc(projection,progress,grooves,edge,format) { drawContent() }
+        drawCrystalDisc(projection,0f,grooves,edge,format) { drawContent() }
         rimPaths.forEach { (path,color) -> drawPath(path,color) }
-        crystalPlane(projection,format,format.depth/2f) { outline,pw,ph ->
+        lidEdges.forEach { (outline,color) -> drawPath(outline,color) }
+        crystalPlane(projection,format,format.depth/2f,joint) { outline,pw,ph ->
             // A nearly untinted lid with thin optical seams; never obscure
             // the printed disc with a white rectangle or a broad grey bevel.
             drawPath(outline,Color.White.copy(alpha=CrystalSpec.SHELL_ALPHA))

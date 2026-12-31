@@ -125,8 +125,24 @@ private fun lidTexture(format: SpatialMediaFormat): ByteArray {
 }
 
 private fun crystalGlb(format: SpatialMediaFormat): ByteBuffer {
-    val core=recordMesh(16,format.depth)+recordDiscMesh(128,format)
-    val parts=core.mapIndexed { i,p -> CrystalPart(listOf("CrystalLid","CrystalRim","BlackTray","VinylDisc")[i],i,p) }+crystalDetailMeshes(format)
+    fun placed(p:RecordPrimitive,z:Float):RecordPrimitive=RecordPrimitive(
+        p.vertices.map{v->
+            val nx=v.nx/format.width
+            val len=kotlin.math.sqrt(nx*nx+v.ny*v.ny+v.nz*v.nz).coerceAtLeast(.0001f)
+            v.copy(x=v.x*format.width,z=v.z+z,nx=nx/len,ny=v.ny/len,nz=v.nz/len)
+        },p.indices)
+    val lidCore=recordMesh(16,CrystalHinge.LID_THICKNESS)
+    val baseCore=recordMesh(16,format.depth-CrystalHinge.LID_THICKNESS)
+    val lz=CrystalHinge.lidZ(format)
+    val bz=-CrystalHinge.LID_THICKNESS/2f
+    val parts=listOf(
+        CrystalPart("CrystalLid",0,placed(lidCore[0],lz)),
+        CrystalPart("LidEdge",4,placed(lidCore[1],lz)),
+        CrystalPart("LidBack",0,placed(lidCore[2],lz)),
+        CrystalPart("CrystalRim",1,placed(baseCore[1],bz)),
+        CrystalPart("BlackTray",2,placed(baseCore[2],bz)),
+        CrystalPart("VinylDisc",3,recordDiscMesh(128,format))
+    )+crystalDetailMeshes(format)
     val binary=ByteArrayOutputStream()
     val views=JSONArray();val accessors=JSONArray()
     fun align(){while(binary.size()%4!=0)binary.write(0)}
@@ -150,7 +166,7 @@ private fun crystalGlb(format: SpatialMediaFormat): ByteBuffer {
     val meshes=JSONArray();val nodes=JSONArray()
     parts.forEachIndexed {index,part->
         val primitive=part.primitive
-        val widthScale=if(index in 0..2)format.width else 1f
+        val widthScale=1f
         val p=FloatArray(primitive.vertices.size*3);val n=FloatArray(p.size);val uv=FloatArray(primitive.vertices.size*2)
         primitive.vertices.forEachIndexed {i,v->
             p[i*3]=v.x*widthScale;p[i*3+1]=v.y;p[i*3+2]=v.z

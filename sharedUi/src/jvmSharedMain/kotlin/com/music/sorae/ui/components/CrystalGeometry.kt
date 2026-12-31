@@ -15,6 +15,7 @@ internal const val DARK_MOLDING_MATERIAL=5
 internal fun crystalDetailMeshes(format: SpatialMediaFormat): List<CrystalPart> {
     val clear=ArrayList<RecordPrimitive>()
     val dark=ArrayList<RecordPrimitive>()
+    val lid=ArrayList<RecordPrimitive>()
     val width=format.width
     val half=format.depth/2f
     fun box(target: MutableList<RecordPrimitive>,x:Float,y:Float,z:Float,w:Float,h:Float,d:Float) {
@@ -64,19 +65,19 @@ internal fun crystalDetailMeshes(format: SpatialMediaFormat): List<CrystalPart> 
     for(x in listOf(-.467f,.467f))box(dark,width*x,0f,trayZ,width*.022f,.90f,.016f)
     // Lid's stepped perimeter and opposing bright/dark bevels.
     val lidZ=half-.013f
-    for(y in listOf(-.472f,.472f))box(clear,0f,y,lidZ,width*.92f,.010f,.018f)
-    for(x in listOf(-.472f,.472f))box(clear,width*x,0f,lidZ,width*.011f,.92f,.018f)
-    for(y in listOf(-.448f,.448f))box(clear,0f,y,lidZ-.006f,width*.86f,.006f,.010f)
+    for(y in listOf(-.472f,.472f))box(lid,0f,y,lidZ,width*.92f,.010f,.018f)
+    for(x in listOf(-.472f,.472f))box(lid,width*x,0f,lidZ,width*.011f,.92f,.018f)
+    for(y in listOf(-.448f,.448f))box(lid,0f,y,lidZ-.006f,width*.86f,.006f,.010f)
     // Three hollow hinge barrels; their bores and round normals catch
     // light differently from the front sheet as the case rotates.
     val hingeR=minOf(width*.015f,half*.42f)
     for(y in listOf(-.33f,0f,.33f)) {
         annulus(clear,-width*.462f,y,half*.20f,hingeR,hingeR*.53f,.118f,hinge=true)
-        box(clear,-width*.448f,y,lidZ,width*.033f,.108f,.015f)
+        box(lid,-width*.448f,y,lidZ,width*.033f,.108f,.015f)
     }
     for(y in listOf(-.255f,.255f)) {
-        box(clear,width*.458f,y,lidZ,width*.043f,.048f,.019f)
-        box(clear,width*.448f,y-.012f,lidZ-.012f,width*.024f,.016f,.011f)
+        box(lid,width*.458f,y,lidZ,width*.043f,.048f,.019f)
+        box(lid,width*.448f,y-.012f,lidZ-.012f,width*.024f,.016f,.011f)
     }
     // Fixed hub is physically behind the movable disc, with separate
     // raised concentric rings and six molded retaining teeth.
@@ -98,7 +99,8 @@ internal fun crystalDetailMeshes(format: SpatialMediaFormat): List<CrystalPart> 
         return RecordPrimitive(vertices,indices.toIntArray())
     }
     return listOf(CrystalPart("ClearMoldings",CLEAR_MOLDING_MATERIAL,merge(clear)),
-        CrystalPart("TrayMoldings",DARK_MOLDING_MATERIAL,merge(dark)))
+        CrystalPart("TrayMoldings",DARK_MOLDING_MATERIAL,merge(dark)),
+        CrystalPart("LidMoldings",CLEAR_MOLDING_MATERIAL,merge(lid)))
 }
 
 /** Ground silhouette of each actual object, projected along the same studio
@@ -106,7 +108,7 @@ internal fun crystalDetailMeshes(format: SpatialMediaFormat): List<CrystalPart> 
  * the floor. This is a transparent-compositing shadow approximation, not
  * a native invisible shadow-receiver material. */
 internal data class CrystalShadowPatch(val points:List<RecordScreenPoint>,val alpha:Float)
-internal fun crystalShadowLayers(p:RecordProjection,format:SpatialMediaFormat,progress:Float):List<CrystalShadowPatch> {
+internal fun crystalShadowLayers(p:RecordProjection,format:SpatialMediaFormat,progress:Float,lidProgress:Float=0f):List<CrystalShadowPatch> {
     val corners=recordContour(segments=4)
     val case=buildList {
         for(v in corners)for(z in listOf(-format.depth/2f,format.depth/2f))add(p.rotate(RecordVec(v.x*format.width,v.y,z)))
@@ -116,6 +118,8 @@ internal fun crystalShadowLayers(p:RecordProjection,format:SpatialMediaFormat,pr
         p.rotate(RecordVec(format.discOffset(progress)+format.discRadius*cos(a).toFloat(),
             format.discRadius*sin(a).toFloat(),0f))
     }
+    val hinge=CrystalHinge(format,lidProgress)
+    val lid=corners.map { v -> p.rotate(hinge.point(RecordVec(v.x*format.width,v.y,format.depth/2f))) }
     val floor=minOf(case.minOf{it.y},disc.minOf{it.y})-.016f
     fun hull(points:List<RecordScreenPoint>):List<RecordScreenPoint> {
         val sorted=points.distinct().sortedWith(compareBy<RecordScreenPoint>{it.x}.thenBy{it.y})
@@ -134,7 +138,7 @@ internal fun crystalShadowLayers(p:RecordProjection,format:SpatialMediaFormat,pr
     }
     fun silhouette(vertices:List<RecordVec>,light:Boolean):List<RecordScreenPoint> =
         hull(vertices.map { v ->
-            val travel=(v.y-floor)/.65f
+            val travel=(v.y-floor).coerceAtLeast(0f)/.65f
             p.projectRotated(RecordVec(v.x-(if(light) .35f*travel else 0f),floor,v.z-(if(light) travel else 0f)))
         })
     val result=ArrayList<CrystalShadowPatch>()
@@ -154,6 +158,7 @@ internal fun crystalShadowLayers(p:RecordProjection,format:SpatialMediaFormat,pr
     }
     feather(silhouette(case,true),p.scale*.065f,.16f)
     feather(silhouette(disc,true),p.scale*.055f,.10f)
+    if(lidProgress>.01f)feather(silhouette(lid,true),p.scale*.080f,.085f)
     val low=(case+disc).filter{it.y-floor<.16f}
     feather(silhouette(low,false),p.scale*.030f,.23f)
     return result

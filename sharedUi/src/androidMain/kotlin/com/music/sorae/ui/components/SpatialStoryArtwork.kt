@@ -21,7 +21,7 @@ import kotlin.math.max
  * The shared thin-lid optics are rendered with software alpha compositing.
  */
 class SpatialStoryArtwork(private val artwork: Bitmap?, private val format: SpatialMediaFormat, fallbackColor: Int) {
-    private val mesh = recordMesh(10, format.depth)[1]
+    private val mesh = recordMesh(10, format.depth-CrystalHinge.LID_THICKNESS)[1]
     private val front = recordContour(RecordSpec.BEVEL, 10)
     private val base = if (format == SpatialMediaFormat.DVD) 0xFF24272C.toInt() else
         artwork?.let { runCatching { it.getPixel(it.width / 12, it.height / 2) }.getOrNull() } ?: fallbackColor
@@ -46,20 +46,20 @@ class SpatialStoryArtwork(private val artwork: Bitmap?, private val format: Spat
     fun draw(canvas: Canvas, bounds: RectF, yaw: Float, extraction: Float) {
         if (bounds.width()<2f || bounds.height()<2f) return
         val w=bounds.width(); val h=bounds.height()
-        val p=RecordProjection.fit(w,h,yaw,RecordSpec.PITCH,extraction,format)
+        val p=RecordProjection.fit(w,h,yaw,RecordSpec.PITCH,0f,format,hinged=true)
         canvas.save()
         try {
             canvas.translate(bounds.left,bounds.top)
             paint.shader=null
-            for(patch in crystalShadowLayers(p,format,extraction)) {
+            for(patch in crystalShadowLayers(p,format,0f,extraction)) {
                 paint.color=Color.argb((255*patch.alpha).toInt().coerceIn(0,255),0,0,0)
                 canvas.drawPath(path(patch.points),paint)
             }
             casePlane(canvas,p,-format.depth/2f,false)
-            disc(canvas,p,extraction)
+            disc(canvas,p,0f)
             // Same connected mesh and depth order as the Compose renderer.
-            val positions=mesh.vertices.map { p.point(RecordVec(it.x*format.width,it.y,it.z)) }
-            val depths=mesh.vertices.map { p.rotate(RecordVec(it.x*format.width,it.y,it.z)).z }
+            val positions=mesh.vertices.map { p.point(RecordVec(it.x*format.width,it.y,it.z-CrystalHinge.LID_THICKNESS/2f)) }
+            val depths=mesh.vertices.map { p.rotate(RecordVec(it.x*format.width,it.y,it.z-CrystalHinge.LID_THICKNESS/2f)).z }
             val shades=mesh.vertices.map { surfaceLighting(p.rotate(RecordVec(it.nx,it.ny,it.nz)),format) }
             val faces=ArrayList<Pair<Int,Float>>()
             for(i in mesh.indices.indices step 3) {
@@ -75,11 +75,22 @@ class SpatialStoryArtwork(private val artwork: Bitmap?, private val format: Spat
                 paint.color=Color.argb((255*CrystalSpec.RIM_ALPHA*(.28f+.72f*t)).toInt(),(219+36*t).toInt(),(232+23*t).toInt(),(245+10*t).toInt())
                 canvas.drawPath(path(listOf(positions[a],positions[b],positions[c])),paint)
             }
-            casePlane(canvas,p,format.depth/2f,true)
+            val joint=CrystalHinge(format,extraction)
+            val contour=recordContour(segments=10)
+            for(i in contour.indices) {
+                val a=contour[i];val b=contour[(i+1)%contour.size]
+                val z=format.depth/2f;val low=z-CrystalHinge.LID_THICKNESS
+                val points=listOf(RecordVec(a.x*format.width,a.y,z),RecordVec(b.x*format.width,b.y,z),
+                    RecordVec(b.x*format.width,b.y,low),RecordVec(a.x*format.width,a.y,low)).map { p.point(joint.point(it)) }
+                val light=surfaceLighting(p.rotate(joint.direction(RecordVec(a.nx,a.ny,0f))),format)
+                paint.color=Color.argb((255*(.08f+.40f*light*light)).toInt(),255,255,255)
+                canvas.drawPath(path(points),paint)
+            }
+            casePlane(canvas,p,format.depth/2f,true,joint)
         } finally { canvas.restore() }
     }
 
-    private fun casePlane(canvas: Canvas,p: RecordProjection,z: Float,lid: Boolean) {
+    private fun casePlane(canvas: Canvas,p: RecordProjection,z: Float,lid: Boolean,joint:CrystalHinge?=null) {
         val extent=.5f-RecordSpec.BEVEL
         val fw=1000f*format.width;val fh=1000f
         val outline=Path().apply {
@@ -91,8 +102,9 @@ class SpatialStoryArtwork(private val artwork: Bitmap?, private val format: Spat
         }
         canvas.save()
         try {
-            canvas.concat(plane(p,RecordVec(-extent*format.width,extent,z),
-                RecordVec(2*extent*format.width/fw,0f,0f),RecordVec(0f,-2*extent/fh,0f)))
+            val origin=RecordVec(-extent*format.width,extent,z)
+            val u=RecordVec(2*extent*format.width/fw,0f,0f);val v=RecordVec(0f,-2*extent/fh,0f)
+            canvas.concat(if(joint==null)plane(p,origin,u,v) else plane(p,joint.point(origin),joint.direction(u),joint.direction(v)))
             canvas.clipPath(outline)
             paint.style=Paint.Style.FILL
             paint.color=if(lid)Color.argb((255*CrystalSpec.SHELL_ALPHA).toInt(),255,255,255) else CrystalSpec.TRAY_COLOR

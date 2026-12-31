@@ -75,8 +75,8 @@ class CrystalSpecTest {
     @Test fun physicalMoldingsHaveVolumeAndValidNormals() {
         for(format in SpatialMediaFormat.entries) {
             val parts=crystalDetailMeshes(format)
-            assertEquals(listOf("ClearMoldings","TrayMoldings"),parts.map {it.name})
-            assertEquals(listOf(CLEAR_MOLDING_MATERIAL,DARK_MOLDING_MATERIAL),parts.map {it.material})
+            assertEquals(listOf("ClearMoldings","TrayMoldings","LidMoldings"),parts.map {it.name})
+            assertEquals(listOf(CLEAR_MOLDING_MATERIAL,DARK_MOLDING_MATERIAL,CLEAR_MOLDING_MATERIAL),parts.map {it.material})
             for(part in parts) {
                 val mesh=part.primitive
                 assertTrue(mesh.vertices.size in 100..65535)
@@ -103,6 +103,38 @@ class CrystalSpecTest {
                 assertTrue(patch.alpha>0f && patch.alpha<.1f)
                 assertTrue(patch.points.size>=3)
                 assertTrue(patch.points.all{it.x.isFinite()&&it.y.isFinite()})
+            }
+        }
+    }
+    @Test fun hingePreservesPivotAndDiscWhileLidOpens() {
+        for(format in SpatialMediaFormat.entries) {
+            val closed=CrystalHinge(format,0f)
+            val opened=CrystalHinge(format,1f)
+            assertEquals(-92f,opened.angle,.0001f)
+            val pivot=opened.pivot
+            val locked=opened.point(pivot)
+            assertEquals(pivot.x,locked.x,.0001f)
+            assertEquals(pivot.z,locked.z,.0001f)
+            val edge=RecordVec(format.width/2f,0f,pivot.z)
+            assertEquals(edge.x,closed.point(edge).x,.0001f)
+            assertTrue(opened.point(edge).z>edge.z+format.width*.9f)
+            val d=opened.point(edge)
+            assertEquals(format.width,kotlin.math.hypot(d.x-pivot.x,d.z-pivot.z),.0001f)
+            val fixed=recordDiscMesh(format=format).vertices
+            for(pose in listOf(-1f,0f,1f)) {
+                val p=RecordProjection.fit(420f,440f,recordYaw(pose),RecordSpec.PITCH,0f,format,hinged=true)
+                for(step in 0..20) {
+                    val joint=CrystalHinge(format,step/20f)
+                    for(v in recordContour(segments=8)) {
+                        val pt=p.point(joint.point(RecordVec(v.x*format.width,v.y,format.depth/2f)))
+                        assertTrue(pt.x in 0f..420f && pt.y in 0f..440f)
+                    }
+                    assertTrue(fixed.all { v ->
+                        val pt=p.point(RecordVec(v.x,v.y,v.z))
+                        pt.x in 0f..420f && pt.y in 0f..440f
+                    })
+                }
+                assertNotEquals(crystalShadowLayers(p,format,0f,0f),crystalShadowLayers(p,format,0f,1f))
             }
         }
     }
