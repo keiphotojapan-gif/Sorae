@@ -1,5 +1,7 @@
 package com.music.sorae.ui.onboarding
 
+import com.music.sorae.ui.components.SORAE_WORDMARK
+import com.music.sorae.ui.components.soraeWordmarkStyle
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -194,8 +196,8 @@ private fun ColumnScope.NamePage(
         Column {
             Spacer(Modifier.height(56.dp))
             Text(
-                text = "Sorae",
-                style = MaterialTheme.typography.headlineLarge,
+                text = SORAE_WORDMARK,
+                style = soraeWordmarkStyle(MaterialTheme.typography.headlineLarge),
                 color = MaterialTheme.colorScheme.onBackground,
             )
             Spacer(Modifier.height(10.dp))

@@ -52,7 +52,8 @@ internal actual fun CrystalNativeLayer(
         onDispose{lifecycle.removeObserver(observer)}
     }
     val reduceMotion by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val progress=if(reduceMotion)0f else if(isSelected)1f else if(hero)0f else CrystalOptics.VISIBLE_EXTRACTION
+    val managed=LocalCrystalFocusManaged.current
+    val progress=CrystalMotion.target(visible,isSelected,managed,false,hero,reduceMotion)
     val eligible=visible&&foreground&&measured.width>1&&measured.height>1&&texture!=null
     var image by remember(texture,format,measured,currentPose,isSelected,progress,eligible) {
         mutableStateOf<Bitmap?>(null)

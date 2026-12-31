@@ -113,10 +113,11 @@ internal fun crystalShadowLayers(p:RecordProjection,format:SpatialMediaFormat,pr
     val case=buildList {
         for(v in corners)for(z in listOf(-format.depth/2f,format.depth/2f))add(p.rotate(RecordVec(v.x*format.width,v.y,z)))
     }
+    val flight=CrystalDiscPose(format,lidProgress)
     val disc=List(48){i ->
         val a=2*PI*i/48
-        p.rotate(RecordVec(format.discOffset(progress)+format.discRadius*cos(a).toFloat(),
-            format.discRadius*sin(a).toFloat(),0f))
+        val v=RecordVec(format.discRadius*cos(a).toFloat(),format.discRadius*sin(a).toFloat(),0f)
+        p.rotate(if(lidProgress>0f)flight.point(v) else v+RecordVec(format.discOffset(progress),0f,0f))
     }
     val hinge=CrystalHinge(format,lidProgress)
     val lid=corners.map { v -> p.rotate(hinge.point(RecordVec(v.x*format.width,v.y,format.depth/2f))) }
@@ -157,7 +158,7 @@ internal fun crystalShadowLayers(p:RecordProjection,format:SpatialMediaFormat,pr
         }
     }
     feather(silhouette(case,true),p.scale*.065f,.16f)
-    feather(silhouette(disc,true),p.scale*.055f,.10f)
+    feather(silhouette(disc,true),p.scale*(.055f+.045f*flight.flight),.10f-.025f*flight.flight)
     if(lidProgress>.01f)feather(silhouette(lid,true),p.scale*.080f,.085f)
     val low=(case+disc).filter{it.y-floor<.16f}
     feather(silhouette(low,false),p.scale*.030f,.23f)

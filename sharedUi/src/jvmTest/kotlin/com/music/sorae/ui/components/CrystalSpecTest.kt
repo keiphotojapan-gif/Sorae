@@ -138,4 +138,39 @@ class CrystalSpecTest {
             }
         }
     }
+    @Test fun focusFlightAndSpinContract() {
+        assertEquals(0f,CrystalMotion.target(true,false,true,false,false,false),0f)
+        assertEquals(0f,CrystalMotion.target(false,true,true,true,false,false),0f)
+        assertEquals(1f,CrystalMotion.target(true,false,true,true,false,false),0f)
+        assertEquals(0f,CrystalMotion.target(true,true,true,true,false,true),0f)
+        assertEquals(0f,CrystalMotion.flight(.5f),0f)
+        assertEquals(1f,CrystalMotion.flight(1f),0f)
+        assertEquals(1f,CrystalMotion.rotation(359.2f,.05f),.001f)
+        for(format in SpatialMediaFormat.entries) {
+            val closed=CrystalDiscPose(format,0f)
+            val open=CrystalDiscPose(format,1f,180f)
+            assertEquals(0f,closed.center.z,0f)
+            assertTrue(open.center.z>format.depth/2f && open.center.y>0f)
+            val v=RecordVec(format.discRadius,0f,0f)
+            val n=open.direction(v)
+            assertEquals(format.discRadius,kotlin.math.sqrt(n.x*n.x+n.y*n.y+n.z*n.z),.0001f)
+            for(pose in listOf(-1f,0f,1f)) {
+                val p=RecordProjection.fit(420f,440f,recordYaw(pose),RecordSpec.PITCH,0f,format,hinged=true)
+                val vertices=recordDiscMesh(format=format).vertices
+                for(i in 0..20) {
+                    val d=CrystalDiscPose(format,i/20f,90f)
+                    for(vertex in vertices) {
+                        val pt=p.point(d.point(RecordVec(vertex.x,vertex.y,vertex.z)))
+                        assertTrue(pt.x in 0f..420f && pt.y in 0f..440f)
+                    }
+                }
+            }
+        }
+    }
+    @Test fun coatingIsDeterministicAndTransmits() {
+        assertTrue(CrystalOptics.TRANSMISSION in .8.. .99)
+        assertTrue(CrystalOptics.IOR in 1.4..1.65)
+        assertEquals(CrystalOptics.grain(91,12),CrystalOptics.grain(91,12),0f)
+        assertTrue((0..100).map{CrystalOptics.grain(it,42)}.distinct().size>50)
+    }
 }

@@ -13,6 +13,7 @@ val LocalRecordPose = staticCompositionLocalOf<() -> Float> { { 0f } }
 /** Signed stack distance, independent of reduced-motion rotation. */
 val LocalRecordDistance = staticCompositionLocalOf<() -> Float> { { 0f } }
 /** Only a settled, selected Cover Flow entry extracts its vinyl. */
+val LocalCrystalFocusManaged = staticCompositionLocalOf { false }
 val LocalRecordSelected = staticCompositionLocalOf<() -> Boolean> { { false } }
 
 /** Compatibility for the live/animated slots not yet migrated to the explicit

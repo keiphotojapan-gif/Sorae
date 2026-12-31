@@ -403,14 +403,14 @@ private fun drawHeader(
         "Replay · $label"
     }
     canvas.drawText(title, MARGIN, 132f, type.heading(46f, 0xFFFFFFFF.toInt()))
-    val brand = type.heading(46f, 0xE6FFFFFF.toInt()).apply {
+    val brand = type.brand(46f, 0xE6FFFFFF.toInt()).apply {
         textAlign = Paint.Align.RIGHT
     }
-    canvas.drawText("Sorae", POSTER_W - MARGIN, 132f, brand)
+    canvas.drawText("sorae", POSTER_W - MARGIN, 132f, brand)
     // The mark, to the left of the word, exactly as the story header and the
     // card carry it. Without it the one artefact of this app that ends up in
     // somebody else's chat was the only place the logo didn't appear.
-    val wordWidth = brand.measureText("Sorae")
+    val wordWidth = brand.measureText("sorae")
     drawLogo(canvas, context, POSTER_W - MARGIN - wordWidth - LOGO_GAP, 132f)
 
     val credit = listOfNotNull(
@@ -728,6 +728,10 @@ internal fun ellipsised(text: String, paint: Paint, width: Float): String {
  * share button.
  */
 internal class Fonts(context: Context) {
+    private val syne by lazy { Typeface.Builder(context.assets,"fonts/syne_variable.ttf")
+        .setFontVariationSettings("'wght' 800").setWeight(800).build() }
+    fun brand(size: Float,color: Int) = paint(syne,size,color)
+
     private val isPersian = context.resources.configuration.locales.get(0)?.language == "fa"
     private val heavy = font(
         context,

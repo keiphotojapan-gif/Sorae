@@ -475,7 +475,7 @@ fun SearchScreen(
                                         horizontalAlignment = Alignment.CenterHorizontally) {
                                         SpatialRecordArtwork(model = browse.thumbnailUrl.artworkAt(com.music.sorae.data.model.HEADER_ART_PX),
                                             contentDescription = null, contentScale = ContentScale.Crop,
-                                            title = browse.title, artist = browse.subtitle, enabled = true,
+                                            title = browse.title, artist = browse.subtitle, enabled = true, artistCard = browse.type == BrowseType.ARTIST,
                                             format = when(browse.type) {
                                                 BrowseType.ARTIST -> SpatialMediaFormat.DVD
                                                 BrowseType.PLAYLIST -> SpatialMediaFormat.CD
@@ -725,25 +725,11 @@ private fun FeaturedBrowseCard(
     ) {
         if (!hideEyebrow) SearchResultEyebrow()
         if (isArtist) {
-            // Same edge-to-edge hero and eased foot mask as DetailScreen's
-            // artist page; the last pixel is exactly the list's wash.
-            Box(Modifier.fillMaxWidth().height(heroHeight)) {
-                AsyncImage(
-                    model = item.thumbnailUrl.artworkAt(com.music.sorae.data.model.HEADER_ART_PX),
-                    contentDescription = null, contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize().background(palette.elevated),
-                )
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                    0f to palette.wash.copy(alpha = if (fullBleedArtist) .24f else .75f),
-                    .16f to palette.wash.copy(alpha = if (fullBleedArtist) .12f else .10f),
-                    .28f to Color.Transparent,
-                    .45f to Color.Transparent,
-                    .65f to palette.wash.copy(alpha = .30f),
-                    .82f to palette.wash.copy(alpha = .72f),
-                    .94f to palette.wash.copy(alpha = .95f),
-                    1f to palette.wash,
-                )))
-            }
+            com.music.sorae.ui.components.ArtistBusinessCard(
+                model = item.thumbnailUrl.artworkAt(com.music.sorae.data.model.HEADER_ART_PX),
+                title = item.title, subtitle = item.subtitle,
+                modifier = Modifier.fillMaxWidth().height(heroHeight),
+            )
         } else {
             SearchResultCover(item.thumbnailUrl)
         }

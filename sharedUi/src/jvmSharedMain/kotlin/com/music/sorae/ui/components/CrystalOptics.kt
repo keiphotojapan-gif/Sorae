@@ -22,6 +22,17 @@ internal object CrystalOptics {
     const val ENTER_STIFFNESS = 155f
     const val DAMPING = .87f
     const val GROOVES = 96
+    const val TRANSMISSION = .91
+    const val IOR = 1.59
+    const val COATING_ATLAS = 512
+    const val COATING_GRAIN = .034f
+
+    /** Deterministic microstructure, reused by both rendering paths. */
+    fun grain(x:Int,y:Int):Float {
+        var v=x*73856093 xor y*19349663
+        v=(v xor (v ushr 13))*1274126177
+        return ((v ushr 16) and 255)/255f
+    }
 
     /** Hysteresis avoids rapid retriggers around a viewport boundary. */
     fun visible(previous: Boolean, fraction: Float): Boolean =

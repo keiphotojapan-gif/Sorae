@@ -34,10 +34,16 @@ fun SpatialRecordArtwork(
     frontOverlay: (@Composable BoxScope.() -> Unit)? = null,
     nativeHero: Boolean = false,
     nativeAllowed: Boolean = frontOverlay == null,
+    playing: Boolean = false,
+    artistCard: Boolean = false,
 ) {
     if (!enabled) {
         AsyncImage(model=model,contentDescription=contentDescription,modifier=modifier,
             contentScale=contentScale,onState={ onState?.invoke(it) })
+        return
+    }
+    if (artistCard) {
+        ArtistBusinessCard(model, title, artist, modifier, onState=onState, frontOverlay=frontOverlay)
         return
     }
     val context=LocalPlatformContext.current
@@ -56,10 +62,10 @@ fun SpatialRecordArtwork(
         } else if (it is AsyncImagePainter.State.Error) texture=null
         onState?.invoke(it)
     }
-    CrystalNativeLayer(texture.takeIf { nativeAllowed },format,modifier,nativeHero) { layer ->
+    CrystalNativeLayer(texture.takeIf { nativeAllowed && !playing },format,modifier,nativeHero) { layer ->
         if (frontOverlay == null) {
             AsyncImage(model=request,contentDescription=contentDescription,
-                modifier=layer.recordSurface(texture=texture,format=format,revealOnVisible=!nativeHero),
+                modifier=layer.recordSurface(texture=texture,format=format,revealOnVisible=!nativeHero,playing=playing),
                 contentScale=contentScale,onState=onImageState)
         } else {
             // Keep the live player mounted; only the rendered material changes

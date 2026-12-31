@@ -84,8 +84,15 @@ internal class RecordProjection(
                 for(v in caseContour) for(z in listOf(format.depth/2f,format.depth/2f-CrystalHinge.LID_THICKNESS))
                     include(joint.point(RecordVec(v.x*format.width,v.y,z)))
             }
-            val slide=format.discOffset(extraction)
-            for(p in discContour)include(RecordVec(slide+format.discRadius*p.x,format.discRadius*p.y,0f))
+            if(hinged) {
+                for(step in 0..12) {
+                    val disc=CrystalDiscPose(format,step/12f)
+                    for(v in discContour) include(disc.point(RecordVec(format.discRadius*v.x,format.discRadius*v.y,0f)))
+                }
+            } else {
+                val slide=format.discOffset(extraction)
+                for(p in discContour)include(RecordVec(slide+format.discRadius*p.x,format.discRadius*p.y,0f))
+            }
             val s = min(width*.96f/(r-l).coerceAtLeast(.001f),height*.90f/(b-t).coerceAtLeast(.001f))
             return RecordProjection(yaw,pitch,width/2f-(l+r)*s/2f,height*.48f-(t+b)*s/2f,s)
         }

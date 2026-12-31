@@ -1079,7 +1079,7 @@ private fun ReleaseHeader(
             SpatialRecordArtwork(
                 model = page.thumbnailUrl.artworkAt(HEADER_ART_PX),
                 contentDescription = null, title = page.title, artist = credit, enabled = canvas == null,
-                nativeHero = true,
+                nativeHero = true, artistCard = page.type == BrowseType.ARTIST,
                 format = when(page.type) {
                     BrowseType.ARTIST -> SpatialMediaFormat.DVD
                     BrowseType.PLAYLIST -> SpatialMediaFormat.CD
@@ -1402,6 +1402,14 @@ private fun ArtistHeader(
 ) {
     Box(Modifier.fillMaxWidth()) {
         Spacer(Modifier.fillMaxWidth().height(artHeight + HEADER_DROP - ARTIST_HEADER_LIFT))
+        // Keep the artist photo backdrop and signature features; place the
+        // artist's own tangible card above them, within the header envelope.
+        com.music.sorae.ui.components.ArtistBusinessCard(
+            model = page.thumbnailUrl.artworkAt(HEADER_ART_PX),
+            title = page.title, subtitle = page.subtitle,
+            modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()
+                .padding(top = topBarContentPadding()).height(artHeight * .72f),
+        )
         val logoUrl = appleArt?.logoUrl
         // Secondary provider: drawn only when Apple has no title logo.
         val signatureUrl = signature?.imageUrl.takeIf { logoUrl == null }
@@ -2383,6 +2391,7 @@ private fun SectionCard(
         SpatialRecordArtwork(
             model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
             contentDescription = null, title = item.title, artist = item.subtitle, enabled = true,
+            artistCard = item.browseId?.startsWith("UC") == true,
             modifier = Modifier.fillMaxWidth().aspectRatio(1f)
                 .then(if (flow) Modifier else Modifier.clip(RoundedCornerShape(10.dp))
                     .thumbnailBorder(RoundedCornerShape(10.dp)).contentGlassRim(RoundedCornerShape(10.dp))

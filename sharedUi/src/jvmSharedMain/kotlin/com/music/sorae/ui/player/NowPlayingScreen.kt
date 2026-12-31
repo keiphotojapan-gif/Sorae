@@ -4158,6 +4158,8 @@ fun NowPlayingScreen(
                                     model = art.request, title = song.title, artist = song.artist,
                                     contentDescription = null, modifier = Modifier.fillMaxSize(),
                                     contentScale = ContentScale.Crop, onState = art::onState, nativeHero = true,
+                                    playing = isPlaying && position.advancing && !docking(),
+                                    format = if (song.isVideo) com.music.sorae.ui.components.SpatialMediaFormat.DVD else com.music.sorae.ui.components.SpatialMediaFormat.VINYL,
                                 )
                             } else AutoMixPlayerCover(
                                 // Decode at the sleeve's *expanded* size, always.

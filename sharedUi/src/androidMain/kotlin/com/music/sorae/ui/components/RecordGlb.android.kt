@@ -124,6 +124,26 @@ private fun lidTexture(format: SpatialMediaFormat): ByteArray {
     } finally { bitmap.recycle() }
 }
 
+/** Linear glTF G=roughness B=metallic map. A fixed 512px procedural
+ * microtexture avoids per-cover allocation and preserves a clear coated face. */
+private fun coatingTexture():ByteArray {
+    val n=CrystalOptics.COATING_ATLAS
+    val bitmap=Bitmap.createBitmap(n,n,Bitmap.Config.ARGB_8888)
+    try {
+        val row=IntArray(n)
+        for(y in 0 until n) {
+            for(x in row.indices) {
+                val noise=CrystalOptics.grain(x,y)
+                val value=((CrystalSpec.SHELL_ROUGHNESS+(noise-.5f)*.085f)*255f)
+                    .toInt().coerceIn(12,70)
+                row[x]=Color.rgb(255,value,0)
+            }
+            bitmap.setPixels(row,0,n,0,y,n,1)
+        }
+        return png(bitmap)
+    } finally {bitmap.recycle()}
+}
+
 private fun crystalGlb(format: SpatialMediaFormat): ByteBuffer {
     fun placed(p:RecordPrimitive,z:Float):RecordPrimitive=RecordPrimitive(
         p.vertices.map{v->
@@ -189,6 +209,7 @@ private fun crystalGlb(format: SpatialMediaFormat): ByteBuffer {
         val i=images.length();images.put(obj("bufferView" to buffer(bytes),"mimeType" to "image/png"));textures.put(obj("sampler" to 0,"source" to i));return i
     }
     val lid=image(lidTexture(format))
+    val coating=image(coatingTexture())
     val white=Bitmap.createBitmap(2,2,Bitmap.Config.ARGB_8888).apply{eraseColor(Color.WHITE)}
     val disc=try{image(png(white))}finally{white.recycle()}
     fun material(factor:JSONArray,metal:Double,rough:Double,texture:Int?=null,blend:Boolean=false,doubleSided:Boolean=false):JSONObject{
@@ -205,15 +226,16 @@ private fun crystalGlb(format: SpatialMediaFormat): ByteBuffer {
     fun glass(transmission:Double,thickness:Double=0.0,mask:Int?=null):JSONObject {
         val tr=obj("transmissionFactor" to transmission)
         if(mask!=null)tr.put("transmissionTexture",obj("index" to mask))
-        val ext=obj("KHR_materials_transmission" to tr,"KHR_materials_ior" to obj("ior" to 1.59))
+        val ext=obj("KHR_materials_transmission" to tr,"KHR_materials_ior" to obj("ior" to CrystalOptics.IOR))
         if(thickness>0.0)ext.put("KHR_materials_volume",obj("thicknessFactor" to thickness,
             "attenuationDistance" to 2.0,"attenuationColor" to array(.97,.99,1.0)))
-        return material(array(1.0,1.0,1.0,1.0),0.0,CrystalSpec.SHELL_ROUGHNESS.toDouble()).apply {
+        return material(array(.99,.995,1.0,1.0),0.0,1.0).apply {
+            getJSONObject("pbrMetallicRoughness").put("metallicRoughnessTexture",obj("index" to coating))
             put("extensions",ext)
         }
     }
     val materials=array(
-        glass(.98,mask=lid),
+        glass(CrystalOptics.TRANSMISSION,.010,mask=lid),
         material(array(.96,.98,1.0,CrystalSpec.RIM_ALPHA.toDouble()),0.0,CrystalSpec.SHELL_ROUGHNESS.toDouble(),blend=true).apply {
             put("extensions",obj("KHR_materials_ior" to obj("ior" to 1.59)))
         },
@@ -221,7 +243,7 @@ private fun crystalGlb(format: SpatialMediaFormat): ByteBuffer {
         material(array(1.0,1.0,1.0,1.0),CrystalSpec.DISC_METALLIC.toDouble(),CrystalSpec.DISC_ROUGHNESS.toDouble(),disc).apply {
             put("extensions",obj("KHR_materials_clearcoat" to obj("clearcoatFactor" to .85,"clearcoatRoughnessFactor" to .09)))
         },
-        glass(.94,.012),
+        glass(.88,.012),
         material(array(.014,.018,.024,1.0),0.0,.26)
     )
     align();val bin=binary.toByteArray()

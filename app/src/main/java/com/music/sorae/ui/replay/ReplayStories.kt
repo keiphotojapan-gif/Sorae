@@ -1,5 +1,7 @@
 package com.music.sorae.ui.replay
 
+import com.music.sorae.ui.components.SORAE_WORDMARK
+import com.music.sorae.ui.components.soraeWordmarkStyle
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -421,9 +423,8 @@ private fun StoryChrome(
             )
             Spacer(Modifier.width(7.dp))
             Text(
-                text = "Sorae",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.W700,
+                text = SORAE_WORDMARK,
+                style = soraeWordmarkStyle(MaterialTheme.typography.titleMedium),
                 color = Color.White.copy(alpha = 0.9f),
             )
         }

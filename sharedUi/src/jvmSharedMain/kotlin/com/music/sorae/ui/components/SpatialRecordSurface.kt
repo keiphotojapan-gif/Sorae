@@ -7,6 +7,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -63,14 +66,15 @@ private fun path(points: List<Offset>) = Path().apply {
  * drawn with the existing camera/pose/extraction; no flat-image placeholder. */
 private fun ContentDrawScope.drawCrystalDisc(
     p: RecordProjection, progress: Float, grooves: CrystalGrooves, base: Color,
-    format: SpatialMediaFormat, drawFace: () -> Unit,
+    format: SpatialMediaFormat, spin:Float, drawFace: () -> Unit,
 ) {
     val w=size.width;val h=size.height
     val r=format.discRadius
     val canvas=drawContext.canvas
     canvas.save()
     try {
-        canvas.concat(Matrix(p.plane(RecordVec(format.discOffset(progress)-r,r,0f),
+        val disc=CrystalDiscPose(format,progress,spin)
+        canvas.concat(Matrix(disc.plane(p,RecordVec(-r,r,0f),
             RecordVec(2*r/w,0f,0f),RecordVec(0f,-2*r/h,0f))))
         val bounds=Rect(0f,0f,w,h)
         val circle=Path().apply { addOval(bounds) }
@@ -176,6 +180,7 @@ fun Modifier.recordSurface(
     extract: Boolean = true,
     format: SpatialMediaFormat = SpatialMediaFormat.VINYL,
     revealOnVisible: Boolean = true,
+    playing: Boolean = false,
 ): Modifier {
     if (!enabled) return this
     val pose=LocalRecordPose.current
@@ -184,8 +189,18 @@ fun Modifier.recordSurface(
     val reduceMotion by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     var visible by remember { mutableStateOf(false) }
     val isSelected by remember(selected,extract) { derivedStateOf { extract && selected() } }
-    val target=if(!extract || reduceMotion)0f else if(revealOnVisible)
-        CrystalOptics.extraction(visible,isSelected,false) else if(isSelected)1f else 0f
+    val managed=LocalCrystalFocusManaged.current
+    val target=if(!extract)0f else CrystalMotion.target(visible,isSelected,managed,playing,!revealOnVisible,reduceMotion)
+    val spin=remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(playing,visible,reduceMotion,extract) {
+        if(playing&&visible&&!reduceMotion&&extract) {
+            var last=0L
+            while(true)withFrameNanos { now ->
+                if(last!=0L)spin.floatValue=CrystalMotion.rotation(spin.floatValue,(now-last)/1e9f)
+                last=now
+            }
+        }
+    }
     val extraction=animateFloatAsState(target,
         spring(dampingRatio=CrystalOptics.DAMPING,stiffness=CrystalOptics.ENTER_STIFFNESS),
         label="crystal-hinge-opening")
@@ -193,7 +208,7 @@ fun Modifier.recordSurface(
     // Visibility is determined from clipped bounds, not lazy precomposition.
     // Only threshold transitions write state; scrolling does not update a
     // per-pixel Compose animation target.
-    val visibilityModifier=if(extract && revealOnVisible && !reduceMotion)
+    val visibilityModifier=if(extract && !reduceMotion)
         Modifier.onGloballyPositioned { coordinates ->
             if(coordinates.isAttached) {
                 val b=coordinates.boundsInWindow()
@@ -208,9 +223,15 @@ fun Modifier.recordSurface(
             onDrawWithContent { drawContent() }
         } else {
         val progress=extraction.value.coerceIn(0f,1f)
-        val projection=RecordProjection.fit(w,h,recordYaw(pose()),RecordSpec.PITCH,0f,format,hinged=extract)
+        val projection=RecordProjection.fit(w,h,recordYaw(pose()),RecordSpec.PITCH,0f,format,hinged=true)
         val rimPaths=crystalBandPaths(projection,mesh,format)
         val grooves=crystalGrooves(w,h)
+        val grain=Path().apply {
+            for(i in 0 until 420) {
+                val x=CrystalOptics.grain(i,17)*w;val y=CrystalOptics.grain(i,43)*h
+                addOval(Rect(x,y,x+.65f,y+.65f))
+            }
+        }
         val shadows=crystalShadowLayers(projection,format,0f,progress).map { patch -> path(patch.points.map { it.offset() }) to patch.alpha }
         // Real lid thickness: a second projected plane and edge strips share
         // the hinge transform. Draw behind the front optical detailing.
@@ -241,7 +262,8 @@ fun Modifier.recordSurface(
                 drawLine(Color(0xFF333943),Offset(pw*.025f,y),Offset(pw*.06f,y),max(.7f,pw*.002f))
             }
         }
-        drawCrystalDisc(projection,0f,grooves,edge,format) { drawContent() }
+        val floating=CrystalMotion.flight(progress)>.24f
+        if(!floating)drawCrystalDisc(projection,progress,grooves,edge,format,spin.floatValue) { drawContent() }
         rimPaths.forEach { (path,color) -> drawPath(path,color) }
         lidEdges.forEach { (outline,color) -> drawPath(outline,color) }
         crystalPlane(projection,format,format.depth/2f,joint) { outline,pw,ph ->
@@ -249,6 +271,20 @@ fun Modifier.recordSurface(
             // the printed disc with a white rectangle or a broad grey bevel.
             drawPath(outline,Color.White.copy(alpha=CrystalSpec.SHELL_ALPHA))
             val unit=min(pw,ph)
+            // Layered studio reflection on a slightly diffuse clear coat.
+            // The specular response follows the lid normal, rather than a
+            // white opaque overlay fixed to the screen.
+            val normal=projection.rotate(joint.direction(RecordVec(0f,0f,1f)))
+            val grazing=(1f-kotlin.math.abs(normal.z)).coerceIn(0f,1f).pow(2)
+            val highlight=(.08f+grazing*.23f).coerceIn(0f,.36f)
+            drawRect(Brush.linearGradient(
+                0f to Color.White.copy(alpha=highlight*.25f),
+                .18f to Color.Transparent,.38f to Color.White.copy(alpha=highlight),
+                .43f to Color.White.copy(alpha=highlight*.35f),
+                .48f to Color.Transparent,.79f to Color.Transparent,
+                1f to Color(0xFFB7CDE1).copy(alpha=highlight*.65f),
+                start=Offset(0f,0f),end=Offset(pw,ph*.84f)))
+            drawPath(grain,Color.White.copy(alpha=CrystalOptics.COATING_GRAIN))
             for(rail in CrystalOptics.rails) {
                 drawRoundRect(Color(rail.argb),
                     topLeft=Offset(pw*rail.x,ph*rail.y),
@@ -264,6 +300,7 @@ fun Modifier.recordSurface(
             val shade=.12f*kotlin.math.abs(distance()).coerceIn(0f,1f)
             if(shade>0f)drawPath(outline,Color.Black.copy(alpha=shade))
         }
+        if(floating)drawCrystalDisc(projection,progress,grooves,edge,format,spin.floatValue) { drawContent() }
         }
         }
     }

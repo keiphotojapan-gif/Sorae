@@ -152,7 +152,7 @@ private fun layoutCard(
     // two of these cards still read as one family. Nothing else goes above
     // the passage: the picture is the verse, not a caption for it.
     if (showLogo) {
-        val brand = type.heading(46f, 0xE6FFFFFF.toInt()).apply {
+        val brand = type.brand(46f, 0xE6FFFFFF.toInt()).apply {
             textAlign = Paint.Align.RIGHT
         }
         canvas.drawText(BRAND, CARD_W - CARD_MARGIN, HEADER_BASELINE, brand)
@@ -252,7 +252,7 @@ private fun layoutStory(
     canvas.drawText(ellipsised(card.song.artist, artist, room), textX, baseline, artist)
     if (showLogo) {
         baseline += lineH
-        val brand = type.body(30f, 0x99FFFFFF.toInt(), bold = true)
+        val brand = type.brand(30f, 0x99FFFFFF.toInt())
         val mark = runCatching { ResourcesCompat.getDrawable(context.resources, R.drawable.ic_logo, null) }.getOrNull()
         var brandX = textX
         if (mark != null) {
@@ -1045,7 +1045,7 @@ private const val CARD_MARGIN = 72f
 private const val CARD_CONTENT_W = CARD_W - CARD_MARGIN * 2
 
 private const val LOGO_GAP = 20f
-private const val BRAND = "Sorae"
+private const val BRAND = "sorae"
 
 /** Baseline of the mark at the top right, and just under it where the gap starts. */
 private const val HEADER_BASELINE = 132f

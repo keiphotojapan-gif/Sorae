@@ -1,5 +1,6 @@
 package com.music.sorae.ui.screens
 
+import com.music.sorae.ui.components.LocalCrystalFocusManaged
 import com.music.sorae.ui.components.LocalRecordPose
 import com.music.sorae.ui.components.LocalRecordSelected
 import com.music.sorae.ui.components.LocalRecordDistance
@@ -372,6 +373,7 @@ fun <T> CenteredArtworkRow(
                 itemsIndexed(entries, key = { index, _ -> itemKeys[index] }) { index, item ->
                     CompositionLocalProvider(
                         LocalCenteredArtworkFlow provides true,
+                        LocalCrystalFocusManaged provides true,
                         LocalRecordPose provides { if (reducedMotion) 0f else recordFlowPose(state,index,rtl) },
                         LocalRecordSelected provides { !reducedMotion && !state.isScrollInProgress && centeredFlowIndex(state.layoutInfo) == index },
                         LocalRecordDistance provides { recordFlowPose(state,index,rtl) },

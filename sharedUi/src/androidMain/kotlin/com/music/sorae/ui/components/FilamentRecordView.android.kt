@@ -399,7 +399,10 @@ internal class FilamentRecordRenderer(
         val tm = engine.transformManager
         tm.setTransform(tm.getInstance(current.root),transform)
         Matrix.setIdentityM(diskTransform,0)
-        // Disc remains seated on the hub.
+        val disc=CrystalDiscPose(format,extraction)
+        Matrix.translateM(diskTransform,0,disc.center.x,disc.center.y,disc.center.z)
+        Matrix.rotateM(diskTransform,0,disc.tiltY,0f,1f,0f)
+        Matrix.rotateM(diskTransform,0,disc.tiltX,1f,0f,0f)
         tm.setTransform(tm.getInstance(diskEntity),diskTransform)
         val joint=CrystalHinge(format,extraction)
         Matrix.setIdentityM(lidTransform,0)

@@ -25,6 +25,7 @@ import com.music.sorae.data.stats.ArtistFacts
 import com.music.sorae.ui.components.BrowseTarget
 import com.music.sorae.ui.components.SpatialMediaFormat
 import com.music.sorae.ui.components.SpatialStoryArtwork
+import com.music.sorae.ui.components.ArtistStoryArtwork
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -146,7 +147,8 @@ private fun artistGenre(context: Context,name: String,id: String?): String? {
 /** Fixed safe-area design; PNG and MP4 share the same composition. */
 internal class SpatialStoryScene(context: Context, target: StoryTarget, assets: StoryAssets, background: StoryBackground, lyrics: String) {
     private val backdrop=Bitmap.createBitmap(SONG_POSTER_WIDTH,SONG_POSTER_HEIGHT,Bitmap.Config.ARGB_8888)
-    private val artwork=SpatialStoryArtwork(assets.artwork,target.format,0xFF626975.toInt())
+    private val artwork=if(target.kind!=StoryKind.ARTIST)SpatialStoryArtwork(assets.artwork,target.format,0xFF626975.toInt())else null
+    private val artistArtwork=if(target.kind==StoryKind.ARTIST)ArtistStoryArtwork(assets.artwork,target.title,target.subtitle)else null
     private val area=RectF(94f,362f,986f,1150f)
     init {
         val canvas=Canvas(backdrop)
@@ -173,11 +175,11 @@ internal class SpatialStoryScene(context: Context, target: StoryTarget, assets: 
         }
         val fonts=Fonts(context)
         // Center the real Sorae wordmark and existing vector mark as a unit.
-        val brand=fonts.heading(92f,ink)
-        val bw=brand.measureText("Sorae")
+        val brand=fonts.brand(92f,ink)
+        val bw=brand.measureText("sorae")
         val markW=112f;val markH=markW*44f/66f
         val x=(1080f-bw-26f-markW)/2f
-        canvas.drawText("Sorae",x,302f,brand)
+        canvas.drawText("sorae",x,302f,brand)
         ResourcesCompat.getDrawable(context.resources,R.drawable.ic_logo,null)?.mutate()?.apply {
             setTint(ink);setBounds((x+bw+26f).toInt(),(303-markH).toInt(),(x+bw+26f+markW).toInt(),303);draw(canvas)
         }
@@ -200,7 +202,8 @@ internal class SpatialStoryScene(context: Context, target: StoryTarget, assets: 
         c.scale(target.width/1080f,target.height/1920f)
         c.drawBitmap(backdrop,0f,0f,null)
         val pose=storyPose(phase)
-        artwork.draw(c,area,pose.yaw,pose.extraction)
+        artwork?.draw(c,area,pose.yaw,pose.extraction)
+        artistArtwork?.draw(c,area,pose.yaw,pose.extraction)
     }
     fun still(): Bitmap = Bitmap.createBitmap(SONG_POSTER_WIDTH,SONG_POSTER_HEIGHT,Bitmap.Config.ARGB_8888).also { render(it) }
 }

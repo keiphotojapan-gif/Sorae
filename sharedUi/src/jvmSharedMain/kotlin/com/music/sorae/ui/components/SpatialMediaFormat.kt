@@ -14,9 +14,9 @@ enum class SpatialMediaFormat(val width: Float,val depth: Float,val discRadius: 
 /** One material/geometry contract for native and projected exports. */
 internal object CrystalSpec {
     const val MAX_TEXTURE = 2048
-    const val SHELL_ROUGHNESS = .065f
-    const val SHELL_ALPHA = .028f
-    const val RIM_ALPHA = .17f
+    const val SHELL_ROUGHNESS = .115f
+    const val SHELL_ALPHA = .036f
+    const val RIM_ALPHA = .24f
     const val TRAY_INSET = .035f
     const val TRAY_COLOR = 0xFF080A0D.toInt()
     const val DISC_METALLIC = .22f

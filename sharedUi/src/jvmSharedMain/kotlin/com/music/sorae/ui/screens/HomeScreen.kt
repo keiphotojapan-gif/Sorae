@@ -1,5 +1,7 @@
 package com.music.sorae.ui.screens
 
+import com.music.sorae.ui.components.SORAE_WORDMARK
+import com.music.sorae.ui.components.soraeWordmarkStyle
 import com.music.sorae.ui.components.SpatialRecordArtwork
 import com.music.sorae.ui.components.SpatialMediaFormat
 import com.music.sorae.ui.components.recordSurface
@@ -860,7 +862,7 @@ private fun HomeTitle(
             Box(Modifier.weight(1f)) {
                 Box(Modifier.wrapContentSize(Alignment.CenterStart)) {
                     Text(
-                        text = "Sorae", style = primaryTabTitleStyle(),
+                        text = SORAE_WORDMARK, style = soraeWordmarkStyle(primaryTabTitleStyle()),
                         color = scheme.onBackground,
                         modifier = Modifier.padding(end = if (onSantaCapTap != null) 16.dp else 0.dp, top = if (onSantaCapTap != null) 5.dp else 0.dp)
                             .semantics { heading() },
@@ -1322,11 +1324,10 @@ fun VideoShelfCard(
                 // Use the actual video thumbnail as the sleeve artwork.
                 model = item.thumbnailUrl,
                 contentDescription = null, title = item.title, artist = item.subtitle, enabled = true,
-                format = SpatialMediaFormat.DVD,
+                format = SpatialMediaFormat.DVD, playing = isCurrent && isPlaying,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
-            if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
         }
         if (!flow) {
         Spacer(Modifier.height(10.dp))
@@ -1384,8 +1385,7 @@ internal fun NewShelfCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .then(if (flow) Modifier.recordSurface(extract = false)
-                    else Modifier.contentGlassPanel(RoundedCornerShape(12.dp), MaterialTheme.colorScheme.surfaceVariant)),
+                .recordSurface(extract = false, format = SpatialMediaFormat.CD),
             contentAlignment = Alignment.Center,
         ) {
             if (logo != null) {
@@ -1542,11 +1542,12 @@ internal fun ShelfCard(
                     SpatialRecordArtwork(
                         model = item.thumbnailUrl.artworkAt(if (featured) com.music.sorae.data.model.HEADER_ART_PX else CARD_ART_PX),
                         contentDescription = null, title = item.title, artist = item.subtitle,
-                        enabled = true,
+                        enabled = true, playing = isCurrent && isPlaying,
+                        artistCard = item.browseId?.startsWith("UC") == true,
                         format = when {
                             item.isVideo -> SpatialMediaFormat.DVD
                             item.browseId?.startsWith("UC") == true -> SpatialMediaFormat.DVD
-                            item.browseId?.startsWith("VL") == true || item.browseId?.startsWith("local:playlist:") == true -> SpatialMediaFormat.CD
+                            item.browseId?.startsWith("VL") == true || item.browseId?.startsWith("PL") == true || item.browseId?.startsWith("local:playlist:") == true -> SpatialMediaFormat.CD
                             else -> SpatialMediaFormat.VINYL
                         },
                         contentScale = androidx.compose.ui.layout.ContentScale.Crop,
@@ -1556,9 +1557,6 @@ internal fun ShelfCard(
                     overlay = {
                         if (flow && isPinned) Icon(SoraeIcons.Pin, contentDescription = stringResource(Res.string.pinned),
                             modifier = Modifier.align(Alignment.TopStart).padding(12.dp).size(18.dp), tint = Color.White)
-                        if (isCurrent && isPlaying) Box(
-                            Modifier.align(Alignment.Center).artworkOverlayGlass(CircleShape).padding(10.dp),
-                        ) { SearchPlayingBars() }
                     },
                 )
             }

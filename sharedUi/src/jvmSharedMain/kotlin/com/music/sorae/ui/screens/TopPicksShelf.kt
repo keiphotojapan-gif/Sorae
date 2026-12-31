@@ -5,6 +5,8 @@ import com.music.sorae.ui.components.SpatialRecordArtwork
 import com.music.sorae.ui.components.SpatialMediaFormat
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
+import com.music.sorae.ui.components.LocalCrystalFocusManaged
+import com.music.sorae.ui.components.ArtistBusinessCard
 import com.music.sorae.ui.components.LocalRecordPose
 import com.music.sorae.ui.components.LocalRecordSelected
 import com.music.sorae.ui.components.LocalRecordDistance
@@ -241,6 +243,7 @@ internal fun TopPicksShelf(
                 ) {
                     itemsIndexed(picks, key = { index, _ -> pickKeys[index] }) { index, pick ->
                         CompositionLocalProvider(
+                            LocalCrystalFocusManaged provides immersive,
                             LocalRecordPose provides { if (editorial?.reducedMotion == true) 0f else recordFlowPose(rowState, index, rtl) },
                             LocalRecordDistance provides { if (immersive) recordFlowPose(rowState,index,rtl) else 0f },
                             LocalRecordSelected provides { immersive && editorial?.reducedMotion != true && !rowState.isScrollInProgress && centeredFlowIndex(rowState.layoutInfo) == index },
@@ -398,7 +401,7 @@ private fun TopPickCard(
     GlassArtworkFrame(
         modifier = modifier
             .then(if (immersive) Modifier.semantics { contentDescription = text.title }
-                .recordSurface(enabled = !releaseSleeve, edge = edge,
+                .recordSurface(enabled = !releaseSleeve && pick.kind != TopPickKind.FEATURED_ARTIST, edge = edge,
                     format = if (pick.kind == TopPickKind.FEATURED_ARTIST) SpatialMediaFormat.DVD else SpatialMediaFormat.VINYL)
                 else Modifier.aspectRatio(TOP_PICK_RATIO).clip(TopPickShape).thumbnailBorder(TopPickShape)
                     .contentGlassRim(TopPickShape).background(MaterialTheme.colorScheme.surfaceVariant))
@@ -437,6 +440,14 @@ private fun TopPickCard(
                 )
             }
             TopPickKind.FEATURED_ARTIST -> {
+                if (immersive) {
+                    val disableArtistVideo by PlayerPlatform.host.settings.disableArtistVideo.collectAsStateWithLifecycle()
+                    ArtistBusinessCard(
+                        model = pick.images.firstOrNull().croppedAt(HEADER_ART_PX).whenArtworkReady(),
+                        title = pick.title, subtitle = pick.subtitle, modifier = Modifier.fillMaxSize(),
+                        frontOverlay = if (disableArtistVideo) null else ({ CardMotion(pick.artistMotion(), Modifier.fillMaxSize()) }),
+                    )
+                } else {
                 AsyncImage(
                     model = pick.images.firstOrNull().croppedAt(if (immersive) HEADER_ART_PX else HEADER_ART_PX * 3 / 4, HEADER_ART_PX).whenArtworkReady(),
                     contentDescription = null,
@@ -458,6 +469,7 @@ private fun TopPickCard(
                             ),
                         ),
                 )
+                }
             }
         }
         },

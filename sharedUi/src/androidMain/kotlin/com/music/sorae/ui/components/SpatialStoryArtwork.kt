@@ -56,7 +56,8 @@ class SpatialStoryArtwork(private val artwork: Bitmap?, private val format: Spat
                 canvas.drawPath(path(patch.points),paint)
             }
             casePlane(canvas,p,-format.depth/2f,false)
-            disc(canvas,p,0f)
+            val floating=CrystalMotion.flight(extraction)>.24f
+            if(!floating)disc(canvas,p,extraction)
             // Same connected mesh and depth order as the Compose renderer.
             val positions=mesh.vertices.map { p.point(RecordVec(it.x*format.width,it.y,it.z-CrystalHinge.LID_THICKNESS/2f)) }
             val depths=mesh.vertices.map { p.rotate(RecordVec(it.x*format.width,it.y,it.z-CrystalHinge.LID_THICKNESS/2f)).z }
@@ -87,6 +88,7 @@ class SpatialStoryArtwork(private val artwork: Bitmap?, private val format: Spat
                 canvas.drawPath(path(points),paint)
             }
             casePlane(canvas,p,format.depth/2f,true,joint)
+            if(floating)disc(canvas,p,extraction)
         } finally { canvas.restore() }
     }
 
@@ -110,6 +112,16 @@ class SpatialStoryArtwork(private val artwork: Bitmap?, private val format: Spat
             paint.color=if(lid)Color.argb((255*CrystalSpec.SHELL_ALPHA).toInt(),255,255,255) else CrystalSpec.TRAY_COLOR
             canvas.drawPath(outline,paint)
             if(lid) {
+                val normal=p.rotate(joint?.direction(RecordVec(0f,0f,1f)) ?: RecordVec(0f,0f,1f))
+                val g=(1f-kotlin.math.abs(normal.z)).coerceIn(0f,1f)
+                val bright=(255*(.08f+g*g*.23f)).toInt()
+                paint.shader=LinearGradient(0f,0f,fw,fh*.84f,intArrayOf(
+                    Color.argb(bright/4,255,255,255),Color.TRANSPARENT,Color.argb(bright,255,255,255),
+                    Color.argb(bright/3,255,255,255),Color.TRANSPARENT,Color.TRANSPARENT,
+                    Color.argb(bright/2,183,205,225)),floatArrayOf(0f,.18f,.38f,.43f,.48f,.79f,1f),Shader.TileMode.CLAMP)
+                canvas.drawRect(0f,0f,fw,fh,paint);paint.shader=null
+                paint.color=Color.argb((255*CrystalOptics.COATING_GRAIN).toInt(),255,255,255)
+                for(i in 0 until 420)canvas.drawCircle(CrystalOptics.grain(i,17)*fw,CrystalOptics.grain(i,43)*fh,.7f,paint)
                 drawCrystalOptics(canvas,fw,fh,paint)
                 paint.style=Paint.Style.STROKE
                 paint.strokeWidth=minOf(fw,fh)*.0028f
@@ -131,8 +143,9 @@ class SpatialStoryArtwork(private val artwork: Bitmap?, private val format: Spat
         val radius=format.discRadius
         canvas.save()
         try {
-            canvas.concat(plane(p,RecordVec(format.discOffset(extraction)-radius,radius,0f),
-                RecordVec(2*radius/1000f,0f,0f),RecordVec(0f,-2*radius/1000f,0f)))
+            val motion=CrystalDiscPose(format,extraction)
+            canvas.concat(plane(p,motion.point(RecordVec(-radius,radius,0f)),
+                motion.direction(RecordVec(2*radius/1000f,0f,0f)),motion.direction(RecordVec(0f,-2*radius/1000f,0f))))
             paint.style=Paint.Style.FILL
             paint.color=base
             val art=artwork
