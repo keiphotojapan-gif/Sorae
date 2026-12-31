@@ -209,12 +209,9 @@ fun Modifier.recordSurface(
         val projection=RecordProjection.fit(w,h,recordYaw(pose()),RecordSpec.PITCH,progress,format)
         val rimPaths=crystalBandPaths(projection,mesh,format)
         val grooves=crystalGrooves(w,h)
+        val shadows=crystalShadowLayers(projection,format,progress).map { patch -> path(patch.points.map { it.offset() }) to patch.alpha }
         onDrawWithContent {
-        val floor=projection.point(RecordVec(0f,-.5f,0f)).y.coerceIn(h*.55f,h*.92f)
-        val sw=projection.scale*format.width
-        drawOval(Brush.radialGradient(listOf(Color.Black.copy(alpha=.35f),Color.Transparent),
-            center=Offset(projection.centerX,floor),radius=max(1f,sw*.56f)),
-            topLeft=Offset(projection.centerX-sw*.58f,floor-h*.05f),size=Size(sw*1.16f,h*.125f))
+        shadows.forEach { (outline,alpha) -> drawPath(outline,Color.Black.copy(alpha=alpha)) }
         // Black tray is the rear plane, not the front face.
         crystalPlane(projection,format,-format.depth/2f) { outline,pw,ph ->
             drawPath(outline,Color(CrystalSpec.TRAY_COLOR))

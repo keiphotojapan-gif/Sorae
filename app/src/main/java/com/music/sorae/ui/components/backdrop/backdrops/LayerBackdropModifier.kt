@@ -1,5 +1,6 @@
 /*
- * Vendored from Kyant0/backdrop v2.0.0 (io.github.kyant0:backdrop)
+ * AndroidLiquidGlass (Backdrop) 2.0.2 Android compatibility port
+ * Upstream source: 28df770f7a7b4e5aec58b3a27e4e242c72739625
  * https://github.com/Kyant0/backdrop — Copyright 2025 Kyant0, Apache License 2.0
  *
  * Vendored so the library ships as source with this app (binary AARs compiled

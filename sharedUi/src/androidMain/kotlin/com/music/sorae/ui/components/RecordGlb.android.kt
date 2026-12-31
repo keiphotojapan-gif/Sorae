@@ -109,12 +109,24 @@ private fun lidTexture(format: SpatialMediaFormat): ByteArray {
         // format and leaves the central sheet nearly clear.
         canvas.drawColor(Color.argb((255*CrystalSpec.SHELL_ALPHA).toInt(),255,255,255))
         drawCrystalOptics(canvas,w.toFloat(),h.toFloat(),paint)
+        // glTF transmission texture uses linear red; molded seam marks
+        // attenuate transmission, while the broad lid stays nearly clear.
+        val row=IntArray(w)
+        for(y in 0 until h) {
+            bitmap.getPixels(row,0,w,0,y,w,1)
+            for(x in row.indices) {
+                val value=(255-Color.alpha(row[x])*.28f).toInt().coerceIn(0,255)
+                row[x]=Color.rgb(value,value,value)
+            }
+            bitmap.setPixels(row,0,w,0,y,w,1)
+        }
         return png(bitmap)
     } finally { bitmap.recycle() }
 }
 
 private fun crystalGlb(format: SpatialMediaFormat): ByteBuffer {
-    val mesh=recordMesh(10,format.depth)+recordDiscMesh(96,format)
+    val core=recordMesh(16,format.depth)+recordDiscMesh(128,format)
+    val parts=core.mapIndexed { i,p -> CrystalPart(listOf("CrystalLid","CrystalRim","BlackTray","VinylDisc")[i],i,p) }+crystalDetailMeshes(format)
     val binary=ByteArrayOutputStream()
     val views=JSONArray();val accessors=JSONArray()
     fun align(){while(binary.size()%4!=0)binary.write(0)}
@@ -136,12 +148,14 @@ private fun crystalGlb(format: SpatialMediaFormat): ByteBuffer {
         return accessors.length().also{accessors.put(a)}
     }
     val meshes=JSONArray();val nodes=JSONArray()
-    mesh.forEachIndexed {index,primitive->
+    parts.forEachIndexed {index,part->
+        val primitive=part.primitive
+        val widthScale=if(index in 0..2)format.width else 1f
         val p=FloatArray(primitive.vertices.size*3);val n=FloatArray(p.size);val uv=FloatArray(primitive.vertices.size*2)
         primitive.vertices.forEachIndexed {i,v->
-            p[i*3]=v.x*(if(index==3)1f else format.width);p[i*3+1]=v.y;p[i*3+2]=v.z
+            p[i*3]=v.x*widthScale;p[i*3+1]=v.y;p[i*3+2]=v.z
             // Inverse transpose for the DVD's nonuniform X scale.
-            val nx=v.nx/(if(index==3)1f else format.width)
+            val nx=v.nx/widthScale
             val norm=kotlin.math.sqrt(nx*nx+v.ny*v.ny+v.nz*v.nz).coerceAtLeast(.0001f)
             n[i*3]=nx/norm;n[i*3+1]=v.ny/norm;n[i*3+2]=v.nz/norm
             uv[i*2]=v.u;uv[i*2+1]=v.v
@@ -151,8 +165,8 @@ private fun crystalGlb(format: SpatialMediaFormat): ByteBuffer {
         val position=floats(p,3,"VEC3",true);val normal=floats(n,3,"VEC3");val texcoord=floats(uv,2,"VEC2")
         val ix=accessors.length()
         accessors.put(obj("bufferView" to buffer(bytes.array(),34963),"componentType" to 5123,"count" to primitive.indices.size,"type" to "SCALAR"))
-        meshes.put(obj("primitives" to array(obj("attributes" to obj("POSITION" to position,"NORMAL" to normal,"TEXCOORD_0" to texcoord),"indices" to ix,"material" to index))))
-        nodes.put(obj("mesh" to index,"name" to listOf("CrystalLid","CrystalRim","BlackTray","VinylDisc")[index]))
+        meshes.put(obj("primitives" to array(obj("attributes" to obj("POSITION" to position,"NORMAL" to normal,"TEXCOORD_0" to texcoord),"indices" to ix,"material" to part.material))))
+        nodes.put(obj("mesh" to index,"name" to part.name))
     }
     val images=JSONArray();val textures=JSONArray()
     fun image(bytes:ByteArray):Int{
@@ -168,15 +182,35 @@ private fun crystalGlb(format: SpatialMediaFormat): ByteBuffer {
         if(blend)m.put("alphaMode","BLEND")
         return m
     }
+    // Transmission is not alpha blending. The thin lid uses scene-space
+    // refraction; the closed molded pieces additionally specify volume.
+    // Ubershader cannot combine transmission/IOR and clearcoat in one
+    // material, so clearcoat is used only for the opaque printed disc.
+    fun glass(transmission:Double,thickness:Double=0.0,mask:Int?=null):JSONObject {
+        val tr=obj("transmissionFactor" to transmission)
+        if(mask!=null)tr.put("transmissionTexture",obj("index" to mask))
+        val ext=obj("KHR_materials_transmission" to tr,"KHR_materials_ior" to obj("ior" to 1.59))
+        if(thickness>0.0)ext.put("KHR_materials_volume",obj("thicknessFactor" to thickness,
+            "attenuationDistance" to 2.0,"attenuationColor" to array(.97,.99,1.0)))
+        return material(array(1.0,1.0,1.0,1.0),0.0,CrystalSpec.SHELL_ROUGHNESS.toDouble()).apply {
+            put("extensions",ext)
+        }
+    }
     val materials=array(
-        material(array(1.0,1.0,1.0,1.0),0.0,CrystalSpec.SHELL_ROUGHNESS.toDouble(),lid,true),
-        material(array(.96,.98,1.0,CrystalSpec.RIM_ALPHA.toDouble()),0.0,CrystalSpec.SHELL_ROUGHNESS.toDouble(),blend=true),
+        glass(.98,mask=lid),
+        material(array(.96,.98,1.0,CrystalSpec.RIM_ALPHA.toDouble()),0.0,CrystalSpec.SHELL_ROUGHNESS.toDouble(),blend=true).apply {
+            put("extensions",obj("KHR_materials_ior" to obj("ior" to 1.59)))
+        },
         material(array(.024,.029,.038,1.0),0.0,.30,doubleSided=true),
-        material(array(1.0,1.0,1.0,1.0),CrystalSpec.DISC_METALLIC.toDouble(),CrystalSpec.DISC_ROUGHNESS.toDouble(),disc)
+        material(array(1.0,1.0,1.0,1.0),CrystalSpec.DISC_METALLIC.toDouble(),CrystalSpec.DISC_ROUGHNESS.toDouble(),disc).apply {
+            put("extensions",obj("KHR_materials_clearcoat" to obj("clearcoatFactor" to .85,"clearcoatRoughnessFactor" to .09)))
+        },
+        glass(.94,.012),
+        material(array(.014,.018,.024,1.0),0.0,.26)
     )
     align();val bin=binary.toByteArray()
     val document=obj("asset" to obj("version" to "2.0"),"scene" to 0,
-        "scenes" to array(obj("nodes" to array(0,1,2,3))),"nodes" to nodes,"meshes" to meshes,
+        "extensionsUsed" to array("KHR_materials_ior","KHR_materials_transmission","KHR_materials_volume","KHR_materials_clearcoat"),"scenes" to array(obj("nodes" to JSONArray().apply{parts.indices.forEach{put(it)}})),"nodes" to nodes,"meshes" to meshes,
         "buffers" to array(obj("byteLength" to bin.size)),"bufferViews" to views,"accessors" to accessors,
         "images" to images,"textures" to textures,"materials" to materials,
         "samplers" to array(obj("magFilter" to 9729,"minFilter" to 9987,"wrapS" to 33071,"wrapT" to 33071)))

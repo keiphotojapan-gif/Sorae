@@ -71,4 +71,39 @@ class CrystalSpecTest {
         assertTrue(CrystalOptics.rails.all { it.x>=0f && it.y>=0f && it.right<=1f && it.bottom<=1f && it.stroke<=.004f })
         assertTrue((CrystalOptics.seams+CrystalOptics.glints).all { it.x in 0f..1f && it.right in 0f..1f && it.y in 0f..1f && it.bottom in 0f..1f })
     }
+
+    @Test fun physicalMoldingsHaveVolumeAndValidNormals() {
+        for(format in SpatialMediaFormat.entries) {
+            val parts=crystalDetailMeshes(format)
+            assertEquals(listOf("ClearMoldings","TrayMoldings"),parts.map {it.name})
+            assertEquals(listOf(CLEAR_MOLDING_MATERIAL,DARK_MOLDING_MATERIAL),parts.map {it.material})
+            for(part in parts) {
+                val mesh=part.primitive
+                assertTrue(mesh.vertices.size in 100..65535)
+                assertTrue(mesh.indices.size%3==0 && mesh.indices.all { it in mesh.vertices.indices })
+                assertTrue(mesh.vertices.maxOf{it.z}-mesh.vertices.minOf{it.z}>.005f)
+                for(v in mesh.vertices) {
+                    assertTrue(kotlin.math.abs(v.x)<=format.width/2f+.0001f)
+                    assertTrue(kotlin.math.abs(v.y)<=.5001f)
+                    assertTrue(kotlin.math.abs(v.z)<=format.depth/2f+.0001f)
+                    assertEquals(1f,v.nx*v.nx+v.ny*v.ny+v.nz*v.nz,.0002f)
+                }
+            }
+        }
+    }
+    @Test fun shadowFollowsPoseAndDiscInsteadOfFixedEllipse() {
+        for(format in SpatialMediaFormat.entries) {
+            val a=RecordProjection.fit(800f,800f,24f,-18f,0f,format)
+            val b=RecordProjection.fit(800f,800f,32f,-18f,1f,format)
+            val before=crystalShadowLayers(a,format,0f)
+            val after=crystalShadowLayers(b,format,1f)
+            assertTrue(before.size>=16 && after.size>=16)
+            assertNotEquals(before,after)
+            for(patch in before+after) {
+                assertTrue(patch.alpha>0f && patch.alpha<.1f)
+                assertTrue(patch.points.size>=3)
+                assertTrue(patch.points.all{it.x.isFinite()&&it.y.isFinite()})
+            }
+        }
+    }
 }

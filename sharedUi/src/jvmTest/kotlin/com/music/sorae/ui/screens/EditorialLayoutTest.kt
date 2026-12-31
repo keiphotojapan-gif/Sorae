@@ -159,7 +159,7 @@ class EditorialLayoutTest {
     @Test fun nativeRecordMeshHasCorrectDimensionsAndJoinedBevels() {
         val mesh = recordMesh()
         val vertices = mesh.flatMap { it.vertices }
-        assertEquals(.18f, vertices.maxOf { it.z } - vertices.minOf { it.z }, .00001f)
+        assertEquals(RecordSpec.DEPTH, vertices.maxOf { it.z } - vertices.minOf { it.z }, .00001f)
         assertEquals(1f, vertices.maxOf { it.x } - vertices.minOf { it.x }, .00001f)
         assertEquals(1f, vertices.maxOf { it.y } - vertices.minOf { it.y }, .00001f)
         mesh.forEach { p ->

@@ -50,11 +50,11 @@ class SpatialStoryArtwork(private val artwork: Bitmap?, private val format: Spat
         canvas.save()
         try {
             canvas.translate(bounds.left,bounds.top)
-            val floor=p.point(RecordVec(0f,-.5f,0f)).y.coerceIn(h*.55f,h*.92f)
-            val sw=p.scale*format.width
-            paint.shader=RadialGradient(p.centerX,floor,max(1f,sw*.55f),intArrayOf(0x70000000,0x00000000),null,Shader.TileMode.CLAMP)
-            canvas.drawOval(RectF(p.centerX-sw*.58f,floor-h*.05f,p.centerX+sw*.58f,floor+h*.075f),paint)
             paint.shader=null
+            for(patch in crystalShadowLayers(p,format,extraction)) {
+                paint.color=Color.argb((255*patch.alpha).toInt().coerceIn(0,255),0,0,0)
+                canvas.drawPath(path(patch.points),paint)
+            }
             casePlane(canvas,p,-format.depth/2f,false)
             disc(canvas,p,extraction)
             // Same connected mesh and depth order as the Compose renderer.

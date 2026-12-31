@@ -536,7 +536,8 @@ private fun ReleaseArt(url: String?, modifier: Modifier, motion: CardMotionSourc
             contentDescription = null, contentScale = ContentScale.Crop,
             title = title, artist = artist, enabled = true,
             modifier = modifier,
-            frontOverlay = if (motion == null) null else ({ CardMotion(motion, Modifier.fillMaxSize(), bottomFade = 0f) }),
+            nativeAllowed = covered <= .001f,
+            frontOverlay = if (motion == null) null else ({ CardMotion(motion, Modifier.fillMaxSize(), bottomFade = 0f, onCover = { covered = it }) }),
         )
         return
     }
@@ -667,6 +668,11 @@ private fun CardMotion(
                 mounted = false
             }
         }
+    }
+    val reportCover by rememberUpdatedState(onCover)
+    DisposableEffect(mounted, canvas) {
+        if (!mounted) reportCover(0f)
+        onDispose { reportCover(0f) }
     }
     if (!mounted) return
     // Only paused for a scroll or for Now Playing passing over: neither is worth

@@ -28,8 +28,10 @@ internal class RecordProjection(
         val z = sp*v.y+cp*v.z
         return RecordVec(cy*v.x+sy*z,y,-sy*v.x+cy*z)
     }
-    fun point(v: RecordVec): RecordScreenPoint {
-        val r = rotate(v)
+    fun point(v: RecordVec): RecordScreenPoint = projectRotated(rotate(v))
+
+    /** Project a world-space point that is already rotated, e.g. the floor. */
+    fun projectRotated(r: RecordVec): RecordScreenPoint {
         val d = 1f-r.z/camera
         return RecordScreenPoint(centerX+scale*r.x/d,centerY-scale*r.y/d)
     }

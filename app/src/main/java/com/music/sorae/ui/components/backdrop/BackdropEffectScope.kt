@@ -1,5 +1,6 @@
 /*
- * Vendored from Kyant0/backdrop v2.0.0 (io.github.kyant0:backdrop)
+ * AndroidLiquidGlass (Backdrop) 2.0.2 Android compatibility port
+ * Upstream source: 28df770f7a7b4e5aec58b3a27e4e242c72739625
  * https://github.com/Kyant0/backdrop — Copyright 2025 Kyant0, Apache License 2.0
  *
  * Vendored so the library ships as source with this app (binary AARs compiled
@@ -48,7 +49,7 @@ internal abstract class BackdropEffectScopeImpl : BackdropEffectScope, RuntimeSh
     // on when the backdrop layer is recorded at a reduced resolution, so shader
     // geometry (e.g. the lens size uniform) matches the layer's pixel grid.
     fun update(scope: DrawScope, contentScale: Float = 1f): Boolean {
-        val newDensity = scope.density
+        val newDensity = scope.density * contentScale
         val newFontScale = scope.fontScale
         val newSize = if (contentScale != 1f) scope.size * contentScale else scope.size
         val newLayoutDirection = scope.layoutDirection

@@ -33,6 +33,7 @@ fun SpatialRecordArtwork(
     format: SpatialMediaFormat = SpatialMediaFormat.VINYL,
     frontOverlay: (@Composable BoxScope.() -> Unit)? = null,
     nativeHero: Boolean = false,
+    nativeAllowed: Boolean = frontOverlay == null,
 ) {
     if (!enabled) {
         AsyncImage(model=model,contentDescription=contentDescription,modifier=modifier,
@@ -43,31 +44,31 @@ fun SpatialRecordArtwork(
     // Keep the caller's data, headers, cache keys and retry policy. Do not
     // force a 2048px decode for every visible thumbnail; Coil resolves size
     // from the actual layout. Disable image crossfade inside the solid sleeve.
-    val request=remember(model,context,nativeHero) {
+    val request=remember(model,context) {
         val builder=if (model is ImageRequest) model.newBuilder() else ImageRequest.Builder(context).data(model)
-        // Preserve the caller's decode policy. Only the native hero needs CPU pixels.
-        (if(nativeHero) builder.forPixelAccess() else builder).crossfade(false).build()
+        // Static or motion-fallback artwork is decoded once for the native scene.
+        builder.forPixelAccess().crossfade(false).build()
     }
     var texture by remember(request) { mutableStateOf<ImageBitmap?>(null) }
     val onImageState: (AsyncImagePainter.State) -> Unit = {
-        if (nativeHero && it is AsyncImagePainter.State.Success) {
+        if (it is AsyncImagePainter.State.Success) {
             texture=runCatching { it.result.image.toImageBitmap() }.getOrNull()
         } else if (it is AsyncImagePainter.State.Error) texture=null
         onState?.invoke(it)
     }
-    if (frontOverlay == null) {
-        CrystalNativeLayer(texture,format,modifier,nativeHero) { layer ->
+    CrystalNativeLayer(texture.takeIf { nativeAllowed },format,modifier,nativeHero) { layer ->
+        if (frontOverlay == null) {
             AsyncImage(model=request,contentDescription=contentDescription,
                 modifier=layer.recordSurface(texture=texture,format=format,revealOnVisible=!nativeHero),
                 contentScale=contentScale,onState=onImageState)
-        }
-    } else {
-        // The motion cover belongs to the same front plane. It cannot
-        // replace the record with a separate flat image as it fades in.
-        Box(modifier.recordSurface(texture=texture,format=format)) {
-            AsyncImage(model=request,contentDescription=contentDescription,
-                modifier=Modifier.fillMaxSize(),contentScale=contentScale,onState=onImageState)
-            frontOverlay()
+        } else {
+            // Keep the live player mounted; only the rendered material changes
+            // when the video covers the disc. No video or playback restart.
+            Box(layer.recordSurface(texture=texture,format=format,revealOnVisible=!nativeHero)) {
+                AsyncImage(model=request,contentDescription=contentDescription,
+                    modifier=Modifier.fillMaxSize(),contentScale=contentScale,onState=onImageState)
+                frontOverlay()
+            }
         }
     }
 }

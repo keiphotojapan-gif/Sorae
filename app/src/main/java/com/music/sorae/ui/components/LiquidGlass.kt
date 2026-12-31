@@ -1,5 +1,5 @@
 /*
- * The glass rendering itself is Kyant0/backdrop (Apache-2.0), vendored at
+ * The glass rendering itself is AndroidLiquidGlass Backdrop 2.0.2 (Apache-2.0), vendored at
  * [com.music.sorae.ui.components.backdrop] — see that package for the
  * upstream attribution. This file is the integration glue, adapted from
  * EchoMusicApp/Echo-Music's GlassEffectConfig/Modifier.liquidGlass
@@ -78,7 +78,7 @@ private const val SURFACE_OPACITY = 0.4f
  * shader, on as many as six surfaces at once in the middle of a fold, and the
  * blur is what hides the upscale.
  */
-private const val GLASS_RESOLUTION_SCALE = 0.33f
+private const val GLASS_RESOLUTION_SCALE = 0.40f
 
 /**
  * The blur and resolution under [AppSettings.glassPerformance]. With no lens to
@@ -234,7 +234,6 @@ fun Modifier.liquidGlass(
     val density = LocalDensity.current
     val resolutionScale = when {
         glassPerformance -> FROST_RESOLUTION_SCALE
-        LocalSpatialQuality.current == SpatialQuality.ULTRA -> .40f
         else -> GLASS_RESOLUTION_SCALE
     }
     val blurRadiusDp = if (glassPerformance) FROST_BLUR_RADIUS_DP else BLUR_RADIUS_DP

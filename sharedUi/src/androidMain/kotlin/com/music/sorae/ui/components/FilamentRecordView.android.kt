@@ -71,7 +71,7 @@ private object RecordEnginePool {
     /** A small, neutral procedural studio IBL, prefiltered by Filament.
      * It has no third-party image, network or license dependency. */
     private fun neutralEnvironment(engine: Engine): Texture {
-        val side = 32
+        val side = 64
         val bytesPerFace = side * side * 3 * 4
         val data = ByteBuffer.allocateDirect(bytesPerFace * 6).order(ByteOrder.nativeOrder())
         for (face in 0..5) for (y in 0 until side) for (x in 0 until side) {
@@ -87,11 +87,16 @@ private object RecordEnginePool {
             }
             val length = sqrt(p.sumOf { (it * it).toDouble() }).toFloat()
             val dot = (-.35f * p[0] + .75f * p[1] + .56f * p[2]) / length
-            val l = .24f + .60f * exp(-7f * (1f - dot))
+            val nx=p[0]/length;val ny=p[1]/length;val nz=p[2]/length
+            // Narrow rectangular studio softboxes, dark negative fill and a
+            // broad overhead source. HDR radiance, not an ambient grey wash.
+            val strip=4.2f*exp(-180f*(nx+.58f)*(nx+.58f)-3f*(ny-.35f)*(ny-.35f))*nz.coerceAtLeast(0f)
+            val rim=3.0f*exp(-150f*(nx-.72f)*(nx-.72f)-5f*(ny-.15f)*(ny-.15f))*nz.coerceAtLeast(0f)
+            val l=.065f+1.8f*exp(-18f*(1f-dot))+strip+rim
             repeat(3) { data.putFloat(l) }
         }
         data.flip()
-        return Texture.Builder().width(side).height(side).levels(6)
+        return Texture.Builder().width(side).height(side).levels(7)
             .sampler(Texture.Sampler.SAMPLER_CUBEMAP).format(Texture.InternalFormat.RGB16F)
             .build(engine).also {
                 it.generatePrefilterMipmap(engine,
@@ -156,6 +161,7 @@ internal class FilamentRecordRenderer(
     private var selected = false
     private var extraction = 0f
     private var extractVelocity = 0f
+    private var extractionTarget = 0f
     private val transform = FloatArray(16)
     private val diskTransform = FloatArray(16)
     private var format = SpatialMediaFormat.VINYL
@@ -171,11 +177,14 @@ internal class FilamentRecordRenderer(
     init {
         scene.indirectLight = shared.indirect
         LightManager.Builder(LightManager.Type.DIRECTIONAL).color(1f, 1f, 1f)
-            .direction(-.35f, -.65f, -1f).intensity(34000f).castShadows(false).build(engine, light)
+            .direction(-.35f, -.65f, -1f).intensity(34000f).castShadows(true).shadowOptions(LightManager.ShadowOptions().apply { screenSpaceContactShadows = true }).build(engine, light)
         scene.addEntity(light)
         camera.setExposure(8f, 1f / 125f, 100f)
         view.scene = scene
         view.camera = camera
+        view.setShadowingEnabled(true)
+        view.setScreenSpaceRefractionEnabled(true)
+        view.setAmbientOcclusionOptions(View.AmbientOcclusionOptions().apply { enabled = true })
         view.blendMode = View.BlendMode.TRANSLUCENT
         renderer.clearOptions = Renderer.ClearOptions().apply {
             clear = true
@@ -269,6 +278,15 @@ internal class FilamentRecordRenderer(
             // avoids publishing an incomplete or grey native frame.
             loader.loadResources(created)
             scene.addEntities(created.renderableEntities)
+            for(entity in created.renderableEntities) {
+                val manager=engine.renderableManager
+                val instance=manager.getInstance(entity)
+                if(instance!=0) {
+                    manager.setCastShadows(instance,entity==diskEntity || entity==created.getFirstEntityByName("BlackTray") || entity==created.getFirstEntityByName("TrayMoldings"))
+                    manager.setReceiveShadows(instance,true)
+                    manager.setScreenSpaceContactShadows(instance,true)
+                }
+            }
             loaded=true
             uploadDisc(data)
             created.releaseSourceData()
@@ -277,10 +295,10 @@ internal class FilamentRecordRenderer(
     }
 
     /** Requested snapshot uses the exact same pose as projected artwork. */
-    fun setMotionImmediate(nextPose: Float,nextSelected: Boolean) {
+    fun setMotionImmediate(nextPose: Float,nextSelected: Boolean, progress: Float = if(nextSelected)1f else 0f) {
         pose=nextPose.coerceIn(-1f,1f);selected=nextSelected
         angle=recordYaw(pose);angularVelocity=0f;velocityKick=0f
-        extraction=if(selected)1f else 0f;extractVelocity=0f
+        extraction=progress.coerceIn(0f,1f);extractionTarget=extraction;extractVelocity=0f
         dirty=true;frameNanos=0L;schedule()
     }
 
@@ -295,6 +313,7 @@ internal class FilamentRecordRenderer(
         }
         pose = next
         selected = nextSelected
+        extractionTarget = if(selected)1f else 0f
         dirty = true
         schedule()
     }
@@ -362,7 +381,7 @@ internal class FilamentRecordRenderer(
         val desired = recordYaw(pose) + velocityKick
         angularVelocity += (180f*(desired-angle)-2f*RecordSpec.DAMPING*sqrt(180f)*angularVelocity)*dt
         angle += angularVelocity*dt
-        val target = if (selected) 1f else 0f
+        val target = extractionTarget
         extractVelocity += (115f*(target-extraction)-2f*.90f*sqrt(115f)*extractVelocity)*dt
         extraction = (extraction+extractVelocity*dt).coerceIn(0f,1f)
         if (abs(extraction-target)<.001f && abs(extractVelocity)<.015f) {
