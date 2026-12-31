@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="story_title">ストーリーを共有</string>
+    <string name="story_song">楽曲</string>
+    <string name="story_album">アルバム</string>
+    <string name="story_artist">アーティスト</string>
+    <string name="story_playlist">プレイリスト</string>
+    <string name="story_dynamic">動的カラー</string>
+    <string name="story_dark">ダーク</string>
+    <string name="story_light">ライト</string>
+    <string name="story_artwork">アート</string>
+    <string name="story_background">背景</string>
+    <string name="story_artist_genre">アーティストのジャンル：%1$s</string>
+    <string name="story_lyrics_title">歌詞を選択</string>
+    <string name="story_lyrics_hint">実際の歌詞から最大2行を選択できます。長い歌詞はカード内で省略される場合があります。</string>
+    <string name="story_no_lyrics">歌詞なし</string>
+    <string name="story_apply">適用</string>
+    <string name="story_lyrics_loading">歌詞を読み込み中…</string>
+    <string name="story_lyrics_unavailable">歌詞を取得できません</string>
+    <string name="story_lyrics_selection">歌詞を選択（%1$d/2）</string>
+    <string name="story_png">画像・PNG</string>
+    <string name="story_mp4">動画・MP4</string>
+    <string name="story_motion_hint">6秒の無音ループ・720×1280・30fps。プレビューは最初のフレームです。</string>
+    <string name="story_video_failed">動画を書き出せませんでした。再試行するか静止画を共有してください。</string>
+    <string name="story_exporting">ストーリーを準備中…</string>
+    <string name="story_share_link">リンクを共有</string>
+    <string name="story_share_friends">Soraeの友達に共有</string>
+</resources>

@@ -419,6 +419,7 @@ import com.music.sorae.ui.replay.ReplayScreen
 import com.music.sorae.ui.replay.cards
 import com.music.sorae.ui.replay.ReplayShareSheet
 import com.music.sorae.ui.replay.SongShareSheet
+import com.music.sorae.ui.replay.BrowseStoryShareSheet
 import com.music.sorae.ui.replay.ReplayStories
 import com.music.sorae.ui.replay.ReplayStoryPage
 import com.music.sorae.ui.replay.rememberReplayState
@@ -797,6 +798,7 @@ private fun SoraeApp(
     var explorePageColor by remember { mutableStateOf<Color?>(null) }
     var intelligencePageColor by remember { mutableStateOf<Color?>(null) }
     var songShare by remember { mutableStateOf<Song?>(null) }
+    var browseStoryShare by remember { mutableStateOf<BrowseTarget?>(null) }
     var socialShare by remember { mutableStateOf<SocialShare?>(null) }
     var discoveryTarget by remember { mutableStateOf<DiscoveryTarget?>(null) }
     var showLyricsOffset by remember { mutableStateOf(false) }
@@ -4704,18 +4706,18 @@ private fun SoraeApp(
                                 // share glyph, sending the artist's channel link — the
                                 // one YouTube Music itself shares for an artist.
                                 if (detail != null && !isLocalDetail && detail.type == BrowseType.ARTIST &&
-                                    detailActiveShelf == null && detail.browseId.startsWith("UC")
+                                    detailActiveShelf == null
                                 ) {
                                     IconButton(
                                         onClick = {
-                                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                                                type = "text/plain"
-                                                putExtra(
-                                                    Intent.EXTRA_TEXT,
-                                                    "https://music.youtube.com/channel/${detail.browseId}",
-                                                )
-                                            }
-                                            context.startActivity(Intent.createChooser(sendIntent, detail.title))
+                                            browseStoryShare = BrowseTarget(
+                                                browseId = detail.browseId,
+                                                title = detail.title,
+                                                subtitle = detail.subtitle,
+                                                thumbnailUrl = detail.thumbnailUrl,
+                                                type = BrowseType.ARTIST,
+                                                fromCard = false,
+                                            )
                                         },
                                     ) {
                                         Icon(
@@ -5599,6 +5601,16 @@ private fun SoraeApp(
         }
 
         // ---- Song poster: same full-height sheet and image pipeline as Replay ----
+        browseStoryShare?.let { target ->
+            ModalBottomSheet(
+                onDismissRequest = { browseStoryShare = null },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                containerColor = MaterialTheme.colorScheme.background,
+            ) {
+                BrowseStoryShareSheet(target = target, onDismiss = { browseStoryShare = null })
+            }
+        }
+
         songShare?.let { song ->
             ModalBottomSheet(
                 onDismissRequest = { songShare = null },
@@ -6022,29 +6034,14 @@ private fun SoraeApp(
                             },
                     )
                 }.takeIf { downloadable },
-                // The same link a share off YouTube Music's own overflow
-                // gives — built from the browse id rather than fetched,
-                // since nothing about it depends on the tracks or the
-                // account. Left off an artist card (Share there is a
-                // channel link, not a release, and nobody asked for it)
-                // and off anything with no real browse id behind it.
-                onShare = target.browseId
-                    ?.takeIf { remote && (target.type == BrowseType.ALBUM || target.type == BrowseType.PLAYLIST) }
-                    ?.let { id ->
-                        {
-                            val url = if (target.type == BrowseType.PLAYLIST) {
-                                "https://music.youtube.com/playlist?list=${id.removePrefix("VL")}"
-                            } else {
-                                "https://music.youtube.com/browse/$id"
-                            }
-                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, url)
-                            }
-                            context.startActivity(Intent.createChooser(sendIntent, target.title))
-                            browseActions = null
-                        }
-                    },
+                // Same story editor as songs; preserve public links inside it.
+                onShare = if (target.type == BrowseType.ALBUM || target.type == BrowseType.PLAYLIST ||
+                    target.type == BrowseType.ARTIST) {
+                    {
+                        browseStoryShare = target
+                        browseActions = null
+                    }
+                } else null,
                 isPinned = pinnableId != null && pinnableId in pinnedPlaylists,
                 onTogglePin = pinnableId?.let { id ->
                     {

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="story_title">Share story</string>
+    <string name="story_song">Song</string>
+    <string name="story_album">Album</string>
+    <string name="story_artist">Artist</string>
+    <string name="story_playlist">Playlist</string>
+    <string name="story_dynamic">Dynamic</string>
+    <string name="story_dark">Dark</string>
+    <string name="story_light">Light</string>
+    <string name="story_artwork">Artwork</string>
+    <string name="story_background">Background</string>
+    <string name="story_artist_genre">Artist genre: %1$s</string>
+    <string name="story_lyrics_title">Choose lyrics</string>
+    <string name="story_lyrics_hint">Choose up to two lines from the available lyrics. Long text may be shortened on the card.</string>
+    <string name="story_no_lyrics">No lyrics</string>
+    <string name="story_apply">Apply</string>
+    <string name="story_lyrics_loading">Loading lyrics…</string>
+    <string name="story_lyrics_unavailable">Lyrics unavailable</string>
+    <string name="story_lyrics_selection">Choose lyrics (%1$d/2)</string>
+    <string name="story_png">Image · PNG</string>
+    <string name="story_mp4">Motion · MP4</string>
+    <string name="story_motion_hint">6-second silent loop · 720 × 1280 · 30 fps. The preview shows its first frame.</string>
+    <string name="story_video_failed">Could not export motion video. Try again or share the still image.</string>
+    <string name="story_exporting">Preparing story…</string>
+    <string name="story_share_link">Share link</string>
+    <string name="story_share_friends">Share with Sorae friends</string>
+</resources>

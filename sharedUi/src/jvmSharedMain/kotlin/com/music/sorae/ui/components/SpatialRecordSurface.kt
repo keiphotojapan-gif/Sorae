@@ -250,7 +250,7 @@ fun Modifier.recordSurface(
 
 /** Normal-based diffuse and broad microfacet-inspired reflection. This is
  * a local lighting approximation, not a full environment/PBR integrator. */
-private fun surfaceLighting(n: RecordVec, format: SpatialMediaFormat): Float {
+internal fun surfaceLighting(n: RecordVec, format: SpatialMediaFormat): Float {
     val lambert = (n.x*-.35f+n.y*.78f+n.z*.50f).coerceIn(0f,1f)
     val halfDot = (n.x*-.19f+n.y*.45f+n.z*.87f).coerceIn(0f,1f)
     val fresnel = .04f+.96f*(1f-kotlin.math.abs(n.z).coerceIn(0f,1f)).pow(5)
