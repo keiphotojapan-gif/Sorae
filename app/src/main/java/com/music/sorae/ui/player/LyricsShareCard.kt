@@ -21,7 +21,7 @@ import androidx.core.content.res.ResourcesCompat
 import com.music.sorae.R
 import com.music.sorae.ui.replay.Fonts
 import com.music.sorae.ui.replay.drawArtwork
-import com.music.sorae.ui.replay.drawLogo
+import com.music.sorae.ui.replay.drawSoraeBrandLogo
 import com.music.sorae.ui.replay.ellipsised
 import com.music.sorae.ui.replay.loadBitmap
 import kotlin.math.roundToInt
@@ -152,15 +152,9 @@ private fun layoutCard(
     // two of these cards still read as one family. Nothing else goes above
     // the passage: the picture is the verse, not a caption for it.
     if (showLogo) {
-        val brand = type.heading(46f, 0xE6FFFFFF.toInt()).apply {
-            textAlign = Paint.Align.RIGHT
-        }
-        canvas.drawText(BRAND, CARD_W - CARD_MARGIN, HEADER_BASELINE, brand)
-        drawLogo(
-            canvas,
-            context,
-            CARD_W - CARD_MARGIN - brand.measureText(BRAND) - LOGO_GAP,
-            HEADER_BASELINE,
+        drawSoraeBrandLogo(
+            canvas, context, CARD_W - CARD_MARGIN, HEADER_BASELINE,
+            type.heading(46f, 0xE6FFFFFF.toInt()).measureText("Sorae") + 66f + 20f,
         )
     }
 
@@ -252,21 +246,9 @@ private fun layoutStory(
     canvas.drawText(ellipsised(card.song.artist, artist, room), textX, baseline, artist)
     if (showLogo) {
         baseline += lineH
-        val brand = type.body(30f, 0x99FFFFFF.toInt(), bold = true)
-        val mark = runCatching { ResourcesCompat.getDrawable(context.resources, R.drawable.ic_logo, null) }.getOrNull()
-        var brandX = textX
-        if (mark != null) {
-            val markH = 22f
-            val markW = markH * mark.intrinsicWidth / mark.intrinsicHeight.coerceAtLeast(1)
-            mark.setTint(0x99FFFFFF.toInt())
-            mark.setBounds(
-                brandX.toInt(), (baseline - markH).toInt(),
-                (brandX + markW).toInt(), baseline.toInt(),
-            )
-            mark.draw(canvas)
-            brandX += markW + 8f
-        }
-        canvas.drawText(BRAND, brandX, baseline, brand)
+        val oldBrandWidth = type.body(30f, 0x99FFFFFF.toInt(), bold = true).measureText("Sorae") + 22f * 730f / 484f + 8f
+        val brandWidth = minOf(oldBrandWidth, room.coerceAtLeast(0f))
+        drawSoraeBrandLogo(canvas, context, textX + brandWidth, baseline, brandWidth, maxHeight = 22f)
     }
     return CardLayout(bitmap.width, bitmap.height, bitmap, place(plan, x, top + STORY_PAD))
 }
@@ -1044,8 +1026,6 @@ private const val MAX_CARD_H = 1920f
 private const val CARD_MARGIN = 72f
 private const val CARD_CONTENT_W = CARD_W - CARD_MARGIN * 2
 
-private const val LOGO_GAP = 20f
-private const val BRAND = "Sorae"
 
 /** Baseline of the mark at the top right, and just under it where the gap starts. */
 private const val HEADER_BASELINE = 132f

@@ -443,19 +443,20 @@ private fun YearChrome(
                 color = Color.White,
                 modifier = Modifier.weight(1f),
             )
-            Icon(
-                painter = painterResource(R.drawable.ic_logo),
-                contentDescription = null,
-                tint = Color.White.copy(alpha = 0.9f),
-                modifier = Modifier.size(width = 26.dp, height = 17.dp),
-            )
-            Spacer(Modifier.width(7.dp))
-            Text(
-                text = "Sorae",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.W700,
-                color = Color.White.copy(alpha = 0.9f),
-            )
+            com.music.sorae.ui.components.SoraeBrandLogoInSlot {
+                androidx.compose.foundation.layout.Row(
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                ) {
+                    androidx.compose.foundation.layout.Spacer(Modifier.size(width = 26.dp, height = 17.dp))
+                    androidx.compose.foundation.layout.Spacer(Modifier.width(7.dp))
+                    Text(
+                        text = "Sorae",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.W700,
+                        color = Color.White.copy(alpha = 0.9f),
+                    )
+                }
+            }
         }
     }
 }

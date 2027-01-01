@@ -725,14 +725,16 @@ private fun HomeTitle(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // Plain text is intentional until the maintainer's approved wordmark arrives.
-            Text(
-                text = "Sorae",
-                style = MaterialTheme.typography.displayLarge,
-                color = scheme.onBackground,
-                modifier = Modifier.weight(1f, fill = false),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            com.music.sorae.ui.components.SoraeBrandLogoInSlot {
+                Text(
+                    text = "Sorae",
+                    style = MaterialTheme.typography.displayLarge,
+                    color = scheme.onBackground,
+                    modifier = Modifier.weight(1f, fill = false),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             if (onSantaCapTap != null) {
                 val scope = rememberCoroutineScope()
                 val haptics = LocalHapticFeedback.current

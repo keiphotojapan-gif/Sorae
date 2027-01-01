@@ -403,15 +403,11 @@ private fun drawHeader(
         "Replay · $label"
     }
     canvas.drawText(title, MARGIN, 132f, type.heading(46f, 0xFFFFFFFF.toInt()))
-    val brand = type.heading(46f, 0xE6FFFFFF.toInt()).apply {
-        textAlign = Paint.Align.RIGHT
-    }
-    canvas.drawText("Sorae", POSTER_W - MARGIN, 132f, brand)
-    // The mark, to the left of the word, exactly as the story header and the
-    // card carry it. Without it the one artefact of this app that ends up in
-    // somebody else's chat was the only place the logo didn't appear.
-    val wordWidth = brand.measureText("Sorae")
-    drawLogo(canvas, context, POSTER_W - MARGIN - wordWidth - LOGO_GAP, 132f)
+    val brandWidth = minOf(
+        type.heading(46f, 0xE6FFFFFF.toInt()).measureText("Sorae") + 66f + 20f,
+        (POSTER_W - 2 * MARGIN - type.heading(46f, 0xFFFFFFFF.toInt()).measureText(title) - 24f).coerceAtLeast(0f),
+    )
+    drawSoraeBrandLogo(canvas, context, POSTER_W - MARGIN, 132f, brandWidth)
 
     val credit = listOfNotNull(
         holder.ifBlank { context.getString(R.string.default_replay_holder) },
@@ -691,22 +687,26 @@ private fun drawRuns(
     return y + 24f
 }
 
-/**
- * The Sorae mark, baseline-aligned with the word beside it.
- *
- * The same vector the app draws everywhere, tinted and given bounds rather than
- * rasterised to a PNG first — a vector drawable renders into an ordinary canvas
- * on every version this app supports, so there is nothing to be gained by
- * keeping a second copy of the logo around at a fixed size.
- */
-internal fun drawLogo(canvas: Canvas, context: Context, right: Float, baseline: Float) {
-    val logo = runCatching {
-        ResourcesCompat.getDrawable(context.resources, R.drawable.ic_logo, null)
-    }.getOrNull() ?: return
-    val left = right - LOGO_W
-    val top = baseline - LOGO_H
-    logo.setTint(0xE6FFFFFF.toInt())
-    logo.setBounds(left.toInt(), top.toInt(), (left + LOGO_W).toInt(), (top + LOGO_H).toInt())
+/** Draws the approved full-color wordmark, keeping its original aspect ratio. */
+internal fun drawSoraeBrandLogo(
+    canvas: Canvas,
+    context: Context,
+    right: Float,
+    baseline: Float,
+    width: Float,
+    maxHeight: Float = 44f,
+) {
+    if (width <= 0f) return
+    val logo = ResourcesCompat.getDrawable(
+        context.resources, R.drawable.sorae_wordmark, null,
+    )?.mutate() ?: return
+    if (logo is android.graphics.drawable.BitmapDrawable) logo.setFilterBitmap(true)
+    val fittedWidth = minOf(width, maxHeight * 1360f / 175f)
+    val height = fittedWidth * 175f / 1360f
+    logo.setBounds(
+        (right - fittedWidth).toInt(), (baseline - height).toInt(),
+        right.toInt(), baseline.toInt(),
+    )
     logo.draw(canvas)
 }
 
@@ -778,9 +778,6 @@ private const val POSTER_H = 1920
 private const val MARGIN = 72f
 
 /** The mark's drawn size. 730×484 in the vector, so this keeps its proportions. */
-private const val LOGO_W = 66f
-private const val LOGO_H = 44f
-private const val LOGO_GAP = 20f
 
 /** The width type and artwork are laid out in. */
 private const val CONTENT_W = POSTER_W - MARGIN * 2

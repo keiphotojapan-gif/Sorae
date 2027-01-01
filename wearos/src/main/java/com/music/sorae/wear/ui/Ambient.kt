@@ -102,10 +102,9 @@ fun AmbientPlayer(np: NowPlaying, ambient: Ambient) {
             )
         }
         // The Home page's mark, as Spotify keeps its own at the foot of the AOD.
-        Icon(
-            painter = painterResource(R.drawable.ic_logo),
-            contentDescription = null,
-            tint = secondary,
+        androidx.compose.foundation.Image(
+            painter = painterResource(R.drawable.sorae_wordmark),
+            contentDescription = "sorae",
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .offset(shift.x.dp, shift.y.dp)

@@ -559,14 +559,10 @@ private fun TvTopBar(
             .padding(top = 18.dp, start = 38.dp, end = 38.dp),
     ) {
         // The mark only, as the phone's Home heading shows it.
-        Icon(
-            painter = painterResource(R.drawable.ic_logo),
-            contentDescription = "Sorae",
-            tint = TvGlass.TextPrimary,
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .height(21.dp)
-                .aspectRatio(730f / 484f),
+        androidx.compose.foundation.Image(
+            painter = painterResource(R.drawable.sorae_wordmark),
+            contentDescription = "sorae",
+            modifier = Modifier.align(Alignment.CenterStart).height(21.dp).aspectRatio(730f / 484f),
         )
         TvAvatarButton(
             imageUrl = if (signedIn) avatarUrl else null,
@@ -659,17 +655,12 @@ private fun TvAvatarButton(
 fun TvAppMark(modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = 96.dp) {
     Box(
         modifier = modifier
-            .size(size)
-            .clip(androidx.compose.foundation.shape.RoundedCornerShape(size * 0.225f))
-            .background(
-                Brush.linearGradient(listOf(Color(0xFFFF5468), Color(0xFFE3173A))),
-            ),
+            .size(size),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            painter = painterResource(R.drawable.ic_logo),
-            contentDescription = "Sorae",
-            tint = Color.White,
+        androidx.compose.foundation.Image(
+            painter = painterResource(R.drawable.sorae_wordmark),
+            contentDescription = "sorae",
             modifier = Modifier.size(size * 0.52f),
         )
     }

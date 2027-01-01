@@ -44,7 +44,6 @@ import com.music.sorae.data.model.ShelfItem
 import com.music.sorae.data.model.UiState
 import com.music.sorae.data.model.artworkAt
 import com.music.sorae.sharedui.resources.Res
-import com.music.sorae.sharedui.resources.ic_logo
 import com.music.sorae.sharedui.resources.mixes_none
 import com.music.sorae.sharedui.resources.mixes_yours
 import com.music.sorae.sharedui.resources.retry
@@ -258,13 +257,8 @@ private fun StationTile(
                     .fillMaxWidth(),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    painter = painterResource(Res.drawable.ic_logo),
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier
-                        .fillMaxWidth(TILE_LOGO_FRACTION)
-                        .aspectRatio(LOGO_ASPECT),
+                com.music.sorae.ui.components.SoraeBrandLogo(
+                    modifier = Modifier.fillMaxWidth(TILE_LOGO_FRACTION).aspectRatio(LOGO_ASPECT),
                 )
             }
             Text(
