@@ -403,15 +403,12 @@ private fun drawHeader(
         "Replay · $label"
     }
     canvas.drawText(title, MARGIN, 132f, type.heading(46f, 0xFFFFFFFF.toInt()))
-    val brand = type.brand(46f, 0xE6FFFFFF.toInt()).apply {
-        textAlign = Paint.Align.RIGHT
-    }
-    canvas.drawText("sorae", POSTER_W - MARGIN, 132f, brand)
-    // The mark, to the left of the word, exactly as the story header and the
-    // card carry it. Without it the one artefact of this app that ends up in
-    // somebody else's chat was the only place the logo didn't appear.
-    val wordWidth = brand.measureText("sorae")
-    drawLogo(canvas, context, POSTER_W - MARGIN - wordWidth - LOGO_GAP, 132f)
+    val brand = type.brand(46f, 0xE6FFFFFF.toInt())
+    val brandWidth = minOf(
+        brand.measureText("sorae") + LOGO_W + LOGO_GAP,
+        (POSTER_W - 2 * MARGIN - type.heading(46f, 0xFFFFFFFF.toInt()).measureText(title) - 24f).coerceAtLeast(0f),
+    )
+    drawSoraeBrandLogo(canvas, context, POSTER_W - MARGIN, 132f, brandWidth)
 
     val credit = listOfNotNull(
         holder.ifBlank { context.getString(R.string.default_replay_holder) },
@@ -691,21 +688,32 @@ private fun drawRuns(
     return y + 24f
 }
 
-/**
- * The Sorae mark, baseline-aligned with the word beside it.
- *
- * The same vector the app draws everywhere, tinted and given bounds rather than
- * rasterised to a PNG first — a vector drawable renders into an ordinary canvas
- * on every version this app supports, so there is nothing to be gained by
- * keeping a second copy of the logo around at a fixed size.
- */
+/** Legacy mark slot, retained for existing callers. */
 internal fun drawLogo(canvas: Canvas, context: Context, right: Float, baseline: Float, scale: Float = 1f) {
-    val logo = runCatching {
-        ResourcesCompat.getDrawable(context.resources, R.drawable.ic_logo, null)
-    }.getOrNull() ?: return
-    val left = right - LOGO_W * scale
-    val top = baseline - LOGO_H * scale
-    logo.setTint(0xE6FFFFFF.toInt())
+    drawSoraeBrandLogo(canvas, context, right, baseline, LOGO_W * scale, LOGO_H * scale)
+}
+
+/** Draws the full-colour asset without tinting or stretching it. */
+internal fun drawSoraeBrandLogo(
+    canvas: Canvas,
+    context: Context,
+    right: Float,
+    baseline: Float,
+    width: Float,
+    maxHeight: Float = LOGO_H,
+    contrastBackdrop: Boolean = false,
+) {
+    if (width <= 0f || maxHeight <= 0f) return
+    val logo = ResourcesCompat.getDrawable(context.resources, R.drawable.sorae_wordmark, null)?.mutate() ?: return
+    if (logo is android.graphics.drawable.BitmapDrawable) logo.setFilterBitmap(true)
+    val fittedWidth = minOf(width, maxHeight * 1360f / 175f)
+    val height = fittedWidth * 175f / 1360f
+    val left = right - fittedWidth
+    val top = baseline - height
+    if (contrastBackdrop) {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF24262A.toInt() }
+        canvas.drawRoundRect(left, top, right, baseline, height * 0.12f, height * 0.12f, paint)
+    }
     logo.setBounds(left.toInt(), top.toInt(), right.toInt(), baseline.toInt())
     logo.draw(canvas)
 }

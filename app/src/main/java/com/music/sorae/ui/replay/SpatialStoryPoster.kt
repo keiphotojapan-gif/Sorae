@@ -174,15 +174,11 @@ internal class SpatialStoryScene(context: Context, target: StoryTarget, assets: 
             }
         }
         val fonts=Fonts(context)
-        // Center the real Sorae wordmark and existing vector mark as a unit.
+        // Fit the approved wordmark into the previous combined brand slot.
         val brand=fonts.brand(92f,ink)
-        val bw=brand.measureText("sorae")
-        val markW=112f;val markH=markW*44f/66f
-        val x=(1080f-bw-26f-markW)/2f
-        canvas.drawText("sorae",x,302f,brand)
-        ResourcesCompat.getDrawable(context.resources,R.drawable.ic_logo,null)?.mutate()?.apply {
-            setTint(ink);setBounds((x+bw+26f).toInt(),(303-markH).toInt(),(x+bw+26f+markW).toInt(),303);draw(canvas)
-        }
+        val brandWidth=(brand.measureText("sorae")+26f+112f).coerceAtMost(888f)
+        drawSoraeBrandLogo(canvas,context,(1080f+brandWidth)/2f,303f,brandWidth,
+            maxHeight=112f*44f/66f,contrastBackdrop=light)
         var y=1172f
         y=storyText(canvas,context.getString(target.kind.label),fonts.body(32f,sub,bold=true),y,1)+12f
         y=storyText(canvas,target.title,fonts.heading(65f,ink),y,2)+10f

@@ -784,8 +784,9 @@ private fun LockScreenChrome(
                     Spacer(Modifier.size(QUICK_ACTION_SIZE))
                 }
                 QuickAction(
-                    icon = painterResource(R.drawable.ic_logo),
+                    icon = painterResource(R.drawable.sorae_wordmark),
                     iconSize = DpSize(28.dp, 18.dp),
+                    fullColor = true,
                     contentDescription = stringResource(R.string.lock_screen_open_app),
                     active = false,
                     haze = haze,
@@ -1055,6 +1056,7 @@ private fun QuickAction(
     contentDescription: String,
     active: Boolean,
     haze: HazeState,
+    fullColor: Boolean = false,
     onClick: () -> Unit,
 ) {
     Box(
@@ -1078,8 +1080,8 @@ private fun QuickAction(
         Icon(
             painter = icon,
             contentDescription = contentDescription,
-            tint = if (active) Color.Black else VibrantChromeInk,
-            modifier = Modifier.size(iconSize).vibrantChrome(!active),
+            tint = if (fullColor) Color.Unspecified else if (active) Color.Black else VibrantChromeInk,
+            modifier = if (fullColor) Modifier.size(iconSize) else Modifier.size(iconSize).vibrantChrome(!active),
         )
     }
 }

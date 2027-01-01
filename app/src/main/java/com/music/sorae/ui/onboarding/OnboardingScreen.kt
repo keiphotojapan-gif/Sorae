@@ -195,11 +195,13 @@ private fun ColumnScope.NamePage(
     ) {
         Column {
             Spacer(Modifier.height(56.dp))
-            Text(
-                text = SORAE_WORDMARK,
-                style = soraeWordmarkStyle(MaterialTheme.typography.headlineLarge),
-                color = MaterialTheme.colorScheme.onBackground,
-            )
+            com.music.sorae.ui.components.SoraeBrandLogoInSlot {
+                Text(
+                    text = SORAE_WORDMARK,
+                    style = soraeWordmarkStyle(MaterialTheme.typography.headlineLarge),
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+            }
             Spacer(Modifier.height(10.dp))
             SetupProgress(step = 0)
         }

@@ -861,13 +861,16 @@ private fun HomeTitle(
         ) {
             Box(Modifier.weight(1f)) {
                 Box(Modifier.wrapContentSize(Alignment.CenterStart)) {
-                    Text(
-                        text = SORAE_WORDMARK, style = soraeWordmarkStyle(primaryTabTitleStyle()),
-                        color = scheme.onBackground,
+                    com.music.sorae.ui.components.SoraeBrandLogoInSlot(
                         modifier = Modifier.padding(end = if (onSantaCapTap != null) 16.dp else 0.dp, top = if (onSantaCapTap != null) 5.dp else 0.dp)
                             .semantics { heading() },
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
+                    ) {
+                        Text(
+                            text = SORAE_WORDMARK, style = soraeWordmarkStyle(primaryTabTitleStyle()),
+                            color = scheme.onBackground,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                     if (onSantaCapTap != null) {
                         val scope = rememberCoroutineScope()
                         val haptics = LocalHapticFeedback.current
